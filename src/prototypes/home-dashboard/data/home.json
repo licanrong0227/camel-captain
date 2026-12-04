@@ -2752,6 +2752,8 @@
     "records": [
       {
         "punishId": "10026575",
+        "storeId": 152,
+        "storeName": "包包",
         "source": "平台处罚",
         "punishTypeName": "红牌",
         "punishReason": "单月考核不合格",
@@ -2762,6 +2764,8 @@
       },
       {
         "punishId": "10026588",
+        "storeId": 301,
+        "storeName": "骆驼队长·女装旗舰店",
         "source": "平台处罚",
         "punishTypeName": "黄牌",
         "punishReason": "商品描述与实物不符",
@@ -2772,6 +2776,8 @@
       },
       {
         "punishId": "10026542",
+        "storeId": 1957,
+        "storeName": "echvolt",
         "source": "品牌投诉",
         "punishTypeName": "品牌侵权",
         "punishReason": "涉嫌侵犯品牌知识产权",
@@ -2782,6 +2788,8 @@
       },
       {
         "punishId": "10026498",
+        "storeId": 303,
+        "storeName": "骆驼队长·户外用品",
         "source": "其他第三方投诉",
         "punishTypeName": "违规刊登",
         "punishReason": "图片盗用第三方素材",

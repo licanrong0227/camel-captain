@@ -151,3 +151,142 @@
   border-color: #ff8c3f;
   background: #ff8c3f;
 }
+
+.sve-field {
+  position: relative;
+}
+
+.sve-input--picker {
+  padding-right: 34px;
+}
+
+.sve-caret {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #c0c4cc;
+  cursor: pointer;
+}
+
+.sve-caret:hover {
+  color: #909399;
+}
+
+.sve-catcher {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+
+.sve-panel {
+  position: absolute;
+  top: 36px;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 4px 0;
+  border: 1px solid #ebeef5;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.sve-option {
+  width: 100%;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: #606266;
+  font-size: 13px;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sve-option:hover:not(:disabled),
+.sve-option.is-active {
+  background: #fff7f0;
+}
+
+.sve-option.is-active .sve-option__en {
+  color: #ff781f;
+}
+
+.sve-option.is-disabled {
+  color: #c0c4cc;
+  cursor: not-allowed;
+}
+
+.sve-option__en {
+  color: #303133;
+}
+
+.sve-option.is-disabled .sve-option__en,
+.sve-option.is-disabled .sve-option__cn {
+  color: #c0c4cc;
+}
+
+.sve-option__cn {
+  color: #909399;
+  font-size: 12px;
+}
+
+.sve-option__added {
+  margin-left: auto;
+  padding: 0 6px;
+  height: 20px;
+  line-height: 20px;
+  border-radius: 4px;
+  background: #f4f4f5;
+  color: #909399;
+  font-size: 12px;
+}
+
+.sve-swatch {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 3px;
+}
+
+.sve-swatch.is-transparent {
+  background: repeating-conic-gradient(#e5e5e5 0% 25%, #ffffff 0% 50%) 0 0 / 8px 8px;
+}
+
+.sve-swatch.is-multicolor {
+  background: linear-gradient(135deg, #f5222d, #faad14, #52c41a, #1677ff, #722ed1);
+}
+
+.sve-option.is-disabled .sve-swatch {
+  opacity: 0.55;
+}
+
+.sve-option--create {
+  color: #ff781f;
+}
+
+.sve-option--create:hover {
+  background: #fff7f0;
+}
+
+.sve-empty {
+  padding: 10px 12px;
+  color: #909399;
+  font-size: 13px;
+}

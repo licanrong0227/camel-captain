@@ -337,7 +337,13 @@ export function resolveExclusions(
   let count = 0;
   let manualTotal = 0;
   configs.forEach((config) => {
-    if (set.has(config.storeId)) manualTotal += config.manualAmount || 0;
+    if (!set.has(config.storeId)) return;
+    config.manualDeductions.forEach((deduction) => {
+      if (!deduction.date || deduction.amount <= 0) return;
+      if (deduction.date < from || deduction.date > to) return;
+      manualTotal += deduction.amount;
+      byDay.set(deduction.date, round2((byDay.get(deduction.date) ?? 0) + deduction.amount));
+    });
   });
   getDataset().supplementOrders.forEach((order) => {
     if (!set.has(order.storeId) || order.date < from || order.date > to) return;
@@ -349,10 +355,7 @@ export function resolveExclusions(
     count += 1;
     byDay.set(order.date, round2((byDay.get(order.date) ?? 0) + order.gmv));
   });
-  if (manualTotal > 0 && REPORT_TO >= from && REPORT_TO <= to) {
-    byDay.set(REPORT_TO, round2((byDay.get(REPORT_TO) ?? 0) + manualTotal));
-    gmv += manualTotal;
-  }
+  gmv += manualTotal;
   return { byDay, gmv: round2(gmv), count, manualTotal };
 }
 
@@ -368,14 +371,18 @@ function exclusionByStore(
   const set = new Set(storeIds);
   configs.forEach((config) => {
     if (!set.has(config.storeId)) return;
-    let total = config.manualAmount || 0;
-    const manualDay = REPORT_TO >= from && REPORT_TO <= to;
+    let total = 0;
+    config.manualDeductions.forEach((deduction) => {
+      if (!deduction.date || deduction.amount <= 0) return;
+      if (deduction.date < from || deduction.date > to) return;
+      total += deduction.amount;
+    });
     getDataset().supplementOrders.forEach((order) => {
       if (order.storeId !== config.storeId || order.date < from || order.date > to) return;
       const hit = order.labels.some((label) => config.excludeLabelIds.includes(label)) || config.manualOrderNos.includes(order.orderNo);
       if (hit) total += order.gmv;
     });
-    result.set(config.storeId, round2(manualDay ? total : total - (config.manualAmount || 0)));
+    result.set(config.storeId, round2(total));
   });
   return result;
 }
@@ -585,7 +592,7 @@ export function buildStoreTableRows(
   });
 }
 
-export type HomeTrendPeriod = 'm1' | 'm2' | 'm3' | 'm6';
+export type HomeTrendPeriod = 'd1' | 'd7' | 'd30';
 
 export interface HomeTrendPoint {
   label: string;
@@ -597,12 +604,11 @@ export interface HomeTrendPoint {
   roas: number | null;
 }
 
-const PERIOD_DAYS: Record<HomeTrendPeriod, number> = { m1: 30, m2: 60, m3: 90, m6: 180 };
+const PERIOD_DAYS: Record<HomeTrendPeriod, number> = { d1: 1, d7: 7, d30: 30 };
 const PERIOD_BUCKET: Record<HomeTrendPeriod, 'day' | 'week' | 'month'> = {
-  m1: 'day',
-  m2: 'week',
-  m3: 'week',
-  m6: 'month',
+  d1: 'day',
+  d7: 'day',
+  d30: 'day',
 };
 
 interface Bucket {
@@ -667,13 +673,14 @@ export function buildHomeTrend(
   filterStoreIds: number[] = [],
 ): HomeTrendPoint[] {
   const days = PERIOD_DAYS[period];
-  const from = addDays(REPORT_TO, -(days - 1));
-  const dates = eachDay(from, REPORT_TO);
+  const end = addDays(REPORT_TO, -1);
+  const from = addDays(end, -(days - 1));
+  const dates = eachDay(from, end);
   const storeIds = filterStoreIds.length > 0 ? filterStoreIds : STORES.map((store) => store.id);
   const idSet = new Set(storeIds);
   const storeTotals = dailyStoreTotals(idSet);
   const adTotals = dailyAdTotals(idSet);
-  const exclusion = resolveExclusions(configs, exclusionEnabled, from, REPORT_TO, storeIds);
+  const exclusion = resolveExclusions(configs, exclusionEnabled, from, end, storeIds);
 
   const buckets = buildBuckets(dates, PERIOD_BUCKET[period]);
   return buckets.map((bucket) => {
@@ -709,25 +716,26 @@ export function buildHomeKpis(exclusionEnabled: boolean, configs: ExclusionConfi
   const storeIds = STORES.map((store) => store.id);
   const today = REPORT_TO;
   const yesterday = addDays(REPORT_TO, -1);
+  const dayBefore = addDays(REPORT_TO, -2);
   const todayTotals = buildStoreSnapshot(storeIds, 'TOTAL', today, today, exclusionEnabled, configs).summary;
   const yesterdayTotals = buildStoreSnapshot(storeIds, 'TOTAL', yesterday, yesterday, exclusionEnabled, configs).summary;
-  const adToday = getDataset().adDaily.filter((row) => row.date === today);
   const adYesterday = getDataset().adDaily.filter((row) => row.date === yesterday);
+  const adDayBefore = getDataset().adDaily.filter((row) => row.date === dayBefore);
   const sumAd = (rows: AdDailyRow[]) => rows.reduce((acc, row) => ({
     cost: acc.cost + row.adCost,
     gmv: acc.gmv + row.adGmv,
   }), { cost: 0, gmv: 0 });
-  const todayAd = sumAd(adToday);
   const yesterdayAd = sumAd(adYesterday);
-  const todayRoas = todayAd.cost > 0 ? todayAd.gmv / todayAd.cost : null;
+  const dayBeforeAd = sumAd(adDayBefore);
   const yesterdayRoas = yesterdayAd.cost > 0 ? yesterdayAd.gmv / yesterdayAd.cost : null;
+  const dayBeforeRoas = dayBeforeAd.cost > 0 ? dayBeforeAd.gmv / dayBeforeAd.cost : null;
 
   return [
     { key: 'sales', label: '当日销售额', value: todayTotals.confirmGmv, rate: pairDelta(todayTotals.confirmGmv, yesterdayTotals.confirmGmv), format: 'money' },
     { key: 'orders', label: '当日订单量', value: todayTotals.confirmRfxNum, rate: pairDelta(todayTotals.confirmRfxNum, yesterdayTotals.confirmRfxNum), format: 'int' },
-    { key: 'qty', label: '商品销量', value: todayTotals.confirmProdQt, rate: pairDelta(todayTotals.confirmProdQt, yesterdayTotals.confirmProdQt), format: 'int' },
-    { key: 'adCost', label: '广告消耗', value: round2(todayAd.cost), rate: pairDelta(todayAd.cost, yesterdayAd.cost), format: 'money' },
-    { key: 'roas', label: '广告投产比', value: todayRoas, rate: pairDelta(todayRoas ?? 0, yesterdayRoas), format: 'roas' },
+    { key: 'qty', label: '当日商品销量', value: todayTotals.confirmProdQt, rate: pairDelta(todayTotals.confirmProdQt, yesterdayTotals.confirmProdQt), format: 'int' },
+    { key: 'adCost', label: '广告消耗', value: round2(yesterdayAd.cost), rate: pairDelta(yesterdayAd.cost, dayBeforeAd.cost), format: 'money' },
+    { key: 'roas', label: '广告投产比', value: yesterdayRoas, rate: pairDelta(yesterdayRoas ?? 0, dayBeforeRoas), format: 'roas' },
   ];
 }
 

@@ -1,0 +1,506 @@
+/* ---------- 画布图标贴图层 ---------- */
+
+.cp-stickers {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.cp-sticker {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: move;
+  user-select: none;
+}
+
+.cp-sticker__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.cp-sticker__img--white {
+  background: #fff;
+  border-radius: 10px;
+}
+
+.cp-sticker:hover,
+.cp-sticker.is-hovered,
+.cp-sticker.is-dragging {
+  outline: 1px solid #33c276;
+}
+
+.cp-sticker__del {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  width: 18px;
+  height: 18px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid #d1d5db;
+  border-radius: 50%;
+  background: #fff;
+  color: #6b7280;
+  cursor: pointer;
+}
+
+.cp-sticker:hover .cp-sticker__del,
+.cp-sticker.is-hovered .cp-sticker__del,
+.cp-sticker.is-dragging .cp-sticker__del {
+  display: flex;
+}
+
+.cp-sticker__del:hover {
+  color: #ef4444;
+  border-color: #ef4444;
+}
+
+/* 旋转连线本身只有 1px 视觉宽度，但保留 16px 的透明热区，方便把鼠标移动到旋转手柄 */
+.cp-sticker__rotate-line {
+  position: absolute;
+  top: -26px;
+  left: 50%;
+  width: 16px;
+  height: 26px;
+  display: none;
+  transform: translateX(-50%);
+}
+
+.cp-sticker__rotate-line::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: #33c276;
+  transform: translateX(-50%);
+}
+
+.cp-sticker:hover .cp-sticker__rotate-line,
+.cp-sticker.is-hovered .cp-sticker__rotate-line,
+.cp-sticker.is-dragging .cp-sticker__rotate-line {
+  display: block;
+}
+
+.cp-sticker__rotate {
+  position: absolute;
+  top: -32px;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  display: none;
+  border: 1.5px solid #33c276;
+  border-radius: 50%;
+  background: #fff;
+  transform: translateX(-50%);
+  cursor: grab;
+}
+
+.cp-sticker__rotate::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+}
+
+.cp-sticker:hover .cp-sticker__rotate,
+.cp-sticker.is-hovered .cp-sticker__rotate,
+.cp-sticker.is-dragging .cp-sticker__rotate {
+  display: block;
+}
+
+.cp-sticker__resize {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  width: 12px;
+  height: 12px;
+  display: none;
+  border: 1.5px solid #33c276;
+  border-radius: 2px;
+  background: #fff;
+  cursor: nwse-resize;
+}
+
+.cp-sticker__resize::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+
+.cp-sticker:hover .cp-sticker__resize,
+.cp-sticker.is-hovered .cp-sticker__resize,
+.cp-sticker.is-dragging .cp-sticker__resize {
+  display: block;
+}
+
+/* ---------- 内置图标弹窗（与批量美图一致） ---------- */
+
+.cp-ico-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow: auto;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.cp-ico-layer,
+.cp-ico-layer * {
+  box-sizing: border-box;
+}
+
+.cp-ico-dialog {
+  position: relative;
+  width: 720px;
+  flex: none;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  color: #606266;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", Helvetica, Arial, sans-serif;
+}
+
+.cp-ico-dialog__head {
+  padding: 20px 20px 10px;
+}
+
+.cp-ico-dialog__title {
+  display: inline-block;
+  color: #303133;
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 24px;
+}
+
+.cp-ico-dialog__close {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  padding: 0;
+  width: 16px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: #909399;
+  cursor: pointer;
+}
+
+.cp-ico-dialog__close:hover {
+  color: #ff781f;
+}
+
+.cp-ico-tabs {
+  display: flex;
+  gap: 24px;
+  padding: 0 20px;
+  border-bottom: 1px solid #e5e6eb;
+}
+
+.cp-ico-tab {
+  position: relative;
+  padding: 8px 2px 11px;
+  border: 0;
+  background: transparent;
+  color: #606266;
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.cp-ico-tab:hover {
+  color: #ff781f;
+}
+
+.cp-ico-tab.is-active {
+  color: #ff781f;
+  font-weight: 600;
+}
+
+.cp-ico-tab.is-active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 1px;
+  background: #ff781f;
+}
+
+.cp-ico-picker {
+  display: flex;
+  height: 500px;
+  border-top: 1px solid #e5e6eb;
+}
+
+.cp-ico-picker__cats {
+  width: 176px;
+  flex: none;
+  padding: 8px 0;
+  border-right: 1px solid #e5e6eb;
+  overflow-y: auto;
+}
+
+.cp-ico-picker__cat {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 100%;
+  padding: 3px 10px 3px 14px;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  transition: color 0.2s, background 0.2s;
+}
+
+.cp-ico-picker__cat-zh,
+.cp-ico-picker__cat-en {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cp-ico-picker__cat-zh {
+  color: #606266;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.cp-ico-picker__cat-en {
+  color: #a8abb2;
+  font-size: 10px;
+  line-height: 12px;
+}
+
+.cp-ico-picker__cat:hover .cp-ico-picker__cat-zh {
+  color: #ff781f;
+}
+
+.cp-ico-picker__cat.is-active {
+  background: #fff7f1;
+}
+
+.cp-ico-picker__cat.is-active .cp-ico-picker__cat-zh {
+  color: #ff781f;
+  font-weight: 600;
+}
+
+.cp-ico-picker__cat.is-active .cp-ico-picker__cat-en {
+  color: #ffa26b;
+}
+
+.cp-ico-picker__grid {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+  align-content: start;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.cp-ico-picker__item {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 6px;
+  border: 1px solid #e5e6eb;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.cp-ico-picker__item img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.cp-ico-picker__item:hover {
+  border-color: #ff9148;
+}
+
+.cp-ico-picker__item.is-checked {
+  border-color: #ff781f;
+  background: #fff7f1;
+}
+
+.cp-ico-picker__upload {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 6px;
+  border: 1px dashed #c8ccd2;
+  border-radius: 8px;
+  background: #fafafa;
+  color: #909399;
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s;
+}
+
+.cp-ico-picker__upload:hover {
+  border-color: #ff9148;
+  color: #ff781f;
+}
+
+.cp-ico-picker__check {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 8px 0 8px 0;
+  background: #ff781f;
+  color: #fff;
+}
+
+.cp-ico-picker__footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 20px 20px;
+}
+
+.cp-ico-picker__bg {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.cp-ico-picker__bg-label {
+  font-size: 14px;
+  color: #606266;
+}
+
+.cp-ico-picker__actions {
+  display: flex;
+  align-items: center;
+  flex: none;
+  margin-left: auto;
+}
+
+.cp-ico-radio-group {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.cp-ico-radio {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: #606266;
+  cursor: pointer;
+  user-select: none;
+}
+
+.cp-ico-radio input {
+  position: absolute;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cp-ico-radio-dot {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  border: 1px solid #dcdfe6;
+  border-radius: 50%;
+  background: #fff;
+  transition: all 0.2s;
+}
+
+.cp-ico-radio input:checked + .cp-ico-radio-dot {
+  border-color: #1890ff;
+  background: #1890ff;
+}
+
+.cp-ico-radio input:checked + .cp-ico-radio-dot::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.cp-ico-btn {
+  height: 36px;
+  padding: 0 20px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 34px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.2s, border-color 0.2s, color 0.2s;
+}
+
+.cp-ico-btn--cancel {
+  border-color: #ff781f;
+  background: #fff;
+  color: #ff781f;
+}
+
+.cp-ico-btn--cancel:hover {
+  background: #fff5ee;
+}
+
+.cp-ico-btn--confirm {
+  margin-left: 10px;
+  border-color: #ff781f;
+  background: #ff781f;
+  color: #fff;
+}
+
+.cp-ico-btn--confirm:hover:not(:disabled) {
+  background: #ff9148;
+  border-color: #ff9148;
+}
+
+.cp-ico-btn--confirm:disabled {
+  border-color: #ffb88a;
+  background: #ffb88a;
+  color: #fff;
+  cursor: not-allowed;
+}

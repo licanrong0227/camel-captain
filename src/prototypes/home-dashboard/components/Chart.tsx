@@ -223,7 +223,7 @@ export function Chart({
               setHover(0);
               return;
             }
-            const ratio = Math.min(Math.max((x - margin.left) / innerWidth, 0), 1);
+            const ratio = Math.min(Math.max(x / innerWidth, 0), 1);
             setHover(Math.round(ratio * (count - 1)));
           }}
           onMouseLeave={() => setHover(null)}

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, Headset, Maximize2, Megaphone, RefreshCw, Settings2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, Headset, Maximize2, Megaphone, Settings2, ShieldAlert } from 'lucide-react';
 import {
   buildHomeKpis,
   buildHomeTrend,
@@ -12,9 +12,10 @@ import {
   type RankRow,
 } from '../data/aggregate';
 import { LEVEL_COLORS, LEVEL_LIGHT_COLORS } from '../data/catalog';
+import { REPORT_TO, addDays } from '../data/generate';
 import { fmtAxis, fmtInt, fmtMoney, fmtMoneyAxis, fmtRoas } from '../data/format';
 import type { AdTrendView } from '../data/adTrend';
-import type { ExclusionConfig, StorePeriodKey } from '../data/types';
+import type { ExclusionConfig, PunishmentRecord, StorePeriodKey } from '../data/types';
 import type { DialogRequest } from '../dialog-route';
 import homeJson from '../data/home.json';
 import { Chart, type ChartSeries } from '../components/Chart';
@@ -28,8 +29,10 @@ import { NoticePopup } from '../components/NoticePopup';
 import { AlertSettingsSheet, type AlertKind } from '../components/AlertSettingsSheet';
 import { ExclusionSheet } from '../components/ExclusionSheet';
 import { RankingSheet, type RankKind } from '../components/RankingSheet';
+import { StoreSyncPending, useStoreSyncPending } from '../components/StoreSync';
 import { SkuSheet } from '../components/SkuSheet';
 import { StoreFilterSheet } from '../components/StoreFilterSheet';
+import { PunishmentSheet } from '../components/PunishmentSheet';
 import { Sheet } from '../components/Sheet';
 import logo from '../assets/logo.png';
 import metricIcon from '../assets/metric-icon.png';
@@ -55,6 +58,7 @@ const DATA = homeJson as unknown as {
     abnormalLogisticsCount: number;
   };
   announcements: Announcement[];
+  punishments: { date: string; records: PunishmentRecord[] };
 };
 
 const PROMOS = [
@@ -64,11 +68,11 @@ const PROMOS = [
 ];
 
 const HOME_KPI_TIPS: Record<string, string> = {
-  sales: '当日成交金额之和，按当前 GMV 口径',
+  sales: '当日成交金额之和（不含税费）',
   orders: '当日成交订单数',
   qty: '当日成交商品件数',
-  adCost: '当日广告花费之和',
-  roas: '当日广告 GMV / 广告消耗',
+  adCost: '昨日广告花费之和',
+  roas: '昨日广告 GMV / 广告消耗',
 };
 
 const TREND_VIEWS = [
@@ -77,10 +81,9 @@ const TREND_VIEWS = [
 ];
 
 const TREND_PERIODS = [
-  { key: 'm1', label: '近1月' },
-  { key: 'm2', label: '近2月' },
-  { key: 'm3', label: '近3月' },
-  { key: 'm6', label: '近6月' },
+  { key: 'd1', label: '近1天' },
+  { key: 'd7', label: '近7天' },
+  { key: 'd30', label: '近30天' },
 ];
 
 const STORE_RANK_TABS = [
@@ -96,9 +99,9 @@ const PRODUCT_METRICS = [
 ];
 
 const PERIOD_OPTIONS = [
-  { key: 'week', label: '近1周' },
-  { key: 'month', label: '近1月' },
-  { key: 'months3', label: '近3月' },
+  { key: 'day', label: '近1天' },
+  { key: 'week', label: '近7天' },
+  { key: 'month', label: '近30天' },
 ];
 
 export function HomePage({
@@ -109,9 +112,6 @@ export function HomePage({
   onToggleExclusion,
   configs,
   onSaveConfigs,
-  lastSync,
-  syncing,
-  onSync,
   onOpenAd,
 }: {
   avatar: string;
@@ -121,13 +121,15 @@ export function HomePage({
   onToggleExclusion: () => void;
   configs: ExclusionConfig[];
   onSaveConfigs: (next: ExclusionConfig[]) => void;
-  lastSync: string;
-  syncing: boolean;
-  onSync: () => void;
   onOpenAd: (metric: AdTrendView) => void;
 }) {
   const [trendView, setTrendView] = useState<'store' | 'ad'>('store');
-  const [trendPeriod, setTrendPeriod] = useState<HomeTrendPeriod>('m1');
+  const [storeSyncing, setStoreSyncing] = useState(true);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setStoreSyncing(false), 2600);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const [trendPeriod, setTrendPeriod] = useState<HomeTrendPeriod>('d30');
   const [trendMetric, setTrendMetric] = useState<'sales' | 'qty' | 'adCost' | 'adGmv' | 'roas'>('sales');
   const [trendSettingsOpen, setTrendSettingsOpen] = useState(false);
   const [trendStoreIds, setTrendStoreIds] = useState<number[]>([]);
@@ -143,9 +145,9 @@ export function HomePage({
   const [popupNotice, setPopupNotice] = useState<Announcement | null>(null);
   const [annDetail, setAnnDetail] = useState<Announcement | null>(null);
   const [alertKind, setAlertKind] = useState<AlertKind | null>(null);
+  const [punishOpen, setPunishOpen] = useState(false);
   const [exclusionOpen, setExclusionOpen] = useState(false);
   const [rankKind, setRankKind] = useState<RankKind | null>(null);
-  const [rankCateOpen, setRankCateOpen] = useState(false);
   const [skuTarget, setSkuTarget] = useState<{ itemcode: string; name: string } | null>(null);
   const [contactOpen, setContactOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -272,6 +274,8 @@ export function HomePage({
   const trafficRows = useMemo(() => storeTrafficRank(storeRankPeriod), [storeRankPeriod]);
   const levelRows = useMemo(() => levelRank(), []);
   const productRows = useMemo(() => productRank(productPeriod, productMetric), [productPeriod, productMetric]);
+  const storeSyncRows = storeRankTab === 'sales' ? salesRows : storeRankTab === 'traffic' ? trafficRows : [];
+  const storeSyncPending = useStoreSyncPending(storeSyncRows.slice(0, 5).map((row) => row.key));
 
   // 原型目录可直接定位到页面内的弹层，先收起其他弹层再打开目标层
   useEffect(() => {
@@ -286,7 +290,6 @@ export function HomePage({
     setAlertKind(null);
     setExclusionOpen(false);
     setRankKind(null);
-    setRankCateOpen(false);
     setSkuTarget(null);
     setContactOpen(false);
     if (!dialog) return;
@@ -319,10 +322,6 @@ export function HomePage({
         break;
       case 'ranking-product':
         setRankKind('product');
-        break;
-      case 'ranking-cate':
-        setRankKind('level');
-        setRankCateOpen(true);
         break;
       case 'sku': {
         const first = productRows[0];
@@ -377,6 +376,8 @@ export function HomePage({
               </span>
               <span className="cc-level-score">{(row.score ?? 0).toFixed(2)} 分</span>
             </span>
+          ) : storeSyncPending.has(row.key) ? (
+            <span className="cc-rank-sync"><StoreSyncPending /></span>
           ) : (
             <span className="cc-rank-value">
               {storeRankTab === 'sales' ? fmtMoney(row.value) : fmtInt(row.value)}
@@ -413,10 +414,9 @@ export function HomePage({
           </div>
           <div className="cc-home-subrow">
             <span className="cc-home-subtitle">运营全局尽在掌握，数据驱动增长</span>
-            <button type="button" className="cc-sync" disabled={syncing} onClick={onSync}>
-              <RefreshCw size={12} className={syncing ? 'is-spinning' : ''} />
-              <span>{syncing ? '同步中…' : lastSync === '刚刚' ? '刚刚同步' : `最近同步 ${lastSync}`}</span>
-            </button>
+            <span className="cc-sync">
+              {storeSyncing ? <StoreSyncPending /> : `统计期限截至${addDays(REPORT_TO, -1)}`}
+            </span>
           </div>
         </header>
 
@@ -464,6 +464,7 @@ export function HomePage({
               label={kpi.label}
               value={kpi.format === 'money' ? fmtMoney(kpi.value) : kpi.format === 'int' ? fmtInt(kpi.value) : fmtRoas(kpi.value)}
               delta={kpi.rate}
+              compareLabel={kpi.key === 'adCost' || kpi.key === 'roas' ? '较前一日' : '较昨日'}
               hint={HOME_KPI_TIPS[kpi.key]}
               icon={<img className="cc-kpi-img" src={metricIcon} alt="" />}
               wide={kpis.length % 2 === 1 && index === kpis.length - 1}
@@ -497,6 +498,15 @@ export function HomePage({
               <div className="cc-alert-desc">{alert.desc}</div>
             </div>
           ))}
+          <div className="cc-alert cc-alert--link" role="button" tabIndex={0} onClick={() => setPunishOpen(true)}>
+            <div className="cc-alert-top">
+              <span className="cc-alert-icon cc-alert-icon--svg"><ShieldAlert size={16} /></span>
+              <span className="cc-alert-title">平台处罚</span>
+              <ChevronRight size={14} className="cc-alert-arrow" />
+            </div>
+            <div className="cc-alert-value">{DATA.punishments.records.length} 条</div>
+            <div className="cc-alert-desc">平台处罚及第三方投诉</div>
+          </div>
           </div>
         </section>
 
@@ -667,12 +677,11 @@ export function HomePage({
         <div className="cc-form-label">GMV 口径</div>
         <Segmented
           value={exclusionEnabled ? 'exclude' : 'raw'}
-          options={[{ key: 'exclude', label: '剔除数据' }, { key: 'raw', label: '原始数据' }]}
+          options={[{ key: 'raw', label: '原始数据' }, { key: 'exclude', label: '剔除数据' }]}
           onChange={(next) => {
             if ((next === 'exclude') !== exclusionEnabled) onToggleExclusion();
           }}
         />
-        <p className="cc-note">剔除后只影响 GMV 金额类指标，广告消耗、广告 GMV、投产比不变。</p>
         <button
           type="button"
           className="cc-text-link cc-inline-link"
@@ -725,6 +734,12 @@ export function HomePage({
         kind={alertKind ?? 'order'}
         onClose={() => setAlertKind(null)}
       />
+      <PunishmentSheet
+        open={punishOpen}
+        records={DATA.punishments.records}
+        date={DATA.punishments.date}
+        onClose={() => setPunishOpen(false)}
+      />
       <ExclusionSheet open={exclusionOpen} configs={configs} onSave={onSaveConfigs} onClose={() => setExclusionOpen(false)} />
       <StoreFilterSheet
         open={trendStoreOpen}
@@ -735,10 +750,8 @@ export function HomePage({
       <RankingSheet
         open={rankKind !== null}
         kind={rankKind ?? 'sales'}
-        initialCate={rankCateOpen}
         onClose={() => {
           setRankKind(null);
-          setRankCateOpen(false);
         }}
         exclusionEnabled={exclusionEnabled}
         configs={configs}

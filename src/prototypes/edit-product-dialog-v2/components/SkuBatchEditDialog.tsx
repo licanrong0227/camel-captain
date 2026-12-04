@@ -12,7 +12,8 @@ export type SkuBatchField =
   | 'inventory'
   | 'packageWeight'
   | 'retailPrice'
-  | 'purchasePrice';
+  | 'purchasePrice'
+  | 'sPid';
 
 export type SkuRow = {
   row: number;
@@ -51,6 +52,7 @@ const TITLES: Record<SkuBatchField, string> = {
   packageWeight: '批量修改重量',
   retailPrice: '批量修改实际收入',
   purchasePrice: '批量修改采集价/采购价',
+  sPid: '批量修改国际标准商品编码(sPid)',
 };
 
 const SKU_OPS = [
@@ -183,14 +185,17 @@ export default function SkuBatchEditDialog({
   }, [onClose]);
 
   const ops = field === 'skuCode' ? SKU_OPS : NUMBER_OPS;
+  const isPidField = field === 'sPid';
   const showPriceTemplate = field === 'retailPrice';
   const templateUrl = op === 'priceTemplate';
   const actionTitle =
     field === 'saleStatus' || field === 'skuCode'
       ? '请选择'
-      : templateUrl
-        ? '请选择价格模板'
-        : '请输入数值';
+      : isPidField
+        ? '请输入国际标准商品编码'
+        : templateUrl
+          ? '请选择价格模板'
+          : '请输入数值';
 
   const toggleGroup = (index: number) => {
     setGroups((list) =>
@@ -256,6 +261,19 @@ export default function SkuBatchEditDialog({
 
     const matched = rows.filter((row) => picked.every((group) => group.selected.includes(String(row[group.key]))));
     const targetRows = new Set(matched.map((row) => row.row));
+
+    if (isPidField) {
+      const text = value.trim();
+      if (!text) {
+        onToast('请输入国际标准商品编码');
+        return;
+      }
+      const next = rows.map((row) =>
+        targetRows.has(row.row) ? ({ ...row, [field]: text } as SkuRow) : row,
+      );
+      finish(next, matched.length);
+      return;
+    }
 
     if (field === 'skuCode') {
       const text = value.trim();
@@ -394,6 +412,14 @@ export default function SkuBatchEditDialog({
                     { value: '0', label: '不可销售' },
                   ]}
                   onChange={(next) => setSaleStatus(Number(next))}
+                />
+              ) : isPidField ? (
+                <input
+                  className="sbe-input"
+                  value={value}
+                  maxLength={100}
+                  placeholder="请输入国际标准商品编码"
+                  onChange={(event) => setValue(event.target.value)}
                 />
               ) : (
                 <>

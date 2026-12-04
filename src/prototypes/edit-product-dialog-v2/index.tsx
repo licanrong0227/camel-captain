@@ -43,10 +43,13 @@ import ComplianceEntry from './components/ComplianceEntry';
 import ComplianceDialog from './components/ComplianceDialog';
 import SkuBatchEditDialog, { type SkuBatchField, type SkuRow } from './components/SkuBatchEditDialog';
 import SkuImageUpdateDialog from './components/SkuImageUpdateDialog';
+import BatchImageWhiteBg from '../batch-image-white-bg-copy';
+import { TaskManagerDialog } from '../task-manager-dialog';
 import SystemSpecValueDialog, { type SystemSpecOption } from './components/SystemSpecValueDialog';
 import SpecValueEditDialog from './components/SpecValueEditDialog';
 import BatchAddSpecValueDialog, { INITIAL_SPEC_TEMPLATES, type SpecTemplate } from './components/BatchAddSpecValueDialog';
 import SkuPidEditDialog from './components/SkuPidEditDialog';
+import BatchEditSpecTextDialog, { type BatchTextPayload } from './components/BatchEditSpecTextDialog';
 import SkuStockSplitDialog, {
   type StockBatchPatch,
   type StockSplitMap,
@@ -201,6 +204,9 @@ const MAIN_IMAGES = [
   { src: main7, size: '698*682' },
   { src: main8, size: '704*633' },
 ];
+
+const MAIN_IMAGE_MENU = ['AI图像编辑', '高级图像翻译', '替换站外推广图', '快速裁剪'];
+const PROMO_IMAGE_MENU = ['AI图像编辑', '高级图像翻译', '快速裁剪'];
 
 const SHORT_TEXTS = [
   'Incorporates cutting-edge hardware featuring an advanced processor designed specifically for high-performance tasks while maintaining optimal power efficiency.',
@@ -1029,6 +1035,104 @@ function OversellConfirmDialog({
   );
 }
 
+function DeleteSkuConfirmDialog({
+  specLabel,
+  count,
+  onCancel,
+  onConfirm,
+}: {
+  specLabel: string;
+  count: number;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onCancel();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [onCancel]);
+
+  return (
+    <div
+      className="ep-confirm-mask"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onCancel();
+      }}
+    >
+      <div className="ep-confirm" role="dialog" aria-modal="true" aria-labelledby="delete-sku-title">
+        <h4 className="ep-confirm__title" id="delete-sku-title">
+          删除已勾选的规格值？
+        </h4>
+        <p className="ep-confirm__text">
+          将删除「{specLabel}」下勾选的 {count} 个规格值，价格表中对应的 SKU 会一并删除，删除后不可恢复。
+        </p>
+        <div className="ep-confirm__actions">
+          <button type="button" className="ep-btn ep-btn--default" onClick={onCancel}>
+            取消
+          </button>
+          <button type="button" className="ep-btn ep-btn--primary" onClick={onConfirm}>
+            确认删除
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DeleteSpecConfirmDialog({
+  specLabel,
+  valueCount,
+  last,
+  onCancel,
+  onConfirm,
+}: {
+  specLabel: string;
+  valueCount: number;
+  last: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onCancel();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [onCancel]);
+
+  return (
+    <div
+      className="ep-confirm-mask"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onCancel();
+      }}
+    >
+      <div className="ep-confirm" role="dialog" aria-modal="true" aria-labelledby="delete-spec-title">
+        <h4 className="ep-confirm__title" id="delete-spec-title">
+          删除规格「{specLabel}」？
+        </h4>
+        <p className="ep-confirm__text">
+          {last
+            ? `将删除最后一个规格「${specLabel}」及其 ${valueCount} 个规格值，价格表将只保留 1 个默认 SKU 行，删除后不可恢复。`
+            : `将删除「${specLabel}」规格及其 ${valueCount} 个规格值，价格表会移除该规格列并按剩余规格合并保留 SKU，删除后不可恢复。`}
+        </p>
+        <div className="ep-confirm__actions">
+          <button type="button" className="ep-btn ep-btn--default" onClick={onCancel}>
+            取消
+          </button>
+          <button type="button" className="ep-btn ep-btn--primary" onClick={onConfirm}>
+            确认删除
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function Radio({
   label,
   checked,
@@ -1186,7 +1290,21 @@ export default function EditProductDialogV2() {
     color: COLOR_VALUES.map((item) => item.name),
     option: OPTION_VALUES.map((item) => item.name),
   }));
+  const [specEnabled, setSpecEnabled] = useState<Record<SpecKey, boolean>>({ color: true, option: true });
   const [batchAddKey, setBatchAddKey] = useState<SpecKey | null>(null);
+  const [batchTextOpen, setBatchTextOpen] = useState(false);
+  const [batchImageOpen, setBatchImageOpen] = useState(false);
+  const [batchTaskNoticeOpen, setBatchTaskNoticeOpen] = useState(false);
+  const [taskManagerOpen, setTaskManagerOpen] = useState(false);
+  const [mainImages, setMainImages] = useState(MAIN_IMAGES);
+  const [promoImages, setPromoImages] = useState([{ src: promo1, size: '750*708' }]);
+  const [hoveredMainImg, setHoveredMainImg] = useState(-1);
+  const [hoveredPromoImg, setHoveredPromoImg] = useState(-1);
+  const [dragImg, setDragImg] = useState<{ list: 'main' | 'promo'; index: number } | null>(null);
+  const mainImagesInputRef = useRef<HTMLInputElement | null>(null);
+  const promoImagesInputRef = useRef<HTMLInputElement | null>(null);
+  const [deleteSkuKey, setDeleteSkuKey] = useState<SpecKey | null>(null);
+  const [deleteSpecKey, setDeleteSpecKey] = useState<SpecKey | null>(null);
   const [specTemplates, setSpecTemplates] = useState<SpecTemplate[]>(INITIAL_SPEC_TEMPLATES);
   const [specValueEditor, setSpecValueEditor] = useState<{
     key: SpecKey;
@@ -1234,6 +1352,80 @@ export default function EditProductDialogV2() {
     window.clearTimeout(toastTimer.current);
     setToast(message);
     toastTimer.current = window.setTimeout(() => setToast(null), 1800);
+  };
+
+  const openBatchImage = () => {
+    try {
+      const raw = localStorage.getItem('erp-batch-image-background-task');
+      if (raw) {
+        const task = JSON.parse(raw) as { expiresAt?: number };
+        if (typeof task.expiresAt === 'number' && task.expiresAt > Date.now()) {
+          setBatchTaskNoticeOpen(true);
+          return;
+        }
+        localStorage.removeItem('erp-batch-image-background-task');
+      }
+    } catch {
+      localStorage.removeItem('erp-batch-image-background-task');
+    }
+    setBatchImageOpen(true);
+  };
+
+  const readImageFile = (file: File): Promise<{ src: string; size: string }> =>
+    new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const src = String(reader.result || '');
+        const img = new Image();
+        img.onload = () => resolve({ src, size: `${img.naturalWidth}*${img.naturalHeight}` });
+        img.onerror = () => resolve({ src, size: '' });
+        img.src = src;
+      };
+      reader.onerror = () => resolve({ src: '', size: '' });
+      reader.readAsDataURL(file);
+    });
+
+  const addImages = async (list: 'main' | 'promo', files: FileList | null) => {
+    if (!files || !files.length) return;
+    const picked = Array.from(files).filter((file) => file.type.startsWith('image/'));
+    if (!picked.length) return;
+    const loaded = (await Promise.all(picked.map(readImageFile))).filter((item) => item.src);
+    if (list === 'main') {
+      if (mainImages.length >= 8) {
+        showToast('主图最多只能上传8张图片');
+        return;
+      }
+      const room = 8 - mainImages.length;
+      if (loaded.length > room) showToast('主图最多只能上传8张图片');
+      setMainImages([...mainImages, ...loaded.slice(0, room)]);
+      return;
+    }
+    setPromoImages([loaded[0]]);
+  };
+
+  const removeImage = (list: 'main' | 'promo', index: number) => {
+    if (list === 'main') {
+      setMainImages((prev) => prev.filter((_, i) => i !== index));
+      return;
+    }
+    setPromoImages([]);
+  };
+
+  const dropImage = (list: 'main' | 'promo', target: number) => {
+    if (!dragImg || dragImg.list !== list || dragImg.index === target) return;
+    const reorder = (prev: Array<{ src: string; size: string }>) => {
+      const next = [...prev];
+      const [moved] = next.splice(dragImg.index, 1);
+      next.splice(target, 0, moved);
+      return next;
+    };
+    if (list === 'main') setMainImages(reorder);
+    else setPromoImages(reorder);
+    setDragImg(null);
+  };
+
+  const handleImageAction = (label: string) => {
+    showToast(`「${label}」暂未包含在本原型`);
   };
 
   const updateSku = (row: number, patch: Partial<SkuRow>) => {
@@ -1421,21 +1613,24 @@ export default function EditProductDialogV2() {
   };
 
   const skuSpecs = useMemo(
-    () => [
-      {
-        key: 'color' as const,
-        name: 'Color（颜色）',
-        values: specValueNames.color,
-        tags: specTags.color,
-      },
-      {
-        key: 'option' as const,
-        name: 'Options',
-        values: specValueNames.option,
-        tags: specTags.option,
-      },
-    ],
-    [specTags, specValueNames],
+    () =>
+      (
+        [
+          {
+            key: 'color' as const,
+            name: 'Color（颜色）',
+            values: specValueNames.color,
+            tags: specTags.color,
+          },
+          {
+            key: 'option' as const,
+            name: 'Options',
+            values: specValueNames.option,
+            tags: specTags.option,
+          },
+        ] as const
+      ).filter((spec) => specEnabled[spec.key]),
+    [specEnabled, specTags, specValueNames],
   );
 
   const updateProductTags = (
@@ -1624,6 +1819,237 @@ export default function EditProductDialogV2() {
     showToast(`已清空「${key === 'color' ? 'Color（颜色）' : 'Options'}」${remaining} 个规格值图片`);
   };
 
+  const specLabelOf = (key: SpecKey) => (key === 'color' ? 'Color（颜色）' : 'Options');
+
+  const commitSpecPlan = (plan: Record<SpecKey, { oldName: string; newName: string }[]>) => {
+    const keys: SpecKey[] = ['color', 'option'];
+    const renameMap: Record<SpecKey, Record<string, string>> = { color: {}, option: {} };
+    keys.forEach((key) => {
+      plan[key].forEach((item) => {
+        renameMap[key][item.oldName] = item.newName;
+      });
+    });
+
+    setSpecValueNames({
+      color: plan.color.map((item) => item.newName),
+      option: plan.option.map((item) => item.newName),
+    });
+
+    setSpecImages((list) => {
+      const next: SpecImages = { color: {}, option: {} };
+      keys.forEach((key) => {
+        plan[key].forEach((item) => {
+          const image = list[key][item.oldName];
+          if (image && next[key][item.newName] === undefined) next[key][item.newName] = image;
+        });
+      });
+      return next;
+    });
+
+    setSpecPicked((list) => {
+      const next: Record<SpecKey, string[]> = { color: [], option: [] };
+      keys.forEach((key) => {
+        list[key].forEach((name) => {
+          const renamed = renameMap[key][name];
+          if (renamed && !next[key].includes(renamed)) next[key].push(renamed);
+        });
+      });
+      return next;
+    });
+
+    setProductTags((list) => {
+      const rewrite = (tags: SpecTag[], key: SpecKey) =>
+        tags
+          .map((tag) => ({
+            ...tag,
+            values: Array.from(
+              new Set(
+                tag.values
+                  .map((name) => renameMap[key][name])
+                  .filter((name): name is string => Boolean(name)),
+              ),
+            ),
+          }))
+          .filter((tag) => tag.values.length > 0);
+      return Object.fromEntries(
+        Object.entries(list).map(([id, tagMap]) => [
+          id,
+          { color: rewrite(tagMap.color, 'color'), option: rewrite(tagMap.option, 'option') },
+        ]),
+      );
+    });
+
+    const keptRows: SkuRow[] = [];
+    skuRows.forEach((row) => {
+      const color = renameMap.color[row.color];
+      const option = renameMap.option[row.option];
+      if (!color || !option) return;
+      keptRows.push(color === row.color && option === row.option ? row : { ...row, color, option });
+    });
+    setSkuRows(keptRows);
+    setSkuSplits((splits) =>
+      Object.fromEntries(
+        Object.entries(splits).filter(([id]) => keptRows.some((row) => row.row === Number(id))),
+      ),
+    );
+  };
+
+  const applyBatchSpecText = (payload: BatchTextPayload) => {
+    const keys: SpecKey[] = ['color', 'option'];
+    const current = specValueNames;
+    const plan: Record<SpecKey, { oldName: string; newName: string }[]> = { color: [], option: [] };
+
+    if (payload.mode === 'clear') {
+      keys.forEach((key) => {
+        plan[key] = payload.scopes.includes(key)
+          ? []
+          : current[key].map((name) => ({ oldName: name, newName: name }));
+      });
+      commitSpecPlan(plan);
+      setBatchTextOpen(false);
+      showToast(`已清空 ${payload.scopes.map(specLabelOf).join('、')} 的规格值`);
+      return;
+    }
+
+    keys.forEach((key) => {
+      const seen = new Set<string>();
+      current[key].forEach((name, index) => {
+        if (!payload.scopes.includes(key)) {
+          plan[key].push({ oldName: name, newName: name });
+          return;
+        }
+        let next = name;
+        if (payload.mode === 'trim') {
+          next = name.slice(0, 40);
+        } else if (payload.mode === 'delete') {
+          payload.keywords.forEach((keyword) => {
+            next = next.split(keyword).join('');
+          });
+        } else if (payload.mode === 'replace') {
+          payload.rules.forEach((rule) => {
+            next = next.split(rule.from).join(rule.to);
+          });
+        } else if (payload.mode === 'append') {
+          payload.parts.forEach((part) => {
+            const piece = part.kind === 'custom' ? part.text : String(part.start + index);
+            next = part.position === 'prefix' ? `${piece}${next}` : `${next}${piece}`;
+          });
+        }
+        next = next.trim();
+        if (!next) return;
+        const signature = next.toLowerCase();
+        if (seen.has(signature)) return;
+        seen.add(signature);
+        plan[key].push({ oldName: name, newName: next });
+      });
+    });
+
+    const changed = keys.reduce(
+      (count, key) =>
+        count + plan[key].filter((item) => item.oldName !== item.newName).length +
+        (current[key].length - plan[key].length),
+      0,
+    );
+    commitSpecPlan(plan);
+    setBatchTextOpen(false);
+    showToast(changed > 0 ? `已批量更新 ${changed} 个规格值` : '规格值没有需要更新的内容');
+  };
+
+  const confirmDeleteSku = () => {
+    if (!deleteSkuKey) return;
+    const key = deleteSkuKey;
+    const removed = specPicked[key];
+    if (removed.length === 0) return;
+    const removedSku = skuRows.filter((row) =>
+      key === 'color' ? removed.includes(row.color) : removed.includes(row.option),
+    ).length;
+    if (skuRows.length - removedSku <= 0) {
+      showToast('至少保留一个 SKU');
+      return;
+    }
+    const plan: Record<SpecKey, { oldName: string; newName: string }[]> = {
+      color: specValueNames.color.map((name) => ({ oldName: name, newName: name })),
+      option: specValueNames.option.map((name) => ({ oldName: name, newName: name })),
+    };
+    plan[key] = plan[key].filter((item) => !removed.includes(item.oldName));
+    commitSpecPlan(plan);
+    setDeleteSkuKey(null);
+    showToast(`已删除 ${removed.length} 个规格值、${removedSku} 个 SKU`);
+  };
+
+  const deleteSpecValue = (key: SpecKey, name: string) => {
+    const removedSku = skuRows.filter((row) => (key === 'color' ? row.color : row.option) === name).length;
+    if (skuRows.length - removedSku <= 0) {
+      showToast('至少保留一个 SKU');
+      return;
+    }
+    const plan: Record<SpecKey, { oldName: string; newName: string }[]> = {
+      color: specValueNames.color.map((value) => ({ oldName: value, newName: value })),
+      option: specValueNames.option.map((value) => ({ oldName: value, newName: value })),
+    };
+    plan[key] = plan[key].filter((item) => item.oldName !== name);
+    commitSpecPlan(plan);
+    showToast(removedSku > 0 ? `已删除 1 个规格值、${removedSku} 个 SKU` : '已删除 1 个规格值');
+  };
+
+  const deleteSpecGroup = (key: SpecKey) => {
+    const other: SpecKey = key === 'color' ? 'option' : 'color';
+    let kept: SkuRow[];
+    if (!specEnabled[other]) {
+      kept = [
+        {
+          row: skuRows.reduce((max, row) => Math.max(max, row.row), 0) + 1,
+          color: '',
+          img: '',
+          option: '',
+          skuCode: '',
+          saleStatus: 1,
+          inventory: '',
+          packageWeight: '',
+          retailPrice: '',
+          purchasePrice: '',
+          nsPid: '',
+          sPid: '',
+        },
+      ];
+    } else {
+      const seen = new Set<string>();
+      kept = skuRows
+        .filter((row) => {
+          const value = row[other];
+          if (!value || seen.has(value)) return false;
+          seen.add(value);
+          return true;
+        })
+        .map((row) => ({ ...row, [key]: '' }) as SkuRow);
+    }
+    setSkuRows(kept);
+    setSkuSplits((splits) =>
+      Object.fromEntries(
+        Object.entries(splits).filter(([id]) => kept.some((row) => row.row === Number(id))),
+      ),
+    );
+    setSpecEnabled((map) => ({ ...map, [key]: false }));
+    setSpecPicked((map) => ({ ...map, [key]: [] }));
+    setProductTags((list) => {
+      const tagMap = list[selectedId];
+      if (!tagMap) return list;
+      return { ...list, [selectedId]: { ...tagMap, [key]: [] } };
+    });
+    showToast(
+      specEnabled[other]
+        ? `已删除规格「${specLabelOf(key)}」，保留 ${kept.length} 个 SKU`
+        : '已删除全部规格，SKU 价格表保留 1 个默认行',
+    );
+  };
+
+  const confirmDeleteSpec = () => {
+    if (!deleteSpecKey) return;
+    const key = deleteSpecKey;
+    setDeleteSpecKey(null);
+    deleteSpecGroup(key);
+  };
+
   const openImageDialog = (key: SpecKey) => {
     setAddMenuKey(null);
     setImageDialogKey(key);
@@ -1681,7 +2107,23 @@ export default function EditProductDialogV2() {
             <Trash2 size={12} />
             清空图片
           </button>
-          <button type="button" className="ep-spec-tag-add" onClick={() => openTagEditor(key)}>
+          <button
+            type="button"
+            className="ep-spec-img-clear ep-spec-sku-del"
+            disabled={picked.length === 0}
+            title={picked.length === 0 ? '请先勾选要删除的规格值' : undefined}
+            onClick={() => setDeleteSkuKey(key)}
+          >
+            <Trash2 size={12} />
+            删除SKU
+          </button>
+          <button
+            type="button"
+            className="ep-spec-tag-add"
+            disabled={picked.length === 0}
+            title={picked.length === 0 ? '请先勾选要加标签的规格值' : undefined}
+            onClick={() => openTagEditor(key)}
+          >
             <Tag size={12} />
             加标签
           </button>
@@ -2517,11 +2959,11 @@ export default function EditProductDialogV2() {
                         <Section
                           title="主图"
                           required
-                          count="8/8"
+                          count={`${mainImages.length}/8`}
                           innerRef={setSectionRef('main')}
                         >
                           <div className="ep-actions">
-                            <button type="button" className="ep-btn ep-btn--primary">
+                            <button type="button" className="ep-btn ep-btn--primary" onClick={openBatchImage}>
                               批量美图
                             </button>
                             <button type="button" className="ep-btn ep-btn--primary">
@@ -2532,37 +2974,140 @@ export default function EditProductDialogV2() {
                             </button>
                           </div>
                           <div className="ep-image-grid">
-                            {MAIN_IMAGES.map((image) => (
-                              <div className="ep-image-tile" key={image.src}>
-                                <img src={image.src} alt="" />
-                                <span className="ep-image-tile__size">{image.size}</span>
+                            <div
+                              className="ep-image-upload"
+                              role="button"
+                              tabIndex={0}
+                              onClick={() => mainImagesInputRef.current?.click()}
+                            >
+                              <Upload size={24} />
+                              <span>点击/Ctrl+V粘贴</span>
+                            </div>
+                            {mainImages.map((image, index) => (
+                              <div
+                                key={`${image.src}-${index}`}
+                                className={`ep-image-tile${dragImg && dragImg.list === 'main' && dragImg.index === index ? ' is-dragging' : ''}`}
+                                draggable
+                                onDragStart={() => setDragImg({ list: 'main', index })}
+                                onDragOver={(event) => event.preventDefault()}
+                                onDrop={(event) => {
+                                  event.preventDefault();
+                                  dropImage('main', index);
+                                }}
+                                onDragEnd={() => setDragImg(null)}
+                                onMouseEnter={() => setHoveredMainImg(index)}
+                                onMouseLeave={() => setHoveredMainImg(-1)}
+                              >
+                                <img src={image.src} alt="" draggable={false} />
+                                {image.size && <span className="ep-image-tile__size">{image.size}</span>}
+                                <button
+                                  type="button"
+                                  className="ep-image-tile__delete"
+                                  aria-label="删除图片"
+                                  onClick={() => removeImage('main', index)}
+                                >
+                                  <Trash2 size={12} />
+                                </button>
+                                {hoveredMainImg === index && (
+                                  <div className="ep-image-menu">
+                                    {MAIN_IMAGE_MENU.map((label) => (
+                                      <div
+                                        key={label}
+                                        className="ep-image-menu__item"
+                                        onClick={() => handleImageAction(label)}
+                                      >
+                                        {label}
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
                               </div>
                             ))}
                           </div>
+                          <input
+                            ref={mainImagesInputRef}
+                            className="ep-image-file"
+                            type="file"
+                            accept="image/*"
+                            multiple
+                            onChange={(event) => {
+                              void addImages('main', event.target.files);
+                              event.target.value = '';
+                            }}
+                          />
                         </Section>
 
                         <Section
                           title="站外推广图"
                           required
-                          count="1/1"
+                          count={`${promoImages.length}/1`}
                           innerRef={setSectionRef('promo')}
                         >
                           <div className="ep-actions">
-                            <button type="button" className="ep-btn ep-btn--primary">
+                            <button type="button" className="ep-btn ep-btn--primary" onClick={openBatchImage}>
                               批量美图
                             </button>
                           </div>
                           <div className="ep-image-grid">
-                            <div className="ep-image-tile">
-                              <img src={promo1} alt="" />
-                              <span className="ep-image-tile__size">750*708</span>
-                            </div>
+                            {promoImages.map((image, index) => (
+                              <div
+                                key={`${image.src}-${index}`}
+                                className="ep-image-tile"
+                                onMouseEnter={() => setHoveredPromoImg(index)}
+                                onMouseLeave={() => setHoveredPromoImg(-1)}
+                              >
+                                <img src={image.src} alt="" draggable={false} />
+                                {image.size && <span className="ep-image-tile__size">{image.size}</span>}
+                                <button
+                                  type="button"
+                                  className="ep-image-tile__delete"
+                                  aria-label="删除图片"
+                                  onClick={() => removeImage('promo', index)}
+                                >
+                                  <Trash2 size={12} />
+                                </button>
+                                {hoveredPromoImg === index && (
+                                  <div className="ep-image-menu">
+                                    {PROMO_IMAGE_MENU.map((label) => (
+                                      <div
+                                        key={label}
+                                        className="ep-image-menu__item"
+                                        onClick={() => handleImageAction(label)}
+                                      >
+                                        {label}
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                            {promoImages.length === 0 && (
+                              <div
+                                className="ep-image-upload"
+                                role="button"
+                                tabIndex={0}
+                                onClick={() => promoImagesInputRef.current?.click()}
+                              >
+                                <Upload size={24} />
+                                <span>点击/Ctrl+V粘贴</span>
+                              </div>
+                            )}
                           </div>
+                          <input
+                            ref={promoImagesInputRef}
+                            className="ep-image-file"
+                            type="file"
+                            accept="image/*"
+                            onChange={(event) => {
+                              void addImages('promo', event.target.files);
+                              event.target.value = '';
+                            }}
+                          />
                         </Section>
 
                         <Section
                           title="产品规格"
-                          count="2/5"
+                          count={`${(specEnabled.color ? 1 : 0) + (specEnabled.option ? 1 : 0)}/5`}
                           innerRef={setSectionRef('spec')}
                         >
                           <div className="ep-actions ep-actions--wrap">
@@ -2575,10 +3120,14 @@ export default function EditProductDialogV2() {
                               <Plus size={12} />
                               添加自定义规格
                             </button>
-                            <button type="button" className="ep-btn ep-btn--primary">
+                            <button
+                              type="button"
+                              className="ep-btn ep-btn--primary"
+                              onClick={() => setBatchTextOpen(true)}
+                            >
                               批量编辑文本
                             </button>
-                            <button type="button" className="ep-btn ep-btn--primary">
+                            <button type="button" className="ep-btn ep-btn--primary" onClick={openBatchImage}>
                               批量编辑图片
                             </button>
                             <button type="button" className="ep-btn ep-btn--primary">
@@ -2586,6 +3135,7 @@ export default function EditProductDialogV2() {
                             </button>
                           </div>
 
+                          {specEnabled.color && (
                           <div className="ep-spec-group">
                             <div className="ep-spec-name">
                               <span className="ep-field__label">规格名称</span>
@@ -2596,6 +3146,14 @@ export default function EditProductDialogV2() {
                                 <span className="ep-switch is-on" />
                                 图片模式
                               </span>
+                              <button
+                                type="button"
+                                className="ep-spec-img-clear ep-spec-sku-del ep-spec-group-del"
+                                onClick={() => setDeleteSpecKey('color')}
+                              >
+                                <Trash2 size={12} />
+                                删除规格
+                              </button>
                             </div>
                             {renderSpecTags('color')}
                             <div className="ep-spec-cards">
@@ -2635,6 +3193,15 @@ export default function EditProductDialogV2() {
                                       >
                                         <Pencil size={12} />
                                       </button>
+                                      <button
+                                        type="button"
+                                        className="ep-spec-edit-btn ep-spec-del-btn"
+                                        aria-label={`删除规格值 ${color.name}`}
+                                        title="删除规格值"
+                                        onClick={() => deleteSpecValue('color', color.name)}
+                                      >
+                                        <Trash2 size={12} />
+                                      </button>
                                       <GripVertical size={13} className="ep-spec-icon" />
                                     </div>
                                     <div className="ep-spec-card__body">
@@ -2660,7 +3227,9 @@ export default function EditProductDialogV2() {
                               })}
                             </div>
                           </div>
+                          )}
 
+                          {specEnabled.option && (
                           <div className="ep-spec-group">
                             <div className="ep-spec-name">
                               <span className="ep-field__label">规格名称</span>
@@ -2672,6 +3241,14 @@ export default function EditProductDialogV2() {
                                 <span className="ep-switch is-on" />
                                 图片模式
                               </span>
+                              <button
+                                type="button"
+                                className="ep-spec-img-clear ep-spec-sku-del ep-spec-group-del"
+                                onClick={() => setDeleteSpecKey('option')}
+                              >
+                                <Trash2 size={12} />
+                                删除规格
+                              </button>
                             </div>
                             {renderSpecTags('option')}
                             <div className="ep-spec-cards">
@@ -2706,6 +3283,15 @@ export default function EditProductDialogV2() {
                                       >
                                         <Pencil size={12} />
                                       </button>
+                                      <button
+                                        type="button"
+                                        className="ep-spec-edit-btn ep-spec-del-btn"
+                                        aria-label={`删除规格值 ${option.name}`}
+                                        title="删除规格值"
+                                        onClick={() => deleteSpecValue('option', option.name)}
+                                      >
+                                        <Trash2 size={12} />
+                                      </button>
                                       <GripVertical size={13} className="ep-spec-icon" />
                                     </div>
                                     <div className="ep-spec-card__body">
@@ -2731,6 +3317,7 @@ export default function EditProductDialogV2() {
                               })}
                             </div>
                           </div>
+                          )}
                         </Section>
 
                         <Section
@@ -2753,11 +3340,15 @@ export default function EditProductDialogV2() {
                           }
                         >
                           <div className="ep-table-wrap">
-                            <div className="ep-sku-table">
+                            <div
+                              className={`ep-sku-table${specEnabled.color ? '' : ' is-no-color'}${
+                                specEnabled.option ? '' : ' is-no-option'
+                              }${!specEnabled.color && !specEnabled.option ? ' is-no-spec' : ''}`}
+                            >
                               <div className="ep-sku-head">
-                                <span>图片</span>
-                                <span>Color（颜色）</span>
-                                <span>Options</span>
+                                {(specEnabled.color || specEnabled.option) && <span>图片</span>}
+                                {specEnabled.color && <span>Color（颜色）</span>}
+                                {specEnabled.option && <span>Options</span>}
                                 <button
                                   type="button"
                                   className="ep-sku-head__edit"
@@ -2823,11 +3414,13 @@ export default function EditProductDialogV2() {
                               </div>
                               {skuRows.map((row) => (
                                 <div className="ep-sku-row" key={row.row}>
-                                  <span className="ep-sku-img">
-                                    <img src={row.img} alt="" />
-                                  </span>
-                                  <span className="ep-sku-text">{row.color}</span>
-                                  <span className="ep-sku-text">{row.option}</span>
+                                  {(specEnabled.color || specEnabled.option) && (
+                                    <span className="ep-sku-img">
+                                      <img src={row.img} alt="" />
+                                    </span>
+                                  )}
+                                  {specEnabled.color && <span className="ep-sku-text">{row.color}</span>}
+                                  {specEnabled.option && <span className="ep-sku-text">{row.option}</span>}
                                   <span className="ep-sku-cell">
                                     <SelectBox
                                       value={row.saleStatus === 1 ? '可销售' : '不可销售'}
@@ -2845,7 +3438,7 @@ export default function EditProductDialogV2() {
                                   <span className="ep-sku-cell ep-sku-cell--readonly">
                                     {Number.isFinite(Number(row.retailPrice))
                                       ? Number(row.retailPrice).toFixed(2)
-                                      : '-'}
+                                      : '0.00'}
                                   </span>
                                   <span className="ep-sku-cell">
                                     <Stepper
@@ -3529,10 +4122,42 @@ export default function EditProductDialogV2() {
           onConfirm={(items) => addBatchSpecValues(batchAddKey, items)}
         />
       )}
+      {batchTextOpen && (
+        <BatchEditSpecTextDialog
+          specs={[
+            ...(specEnabled.color ? [{ key: 'color' as const, label: 'Color（颜色）' }] : []),
+            ...(specEnabled.option ? [{ key: 'option' as const, label: 'Options' }] : []),
+          ]}
+          onClose={() => setBatchTextOpen(false)}
+          onConfirm={applyBatchSpecText}
+          onToast={showToast}
+        />
+      )}
+      {deleteSkuKey && (
+        <DeleteSkuConfirmDialog
+          specLabel={specLabelOf(deleteSkuKey)}
+          count={specPicked[deleteSkuKey].length}
+          onCancel={() => setDeleteSkuKey(null)}
+          onConfirm={confirmDeleteSku}
+        />
+      )}
+      {deleteSpecKey && (
+        <DeleteSpecConfirmDialog
+          specLabel={specLabelOf(deleteSpecKey)}
+          valueCount={specValueNames[deleteSpecKey].length}
+          last={!specEnabled[deleteSpecKey === 'color' ? 'option' : 'color']}
+          onCancel={() => setDeleteSpecKey(null)}
+          onConfirm={confirmDeleteSpec}
+        />
+      )}
       {specValueEditor && (
         <SpecValueEditDialog
           value={specValueEditor.text}
           error={specValueEditor.error}
+          systemOptions={specValueEditor.key === 'color' ? SYSTEM_COLOR_OPTIONS : undefined}
+          existing={specValueNames[specValueEditor.key].filter(
+            (_, itemIndex) => itemIndex !== specValueEditor.index,
+          )}
           onChange={(text) =>
             setSpecValueEditor((prev) => (prev ? { ...prev, text, error: null } : prev))
           }
@@ -3578,6 +4203,7 @@ export default function EditProductDialogV2() {
       {pidOpen && (
         <SkuPidEditDialog
           rows={skuRows}
+          specs={skuSpecs}
           onClose={() => setPidOpen(false)}
           onApply={setSkuRows}
           onToast={showToast}
@@ -3669,6 +4295,59 @@ export default function EditProductDialogV2() {
         }}
         onFeedback={(code, hitIndex, feedback) => compliance.saveFeedback(code, hitIndex, feedback)}
       />
+      {batchImageOpen && (
+        <div className="ep-batch-layer">
+          <BatchImageWhiteBg embedded onClose={() => setBatchImageOpen(false)} />
+        </div>
+      )}
+      {batchTaskNoticeOpen && (
+        <div
+          className="ep-confirm-mask"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setBatchTaskNoticeOpen(false);
+          }}
+        >
+          <div className="ep-confirm" role="dialog" aria-modal="true" aria-label="后台任务处理中">
+            <button
+              type="button"
+              className="ep-confirm__close"
+              aria-label="关闭"
+              onClick={() => setBatchTaskNoticeOpen(false)}
+            >
+              ×
+            </button>
+            <h4 className="ep-confirm__title">有批量美图任务正在后台处理</h4>
+            <p className="ep-confirm__text">
+              任务完成前暂时不能重复打开批量美图，避免重复处理消耗算力。你可以打开任务管理器查看处理进度，或先编辑商品的其他信息。
+            </p>
+            <div className="ep-confirm__actions">
+              <button
+                type="button"
+                className="ep-btn ep-btn--default"
+                onClick={() => setBatchTaskNoticeOpen(false)}
+              >
+                编辑商品其他信息
+              </button>
+              <button
+                type="button"
+                className="ep-btn ep-btn--primary"
+                onClick={() => {
+                  setBatchTaskNoticeOpen(false);
+                  setTaskManagerOpen(true);
+                }}
+              >
+                打开任务管理器
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {taskManagerOpen && (
+        <div className="ep-task-layer">
+          <TaskManagerDialog embedded initialTab="batch-image" onClose={() => setTaskManagerOpen(false)} />
+        </div>
+      )}
       <AnnotationViewer
         source={annotationSourceDocument as unknown as AnnotationSourceDocument}
         options={{

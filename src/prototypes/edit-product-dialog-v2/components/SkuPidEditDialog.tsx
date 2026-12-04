@@ -3,22 +3,25 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { Pencil, X } from 'lucide-react';
 import '../sku-pid.css';
-import type { SkuRow } from './SkuBatchEditDialog';
+import SkuBatchEditDialog, { type SkuRow, type SkuSpec } from './SkuBatchEditDialog';
 
 export default function SkuPidEditDialog({
   rows,
+  specs,
   onClose,
   onApply,
   onToast,
 }: {
   rows: SkuRow[];
+  specs: SkuSpec[];
   onClose: () => void;
   onApply: (rows: SkuRow[]) => void;
   onToast: (message: string) => void;
 }) {
   const [items, setItems] = useState<SkuRow[]>(() => rows.map((row) => ({ ...row })));
+  const [batchField, setBatchField] = useState<'sPid' | null>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
 
@@ -32,6 +35,12 @@ export default function SkuPidEditDialog({
 
   const patch = (row: number, changes: Partial<SkuRow>) => {
     setItems((list) => list.map((item) => (item.row === row ? { ...item, ...changes } : item)));
+  };
+
+  const gridStyle = {
+    gridTemplateColumns: `${
+      specs.length === 0 ? '' : specs.length > 1 ? '48px 110px 100px' : '48px 140px'
+    } minmax(160px, 1fr) minmax(160px, 1fr) minmax(150px, 1fr)`.trim(),
   };
 
   return (
@@ -50,25 +59,36 @@ export default function SkuPidEditDialog({
           </div>
           <div className="spid-table-wrap">
             <div className="spid-table">
-              <div className="spid-head-row">
-                <span>图片</span>
-                <span>Color（颜色）</span>
-                <span>Options</span>
+              <div className="spid-head-row" style={gridStyle}>
+                {specs.length > 0 && <span>图片</span>}
+                {specs.map((spec) => (
+                  <span key={spec.key}>{spec.name}</span>
+                ))}
                 <span>制造商产品识别码(nsPid)</span>
-                <span>国际标准商品编码(sPid)</span>
+                <span>
+                  <button
+                    type="button"
+                    className="ep-sku-head__edit"
+                    onClick={() => setBatchField('sPid')}
+                  >
+                    国际标准商品编码(sPid)
+                    <Pencil size={12} />
+                  </button>
+                </span>
                 <span>商家产品识别码(mPid)</span>
               </div>
               {items.map((row) => (
-                <div className="spid-row" key={row.row}>
-                  <span className="spid-img">
-                    <img src={row.img} alt="" />
-                  </span>
-                  <span className="spid-text" title={row.color}>
-                    {row.color}
-                  </span>
-                  <span className="spid-text" title={row.option}>
-                    {row.option}
-                  </span>
+                <div className="spid-row" key={row.row} style={gridStyle}>
+                  {specs.length > 0 && (
+                    <span className="spid-img">
+                      <img src={row.img} alt="" />
+                    </span>
+                  )}
+                  {specs.map((spec) => (
+                    <span className="spid-text" key={spec.key} title={row[spec.key]}>
+                      {row[spec.key]}
+                    </span>
+                  ))}
                   <span>
                     <input
                       className="spid-input"
@@ -115,10 +135,22 @@ export default function SkuPidEditDialog({
               onClose();
             }}
           >
-            保存
+            确定
           </button>
         </footer>
       </div>
+
+      {batchField && (
+        <SkuBatchEditDialog
+          field={batchField}
+          rows={items}
+          specs={specs}
+          overlayClassName="sbe-mask--front"
+          onClose={() => setBatchField(null)}
+          onApply={setItems}
+          onToast={onToast}
+        />
+      )}
     </div>
   );
 }

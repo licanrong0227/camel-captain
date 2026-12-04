@@ -549,6 +549,20 @@ function ProductRowView({
             </span>
           </span>
         )}
+        <span className="mp-col mp-col-expand">
+          <button
+            type="button"
+            className="mp-expand-btn"
+            aria-label={expanded ? '收起操作' : '展开操作'}
+            aria-expanded={expanded}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleExpand();
+            }}
+          >
+            <i className="mp-expand-arrow" />
+          </button>
+        </span>
         <span className="mp-col mp-col-check">
           <Checkbox checked={selected} onClick={onToggleSelect} label={`选择 ${row.code}`} />
         </span>
@@ -664,6 +678,7 @@ export default function MyProducts() {
           <section className="mp-main">
             <div className="mp-table-scroll">
               <div className="mp-thead">
+                <span className="mp-col mp-col-expand" />
                 <span className="mp-col mp-col-check">
                   <Checkbox
                     checked={allSelected}

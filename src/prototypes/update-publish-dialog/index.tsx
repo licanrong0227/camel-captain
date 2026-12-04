@@ -70,6 +70,96 @@ const BUILTIN_ICONS = BUILTIN_ICON_CATEGORIES.map((category, catIndex) => {
 
 const WATERMARK_CANVAS_SIZE = 800;
 
+type CollageRect = { x: number; y: number; w: number; h: number };
+type CollageTemplate = { key: string; count: number; cells: CollageRect[] };
+type CollageShortMode = 'repeat' | 'blank' | 'skip';
+type CollageFallback = 'shuffle' | 'sku' | 'watermark';
+
+const collageGrid = (rows: number, cols: number, x0: number, y0: number, w: number, h: number): CollageRect[] => {
+  const rects: CollageRect[] = [];
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
+      rects.push({ x: x0 + (w * c) / cols, y: y0 + (h * r) / rows, w: w / cols, h: h / rows });
+    }
+  }
+  return rects;
+};
+
+// 取自主图拼图原型：4、7 张包类模板 + 6 个推荐模板（11 张及以上）
+const COLLAGE_TEMPLATES: CollageTemplate[] = [
+  {
+    key: '4-1',
+    count: 4,
+    cells: [
+      { x: 0, y: 0, w: 0.64, h: 1 },
+      ...collageGrid(3, 1, 0.64, 0, 0.36, 1),
+    ],
+  },
+  {
+    key: '7-4',
+    count: 7,
+    cells: [
+      { x: 0, y: 0, w: 0.76, h: 0.72 },
+      ...collageGrid(3, 1, 0.76, 0, 0.24, 0.72),
+      { x: 0, y: 0.72, w: 1 / 3, h: 0.28 },
+      { x: 1 / 3, y: 0.72, w: 1 / 3, h: 0.28 },
+      { x: 2 / 3, y: 0.72, w: 1 / 3, h: 0.28 },
+    ],
+  },
+  {
+    key: '11-1',
+    count: 11,
+    cells: [
+      { x: 0, y: 0, w: 0.52, h: 0.36 },
+      { x: 0.52, y: 0, w: 0.48, h: 0.36 },
+      ...collageGrid(3, 3, 0, 0.36, 1, 0.64),
+    ],
+  },
+  {
+    key: '14-1',
+    count: 14,
+    cells: [
+      { x: 0, y: 0, w: 0.52, h: 0.36 },
+      { x: 0.52, y: 0, w: 0.48, h: 0.36 },
+      ...collageGrid(4, 3, 0, 0.36, 1, 0.64),
+    ],
+  },
+  {
+    key: '16-1',
+    count: 16,
+    cells: [
+      ...collageGrid(2, 2, 0, 0, 1, 0.5),
+      ...collageGrid(3, 4, 0, 0.5, 1, 0.5),
+    ],
+  },
+  {
+    key: '19-1',
+    count: 19,
+    cells: [
+      { x: 0, y: 0, w: 0.4, h: 0.44 },
+      ...collageGrid(3, 2, 0.4, 0, 0.6, 0.44),
+      ...collageGrid(3, 4, 0, 0.44, 1, 0.56),
+    ],
+  },
+  {
+    key: '20-1',
+    count: 20,
+    cells: [
+      ...collageGrid(2, 2, 0, 0, 1, 0.5),
+      ...collageGrid(4, 4, 0, 0.5, 1, 0.5),
+    ],
+  },
+  {
+    key: '23-1',
+    count: 23,
+    cells: [
+      { x: 0, y: 0, w: 0.4, h: 0.44 },
+      ...collageGrid(3, 2, 0.4, 0, 0.6, 0.44),
+      ...collageGrid(4, 4, 0, 0.44, 1, 0.56),
+    ],
+  },
+];
+
 const transparentIconCache = new Map<string, HTMLCanvasElement>();
 
 const createTransparentIcon = (image: HTMLImageElement, key: string): HTMLCanvasElement => {
@@ -314,7 +404,7 @@ const WatermarkPanel = ({ wm, templates, onChange, onManageTemplates, onOpenIcon
   onPreview: (src: string) => void;
 }) => (
   <div className="up-wm" data-annotation-id="watermark-config">
-    <div className="up-wm__row">
+    <div className="up-wm__row" data-annotation-id="watermark-template-row">
       <span className="up-wm__label">水印模板</span>
       <WatermarkTemplateSelect value={wm.templateId} templates={templates} onChange={(templateId) => onChange({ templateId })} />
       <button type="button" className="up-wm__link" onClick={onManageTemplates}>创建模板</button>
@@ -342,6 +432,9 @@ const WatermarkPanel = ({ wm, templates, onChange, onManageTemplates, onOpenIcon
             onChange={(e) => onChange({ text: e.target.value })}
           />
         </div>
+        {wm.type === 'shopName' ? (
+          <p className="up-hint up-wm__note">每次刊登时，根据店铺名称自动获取</p>
+        ) : null}
         <div className="up-wm__row">
           <span className="up-wm__label">字号</span>
           <WatermarkSlider value={wm.fontSize} min={12} max={72} ariaLabel="水印字号" onChange={(fontSize) => onChange({ fontSize })} />
@@ -375,14 +468,14 @@ const WatermarkPanel = ({ wm, templates, onChange, onManageTemplates, onOpenIcon
       <span className="up-wm__value">{wm.opacity}%</span>
     </div>
 
-    <div className="up-wm__row">
+    <div className="up-wm__row" data-annotation-id="watermark-position-row">
       <span className="up-wm__label">水印位置</span>
       <span className="up-wm__static">随机</span>
     </div>
 
     <div className="up-wm__row">
       <span className="up-wm__label">水印角度</span>
-      <span className="up-wm__static">随机</span>
+      <span className="up-wm__static">横向</span>
     </div>
 
     <div className="up-wm__row up-wm__row--preview">
@@ -395,7 +488,7 @@ const WatermarkPanel = ({ wm, templates, onChange, onManageTemplates, onOpenIcon
       {wm.type === 'image' && !wm.imageUrl ? <span className="up-wm__preview-empty">未上传图片</span> : null}
     </div>
 
-    <p className="up-hint up-wm__note">每次刊登时，水印位置和角度会随机调整</p>
+    <p className="up-hint up-wm__note">每次刊登时，水印位置会随机调整，角度保持横向</p>
   </div>
 );
 
@@ -778,6 +871,93 @@ const IncrementGroup = ({ value, onChange, annotationId }: { value: IncrementVal
   );
 };
 
+const CollagePanel = ({
+  templateKey,
+  onTemplate,
+  shortMode,
+  onShortMode,
+  fallback,
+  onFallback,
+  aiOptimize,
+  onAiOptimize,
+}: {
+  templateKey: string;
+  onTemplate: (key: string) => void;
+  shortMode: CollageShortMode;
+  onShortMode: (mode: CollageShortMode) => void;
+  fallback: CollageFallback;
+  onFallback: (mode: CollageFallback) => void;
+  aiOptimize: boolean;
+  onAiOptimize: () => void;
+}) => (
+  <div className="up-collage" data-annotation-id="image-collage">
+    <div className="up-collage__row">
+      <span className="up-collage__label">拼图模板</span>
+      <div className="up-collage__tpls" role="group" aria-label="拼图模板">
+        {COLLAGE_TEMPLATES.map((tpl) => {
+          const active = tpl.key === templateKey;
+          return (
+            <button
+              key={tpl.key}
+              type="button"
+              className={`up-collage-tpl${active ? ' is-active' : ''}`}
+              aria-pressed={active}
+              title={`${tpl.count} 张 · ${tpl.cells.length} 格`}
+              onClick={() => onTemplate(tpl.key)}
+            >
+              <span className="up-collage-tpl__thumb">
+                {tpl.cells.map((c, i) => (
+                  <span
+                    key={i}
+                    className="up-collage-tpl__cell"
+                    style={{
+                      left: `calc(${c.x * 100}% + 1px)`,
+                      top: `calc(${c.y * 100}% + 1px)`,
+                      width: `calc(${c.w * 100}% - 2px)`,
+                      height: `calc(${c.h * 100}% - 2px)`,
+                    }}
+                  />
+                ))}
+              </span>
+              <span className="up-collage-tpl__name">{tpl.count} 张</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+    <p className="up-collage__hint">
+      从 SKU 图随机取图拼成首图，每刊登一次随机生成一张；系统默认按 SKU 图居中放置，若商品主体不是居中拍摄或图片含其他图案，拼图时可能被截断导致效果差，建议开启 AI 优化。
+    </p>
+
+    <div className="up-collage__ai" data-tip="每处理1张图片消耗xx算力" aria-label="每处理1张图片消耗xx算力">
+      <Switch checked={aiOptimize} onChange={onAiOptimize} ariaLabel="AI 优化" />
+      <span className="up-collage__ai-label">AI 优化</span>
+    </div>
+
+    <div className="up-sub-strategy up-collage__rules">
+      <div className="up-sub-strategy__head">
+        <span className="up-sub-strategy__title">SKU 图片数量少于拼图格子数量时</span>
+        <span className="up-sub-strategy__desc">按所选方式处理拼不满的商品</span>
+      </div>
+      <div className="up-option-list up-option-list--inline">
+        <Radio checked={shortMode === 'repeat'} label="随机重复取图" onChange={() => onShortMode('repeat')} />
+        <Radio checked={shortMode === 'blank'} label="无图格子生成空白图" onChange={() => onShortMode('blank')} />
+        <Radio checked={shortMode === 'skip'} label="该商品不生成拼图首图" onChange={() => onShortMode('skip')} />
+      </div>
+      {shortMode === 'skip' ? (
+        <div className="up-collage__fallback" data-annotation-id="collage-fallback">
+          <span className="up-collage__fallback-title">备选策略（无法生成拼图首图的商品）：</span>
+          <div className="up-option-list up-option-list--inline">
+            <Radio checked={fallback === 'shuffle'} label="随机打乱" onChange={() => onFallback('shuffle')} />
+            <Radio checked={fallback === 'sku'} label="取SKU图替换首图" onChange={() => onFallback('sku')} />
+            <Radio checked={fallback === 'watermark'} label="固定首图+随机文字水印" onChange={() => onFallback('watermark')} />
+          </div>
+        </div>
+      ) : null}
+    </div>
+  </div>
+);
+
 const UpdatePublishDialog = () => {
   const [visible, setVisible] = useState(true);
 
@@ -797,7 +977,11 @@ const UpdatePublishDialog = () => {
   const [backupIncrement, setBackupIncrement] = useState<IncrementValue>(defaultIncrement);
 
   const [imageOn, setImageOn] = useState(false);
-  const [imageMode, setImageMode] = useState<'shuffle' | 'sku' | 'backup' | 'watermark'>('shuffle');
+  const [imageMode, setImageMode] = useState<'shuffle' | 'sku' | 'backup' | 'watermark' | 'collage'>('shuffle');
+  const [collageTemplate, setCollageTemplate] = useState('11-1');
+  const [collageShortMode, setCollageShortMode] = useState<CollageShortMode>('repeat');
+  const [collageFallback, setCollageFallback] = useState<CollageFallback>('shuffle');
+  const [collageAiOptimize, setCollageAiOptimize] = useState(false);
   const [backupImageStrategy, setBackupImageStrategy] = useState<'shuffle'>('shuffle');
   const [backupImages, setBackupImages] = useState<UploadedImage[]>([
     { id: 'sample-1', url: mainSample1, name: '示例图片', width: 1024, height: 1024 },
@@ -832,6 +1016,34 @@ const UpdatePublishDialog = () => {
   const [nextDayTime, setNextDayTime] = useState('');
 
   const [strategyError, setStrategyError] = useState('');
+
+  // 标注运行时默认落在弹窗遮罩下面，这里把标注层提到最上层，保证标注点可见
+  useEffect(() => {
+    let stopped = false;
+    let timer: number | undefined;
+    const apply = () => {
+      const host = document.getElementById('__axhub_annotation_host__');
+      const root = host?.shadowRoot;
+      if (!root) return false;
+      if (root.querySelector('style[data-annotation-zfix]')) return true;
+      const style = document.createElement('style');
+      style.setAttribute('data-annotation-zfix', '');
+      style.textContent = '#__axhub_annotation_overlay__ { z-index: 2147483647 !important; }';
+      root.appendChild(style);
+      return true;
+    };
+    if (!apply()) {
+      timer = window.setInterval(() => {
+        if (stopped || apply()) {
+          if (timer) window.clearInterval(timer);
+        }
+      }, 200);
+    }
+    return () => {
+      stopped = true;
+      if (timer) window.clearInterval(timer);
+    };
+  }, []);
 
   const addBackupTitle = () => setBackupTitles((list) => [...list, '']);
   const removeBackupTitle = (index: number) => setBackupTitles((list) => list.filter((_, i) => i !== index));
@@ -926,7 +1138,11 @@ const UpdatePublishDialog = () => {
       setStrategyError('增量起始值不能为空');
       return;
     }
-    if (imageOn && imageMode === 'watermark') {
+    const needWatermarkConfig = imageOn && (
+      imageMode === 'watermark'
+      || (imageMode === 'collage' && collageShortMode === 'skip' && collageFallback === 'watermark')
+    );
+    if (needWatermarkConfig) {
       if (wm.type === 'text' && !wm.text.trim()) {
         setStrategyError('请输入水印文字');
         return;
@@ -1060,11 +1276,12 @@ const UpdatePublishDialog = () => {
                   </div>
                   {imageOn ? (
                     <>
-                      <div className="up-option-list">
+                      <div className="up-option-list up-option-list--image">
                         <Radio checked={imageMode === 'shuffle'} label="随机打乱" onChange={() => setImageMode('shuffle')} />
                         <Radio checked={imageMode === 'sku'} label="取SKU图替换首图" onChange={() => setImageMode('sku')} />
                         <Radio checked={imageMode === 'backup'} label="备选首图" onChange={() => setImageMode('backup')} />
                         <Radio checked={imageMode === 'watermark'} label="固定首图+随机文字水印" onChange={() => setImageMode('watermark')} />
+                        <Radio checked={imageMode === 'collage'} label="随机首图拼图" onChange={() => setImageMode('collage')} />
                       </div>
 
                       {imageMode === 'watermark' ? (
@@ -1078,17 +1295,46 @@ const UpdatePublishDialog = () => {
                             onChooseImage={() => wmImageInputRef.current?.click()}
                             onPreview={setWmPreviewSrc}
                           />
-                          <input
-                            ref={wmImageInputRef}
-                            type="file"
-                            accept="image/*"
-                            hidden
-                            onChange={(e) => { handleWatermarkImage(e.target.files); e.target.value = ''; }}
-                          />
                         </div>
                       ) : null}
 
-                      {imageMode !== 'shuffle' && imageMode !== 'watermark' ? (
+                      {imageMode === 'collage' ? (
+                        <div className="up-collage-option">
+                          <CollagePanel
+                            templateKey={collageTemplate}
+                            onTemplate={setCollageTemplate}
+                            shortMode={collageShortMode}
+                            onShortMode={setCollageShortMode}
+                            fallback={collageFallback}
+                            onFallback={setCollageFallback}
+                            aiOptimize={collageAiOptimize}
+                            onAiOptimize={() => setCollageAiOptimize((v) => !v)}
+                          />
+                          {collageShortMode === 'skip' && collageFallback === 'watermark' ? (
+                            <div className="up-wm-option up-wm-option--fallback" data-annotation-id="collage-fallback-watermark">
+                              <WatermarkPanel
+                                wm={wm}
+                                templates={wmTemplates}
+                                onChange={patchWatermark}
+                                onManageTemplates={openTemplateDialog}
+                                onOpenIcons={openIconPicker}
+                                onChooseImage={() => wmImageInputRef.current?.click()}
+                                onPreview={setWmPreviewSrc}
+                              />
+                            </div>
+                          ) : null}
+                        </div>
+                      ) : null}
+
+                      <input
+                        ref={wmImageInputRef}
+                        type="file"
+                        accept="image/*"
+                        hidden
+                        onChange={(e) => { handleWatermarkImage(e.target.files); e.target.value = ''; }}
+                      />
+
+                      {imageMode !== 'shuffle' && imageMode !== 'watermark' && imageMode !== 'collage' ? (
                         <>
                         {imageMode === 'backup' ? (
                         <div className="up-upload-wrap" data-annotation-id="backup-images">

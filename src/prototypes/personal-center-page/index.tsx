@@ -217,7 +217,7 @@ const STATS = [
   { label: '可用算力', value: 539 },
   { label: '冻结算力', value: 0 },
   { label: '累计充值算力', value: 500 },
-  { label: '累计消费算力', value: 62 },
+  { label: '累计消费算力', value: 64 },
 ];
 
 const MODULE_OPTIONS = ['充值', '消费', '退款', '调整'];
@@ -239,6 +239,7 @@ const CONSUME_USAGES = [
   '图片抠图',
   '转白底',
   '消除笔',
+  '修复清晰度',
   '去水印',
   '去水印Pro',
   'AI标题生成',
@@ -273,6 +274,8 @@ const PRODUCT_NAMES: Record<string, string> = {
 };
 
 const CONSUME_LOGS: ConsumeRow[] = [
+  { id: 538, time: '2026-09-02 15:12:24', productId: '307158462', itemCode: '204817563219', usage: '修复清晰度', cost: 1, note: '批量美图 · 处理 1 张' },
+  { id: 537, time: '2026-09-02 15:08:47', productId: '307158470', itemCode: '204817563220', usage: '修复清晰度', cost: 1, note: '编辑产品 · 修复清晰度 1 张' },
   { id: 536, time: '2026-09-02 14:34:30', productId: '307158462', itemCode: '204817563219', usage: '图片抠图', cost: 1, note: '批量美图 · 处理 1 张' },
   { id: 535, time: '2026-09-02 14:34:18', productId: '307158481', itemCode: '204817563221', usage: '图片抠图', cost: 1, note: '批量美图 · 处理 1 张' },
   { id: 534, time: '2026-09-02 14:29:57', productId: '307158462', itemCode: '204817563219', usage: '转白底', cost: 1, note: '批量美图 · 处理 1 张' },

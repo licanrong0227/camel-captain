@@ -214,11 +214,16 @@ export interface AdFilters {
   to: string;
 }
 
+export interface ManualDeduction {
+  date: string;
+  amount: number;
+}
+
 export interface ExclusionConfig {
   storeId: number;
   excludeLabelIds: string[];
   manualOrderNos: string[];
-  manualAmount: number;
+  manualDeductions: ManualDeduction[];
 }
 
 export interface ExclusionResult {
@@ -261,3 +266,18 @@ export const ORDER_LABELS: Array<{ id: string; name: string; description: string
   { id: 'lbl-sample', name: '样品单', description: '样品寄送订单' },
   { id: 'lbl-offline', name: '线下转单', description: '线下成交转到线上' },
 ];
+
+export type PunishmentSource = '平台处罚' | '品牌投诉' | '其他第三方投诉';
+
+export interface PunishmentRecord {
+  punishId: string;
+  storeId: number;
+  storeName: string;
+  source: PunishmentSource;
+  punishTypeName: string;
+  punishReason: string;
+  createDateStr: string;
+  punishEndTimeStr: string;
+  punishStatus: 1 | 2;
+  punishStatusName: string;
+}

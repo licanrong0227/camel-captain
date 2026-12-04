@@ -107,7 +107,7 @@ export function ProductSkuDialog({
 
   return createPortal(
     <div className="hd-modal-mask hd-sku-mask" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <div className="hd-modal hd-sku-dialog" role="dialog" aria-modal="true" aria-label="出单 SKU 明细">
+      <div className="hd-modal hd-sku-dialog" role="dialog" aria-modal="true" aria-label="出单 SKU 明细" data-annotation-id="hd-sku-dialog">
         <div className="hd-sku-header">
           <div className="hd-sku-title-wrap">
             <span className="hd-sku-title">出单 SKU · {row.name}</span>

@@ -2,16 +2,16 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import { levelRank, productRank, storeSalesRank, storeTrafficRank, type ProductRankMetric, type RankRow } from '../data/aggregate';
 import { LEVEL_COLORS, LEVEL_LIGHT_COLORS } from '../data/catalog';
-import { fmtCateList, fmtInt, fmtMoney } from '../data/format';
+import { fmtInt, fmtMoney } from '../data/format';
 import type { ExclusionConfig, StorePeriodKey } from '../data/types';
 import { ProductSkuDialog } from './ProductSkuDialog';
 import { Segmented } from './Segmented';
-import { Tooltip } from './Tooltip';
+import { StoreSyncPending, useStoreSyncPending } from './StoreSync';
 
 const PERIODS: Record<'sales' | 'traffic' | 'product' | 'level', Array<{ key: StorePeriodKey; label: string }>> = {
-  sales: [{ key: 'week', label: '近1周' }, { key: 'month', label: '近1月' }, { key: 'months3', label: '近3月' }],
-  traffic: [{ key: 'week', label: '近1周' }, { key: 'month', label: '近1月' }, { key: 'months3', label: '近3月' }],
-  product: [{ key: 'week', label: '近1周' }, { key: 'month', label: '近1月' }, { key: 'months3', label: '近3月' }],
+  sales: [{ key: 'day', label: '近1天' }, { key: 'week', label: '近7天' }, { key: 'month', label: '近30天' }],
+  traffic: [{ key: 'day', label: '近1天' }, { key: 'week', label: '近7天' }, { key: 'month', label: '近30天' }],
+  product: [{ key: 'day', label: '近1天' }, { key: 'week', label: '近7天' }, { key: 'month', label: '近30天' }],
   level: [],
 };
 
@@ -83,6 +83,7 @@ export function RankingDialog({
   }, [kind, period, productMetric, exclusionEnabled, configs]);
 
   const visible = rows;
+  const storePending = useStoreSyncPending(kind === 'sales' || kind === 'traffic' ? visible.map((row) => row.key) : []);
   const title = kind === 'product' ? '商品销售 Top100' : '店铺排行榜';
 
   const valueText = (row: RankRow) => {
@@ -119,7 +120,6 @@ export function RankingDialog({
         {kind !== 'product' ? (
           <div className="hd-rank-dialog-tabs">
             <Segmented value={kind} options={STORE_DIMS} onChange={onKindChange} />
-            <span className="hd-rank-dialog-hint">销售额 / 浏览量按所选周期，等级按等级与能力分排序</span>
             {kind !== 'level' ? (
               <div className="hd-rank-dialog-period">
                 <Segmented value={period} options={PERIODS[kind]} onChange={onPeriodChange} />
@@ -129,7 +129,6 @@ export function RankingDialog({
         ) : (
           <div className="hd-rank-dialog-tabs">
             <Segmented value={productMetric} options={PRODUCT_METRICS} onChange={onProductMetricChange} />
-            <span className="hd-rank-dialog-hint">按销量、销售额或订单量取前 100</span>
             <div className="hd-rank-dialog-period">
               <Segmented value={period} options={PERIODS.product} onChange={onPeriodChange} />
             </div>
@@ -149,7 +148,6 @@ export function RankingDialog({
             ) : kind === 'level' ? (
               <>
                 <span className="hd-rank-col-main">店铺</span>
-                <span className="hd-rank-col-cate">经营类目</span>
                 <span className="hd-rank-col-level">等级</span>
                 <span className="hd-rank-col-value">能力分</span>
               </>
@@ -201,14 +199,6 @@ export function RankingDialog({
                         {row.storeAlias ? <em title={row.storeAlias}>{row.storeAlias}</em> : null}
                       </span>
                     </span>
-                    <span className="hd-rank-col-cate">
-                      <Tooltip
-                        className="hd-cate-anchor"
-                        content={`经营类目：${(row.catePubNames ?? []).filter(Boolean).join('、') || '-'}`}
-                      >
-                        {fmtCateList(row.catePubNames)}
-                      </Tooltip>
-                    </span>
                     <span className="hd-rank-col-level">{levelChip(row)}</span>
                     <span className="hd-rank-col-value">{valueText(row)}</span>
                   </>
@@ -220,19 +210,25 @@ export function RankingDialog({
                         {row.storeAlias ? <em title={row.storeAlias}>{row.storeAlias}</em> : null}
                       </span>
                     </span>
-                    {kind === 'sales' ? (
+                    {storePending.has(row.key) ? (
+                      <span className="hd-rank-sync-cell"><StoreSyncPending /></span>
+                    ) : (
                       <>
-                        <span className="hd-rank-col-sold">{fmtInt(row.qty ?? 0)}</span>
-                        <span className="hd-rank-col-sold">{fmtInt(row.orders ?? 0)}</span>
+                        {kind === 'sales' ? (
+                          <>
+                            <span className="hd-rank-col-sold">{fmtInt(row.qty ?? 0)}</span>
+                            <span className="hd-rank-col-sold">{fmtInt(row.orders ?? 0)}</span>
+                          </>
+                        ) : null}
+                        {kind === 'traffic' ? (
+                          <>
+                            <span className="hd-rank-col-sold">{fmtInt(row.uv ?? 0)}</span>
+                            <span className="hd-rank-col-sold">{row.uvValue == null ? '-' : fmtMoney(row.uvValue)}</span>
+                          </>
+                        ) : null}
+                        <span className="hd-rank-col-value">{valueText(row)}</span>
                       </>
-                    ) : null}
-                    {kind === 'traffic' ? (
-                      <>
-                        <span className="hd-rank-col-sold">{fmtInt(row.uv ?? 0)}</span>
-                        <span className="hd-rank-col-sold">{row.uvValue == null ? '-' : fmtMoney(row.uvValue)}</span>
-                      </>
-                    ) : null}
-                    <span className="hd-rank-col-value">{valueText(row)}</span>
+                    )}
                   </>
                 )}
               </div>

@@ -27,36 +27,20 @@ const DEFAULT_CONFIGS: ExclusionConfig[] = AD_STORES.map((store) => ({
   storeId: store.id,
   excludeLabelIds: store.id === 155 ? [] : ['lbl-supplement'],
   manualOrderNos: [],
-  manualAmount: 0,
+  manualDeductions: [],
 }));
 
 export default function HomeDashboardPrototype() {
   const { page, setPage } = useHashPage(ROUTE);
-  const [exclusionEnabled, setExclusionEnabled] = useState(true);
+  const [exclusionEnabled, setExclusionEnabled] = useState(false);
   const [configs, setConfigs] = useState<ExclusionConfig[]>(DEFAULT_CONFIGS);
   const [storeDetailTab, setStoreDetailTab] = useState<'deal' | 'ad'>('deal');
   const [contactOpen, setContactOpen] = useState(false);
-  const [syncing, setSyncing] = useState(false);
-  const [lastSync, setLastSync] = useState('2026-10-31 09:12');
-  const syncTimer = useRef<number | null>(null);
   const shellRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!ROUTE.pages.some((item) => item.id === page)) setPage('home');
   }, [page, setPage]);
-
-  useEffect(() => () => {
-    if (syncTimer.current) window.clearTimeout(syncTimer.current);
-  }, []);
-
-  const handleSync = () => {
-    if (syncing) return;
-    setSyncing(true);
-    syncTimer.current = window.setTimeout(() => {
-      setSyncing(false);
-      setLastSync('刚刚');
-    }, 900);
-  };
 
   useEffect(() => {
     // backdrop-filter 卡片会在合成分层里盖住标注 marker，把标注 overlay 提升到最上层
@@ -98,9 +82,6 @@ export default function HomeDashboardPrototype() {
             onToggleExclusion={() => setExclusionEnabled((value) => !value)}
             configs={configs}
             onSaveConfigs={setConfigs}
-            lastSync={lastSync}
-            syncing={syncing}
-            onSync={handleSync}
             onNavigate={(next, options) => {
               if (next === 'store-detail') setStoreDetailTab(options?.tab ?? 'deal');
               setPage(next);
@@ -114,9 +95,6 @@ export default function HomeDashboardPrototype() {
             onToggleExclusion={() => setExclusionEnabled((value) => !value)}
             configs={configs}
             onSaveConfigs={setConfigs}
-            lastSync={lastSync}
-            syncing={syncing}
-            onSync={handleSync}
             onHome={() => setPage('home')}
           />
         ) : null}

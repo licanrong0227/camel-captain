@@ -3,7 +3,8 @@
   "format": "axhub-annotation-source",
   "presentation": {
     "layerSelectors": [
-      ".hd-modal-mask"
+      ".hd-modal-mask",
+      ".hd-drawer"
     ]
   },
   "data": {
@@ -12,15 +13,75 @@
     "pageId": "home",
     "nodes": [
       {
-        "id": "hd-store-cate",
+        "id": "hd-kpi-adcost",
         "index": 1,
-        "title": "店铺经营类目",
+        "title": "广告消耗 · 接口与统计口径",
         "pageId": "home",
         "locator": {
           "selectors": [
-            "[data-annotation-id=\"hd-store-cate\"]"
+            "[data-annotation-id=\"hd-kpi-adcost\"]"
           ],
-          "fingerprint": "span|data-annotation-id=hd-store-cate",
+          "fingerprint": "div|data-annotation-id=hd-kpi-adcost",
+          "path": []
+        },
+        "aiPrompt": "",
+        "annotationText": "",
+        "hasMarkdown": true,
+        "color": "#00B42A",
+        "images": [],
+        "createdAt": 1795824000000,
+        "updatedAt": 1795824000000
+      },
+      {
+        "id": "hd-kpi-roas",
+        "index": 2,
+        "title": "广告投产比 · 公式与取数",
+        "pageId": "home",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"hd-kpi-roas\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=hd-kpi-roas",
+          "path": []
+        },
+        "aiPrompt": "",
+        "annotationText": "",
+        "hasMarkdown": true,
+        "color": "#00B42A",
+        "images": [],
+        "createdAt": 1795824000001,
+        "updatedAt": 1795824000001
+      },
+      {
+        "id": "hd-trend-ad",
+        "index": 3,
+        "title": "广告投放趋势 · 三条曲线取数",
+        "pageId": "home",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"hd-trend-ad\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=hd-trend-ad",
+          "path": []
+        },
+        "aiPrompt": "",
+        "annotationText": "",
+        "hasMarkdown": true,
+        "color": "#00B42A",
+        "images": [],
+        "createdAt": 1795824000002,
+        "updatedAt": 1795824000002
+      },
+      {
+        "id": "hd-punish",
+        "index": 4,
+        "title": "平台处罚 · 接口与统计口径",
+        "pageId": "home",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"hd-punish\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=hd-punish",
           "path": []
         },
         "aiPrompt": "",
@@ -28,22 +89,362 @@
         "hasMarkdown": true,
         "color": "#F5222D",
         "images": [],
-        "createdAt": 1795000000000,
-        "updatedAt": 1795000000000
+        "createdAt": 1795824000003,
+        "updatedAt": 1795824000003
       },
       {
-        "id": "hd-sync",
-        "index": 2,
-        "title": "数据同步逻辑",
+        "id": "hd-level-rank",
+        "index": 5,
+        "title": "店铺等级榜 · 排序与取数",
+        "pageId": "home",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"hd-level-rank\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=hd-level-rank",
+          "path": []
+        },
+        "aiPrompt": "",
+        "annotationText": "",
+        "hasMarkdown": true,
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1795824000004,
+        "updatedAt": 1795824000004
+      },
+      {
+        "id": "hd-sd-deal-kpis",
+        "index": 6,
+        "title": "成交指标 · 取数与公式",
+        "pageId": "store-detail",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"hd-sd-deal-kpis\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=hd-sd-deal-kpis",
+          "path": []
+        },
+        "aiPrompt": "",
+        "annotationText": "",
+        "hasMarkdown": true,
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1795830000000,
+        "updatedAt": 1795830000000
+      },
+      {
+        "id": "hd-sd-order-kpis",
+        "index": 7,
+        "title": "下单指标 · 取数与公式",
+        "pageId": "store-detail",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"hd-sd-order-kpis\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=hd-sd-order-kpis",
+          "path": []
+        },
+        "aiPrompt": "",
+        "annotationText": "",
+        "hasMarkdown": true,
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1795830000001,
+        "updatedAt": 1795830000001
+      },
+      {
+        "id": "hd-sd-traffic-kpis",
+        "index": 8,
+        "title": "流量指标 · 取数与公式",
+        "pageId": "store-detail",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"hd-sd-traffic-kpis\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=hd-sd-traffic-kpis",
+          "path": []
+        },
+        "aiPrompt": "",
+        "annotationText": "",
+        "hasMarkdown": true,
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1795830000002,
+        "updatedAt": 1795830000002
+      },
+      {
+        "id": "hd-sd-potential-kpis",
+        "index": 9,
+        "title": "潜在指标 · 取数与公式",
+        "pageId": "store-detail",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"hd-sd-potential-kpis\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=hd-sd-potential-kpis",
+          "path": []
+        },
+        "aiPrompt": "",
+        "annotationText": "",
+        "hasMarkdown": true,
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1795830000003,
+        "updatedAt": 1795830000003
+      },
+      {
+        "id": "hd-sd-compare",
+        "index": 10,
+        "title": "店铺对比表 · 展示与口径",
+        "pageId": "store-detail",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"hd-sd-compare\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=hd-sd-compare",
+          "path": []
+        },
+        "aiPrompt": "",
+        "annotationText": "",
+        "hasMarkdown": true,
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1795830000004,
+        "updatedAt": 1795830000004
+      },
+      {
+        "id": "hd-sd-ad-kpis",
+        "index": 11,
+        "title": "广告指标卡 · 取数与公式",
+        "pageId": "store-detail",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"hd-sd-ad-kpis\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=hd-sd-ad-kpis",
+          "path": []
+        },
+        "aiPrompt": "",
+        "annotationText": "",
+        "hasMarkdown": true,
+        "color": "#00B42A",
+        "images": [],
+        "createdAt": 1795830000005,
+        "updatedAt": 1795830000005
+      },
+      {
+        "id": "hd-sd-ad-view-store",
+        "index": 12,
+        "title": "广告店铺视图 · 列口径",
+        "pageId": "store-detail",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"hd-sd-ad-view-store\"]"
+          ],
+          "fingerprint": "button|data-annotation-id=hd-sd-ad-view-store",
+          "path": []
+        },
+        "aiPrompt": "",
+        "annotationText": "",
+        "hasMarkdown": true,
+        "color": "#00B42A",
+        "images": [],
+        "createdAt": 1795830000006,
+        "updatedAt": 1795830000006
+      },
+      {
+        "id": "hd-sd-ad-view-item",
+        "index": 13,
+        "title": "广告商品视图 · 列口径",
+        "pageId": "store-detail",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"hd-sd-ad-view-item\"]"
+          ],
+          "fingerprint": "button|data-annotation-id=hd-sd-ad-view-item",
+          "path": []
+        },
+        "aiPrompt": "",
+        "annotationText": "",
+        "hasMarkdown": true,
+        "color": "#00B42A",
+        "images": [],
+        "createdAt": 1795830000007,
+        "updatedAt": 1795830000007
+      },
+      {
+        "id": "hd-sd-ad-view-plan",
+        "index": 14,
+        "title": "广告计划视图 · 列口径",
+        "pageId": "store-detail",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"hd-sd-ad-view-plan\"]"
+          ],
+          "fingerprint": "button|data-annotation-id=hd-sd-ad-view-plan",
+          "path": []
+        },
+        "aiPrompt": "",
+        "annotationText": "",
+        "hasMarkdown": true,
+        "color": "#00B42A",
+        "images": [],
+        "createdAt": 1795830000008,
+        "updatedAt": 1795830000008
+      },
+      {
+        "id": "hd-sd-ad-view-word",
+        "index": 15,
+        "title": "广告成单词视图 · 列口径",
+        "pageId": "store-detail",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"hd-sd-ad-view-word\"]"
+          ],
+          "fingerprint": "button|data-annotation-id=hd-sd-ad-view-word",
+          "path": []
+        },
+        "aiPrompt": "",
+        "annotationText": "",
+        "hasMarkdown": true,
+        "color": "#00B42A",
+        "images": [],
+        "createdAt": 1795830000009,
+        "updatedAt": 1795830000009
+      },
+      {
+        "id": "hd-kpi-store-sales",
+        "index": 16,
+        "title": "店铺三卡 · 取数与变动口径",
+        "pageId": "home",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"hd-kpi-store-sales\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=hd-kpi-store-sales",
+          "path": []
+        },
+        "aiPrompt": "",
+        "annotationText": "",
+        "hasMarkdown": true,
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1795836000000,
+        "updatedAt": 1795836000000
+      },
+      {
+        "id": "hd-alerts",
+        "index": 17,
+        "title": "异常四卡 · 统计条件",
+        "pageId": "home",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"hd-alerts\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=hd-alerts",
+          "path": []
+        },
+        "aiPrompt": "",
+        "annotationText": "",
+        "hasMarkdown": true,
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1795836000001,
+        "updatedAt": 1795836000001
+      },
+      {
+        "id": "hd-store-rank-tabs",
+        "index": 18,
+        "title": "店铺榜 · 销售额 / 浏览量口径",
+        "pageId": "home",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"hd-store-rank-tabs\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=hd-store-rank-tabs",
+          "path": []
+        },
+        "aiPrompt": "",
+        "annotationText": "",
+        "hasMarkdown": true,
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1795836000002,
+        "updatedAt": 1795836000002
+      },
+      {
+        "id": "hd-product-rank",
+        "index": 19,
+        "title": "商品榜 · 汇总与 SKU 数",
+        "pageId": "home",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"hd-product-rank\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=hd-product-rank",
+          "path": []
+        },
+        "aiPrompt": "",
+        "annotationText": "",
+        "hasMarkdown": true,
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1795836000003,
+        "updatedAt": 1795836000003
+      },
+      {
+        "id": "hd-trend-store",
+        "index": 20,
+        "title": "店铺销售趋势 · 取数与分桶",
+        "pageId": "home",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"hd-trend-store\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=hd-trend-store",
+          "path": []
+        },
+        "aiPrompt": "",
+        "annotationText": "",
+        "hasMarkdown": true,
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1795836000004,
+        "updatedAt": 1795836000004
+      },
+      {
+        "id": "hd-sku-dialog",
+        "index": 21,
+        "title": "SKU 明细 · 拆分口径",
+        "pageId": "home",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"hd-sku-dialog\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=hd-sku-dialog",
+          "path": []
+        },
+        "aiPrompt": "",
+        "annotationText": "",
+        "hasMarkdown": true,
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1795836000005,
+        "updatedAt": 1795836000005
+      },
+      {
+        "id": "hd-excl-dialog",
+        "index": 22,
+        "title": "剔除设置 · 生效范围",
         "pageId": [
           "home",
           "store-detail"
         ],
         "locator": {
           "selectors": [
-            "[data-annotation-id=\"hd-sync\"]"
+            "[data-annotation-id=\"hd-excl-dialog\"]"
           ],
-          "fingerprint": "div|data-annotation-id=hd-sync",
+          "fingerprint": "div|data-annotation-id=hd-excl-dialog",
           "path": []
         },
         "aiPrompt": "",
@@ -51,15 +452,77 @@
         "hasMarkdown": true,
         "color": "#F5222D",
         "images": [],
-        "createdAt": 1795000000001,
-        "updatedAt": 1795000000001
+        "createdAt": 1795836000006,
+        "updatedAt": 1795836000006
+      },
+      {
+        "id": "hd-sd-ad-drawer-detail",
+        "index": 23,
+        "title": "广告抽屉 · 补充字段口径",
+        "pageId": "store-detail",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"hd-sd-ad-drawer-detail\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=hd-sd-ad-drawer-detail",
+          "path": []
+        },
+        "aiPrompt": "",
+        "annotationText": "",
+        "hasMarkdown": true,
+        "color": "#00B42A",
+        "images": [],
+        "createdAt": 1795836000007,
+        "updatedAt": 1795836000007
+      },
+      {
+        "id": "hd-sd-word-drawer-detail",
+        "index": 24,
+        "title": "成单词抽屉 · 明细口径",
+        "pageId": "store-detail",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"hd-sd-word-drawer-detail\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=hd-sd-word-drawer-detail",
+          "path": []
+        },
+        "aiPrompt": "",
+        "annotationText": "",
+        "hasMarkdown": true,
+        "color": "#00B42A",
+        "images": [],
+        "createdAt": 1795836000008,
+        "updatedAt": 1795836000008
       }
     ],
-    "updatedAt": 1795000000000
+    "updatedAt": 1795836000000
   },
   "markdownMap": {
-    "hd-store-cate": "- 接口：`dh.seller.crm.cate.list`（查询卖家经营类目信息）\n- 字段：`sellerPubCateInfoList[].catePubName`（发布类目名称）\n- 只取第一级类目并按名称去重；一个店铺可同时有多个一级类目\n- 展示首个类目；多于一个时显示「等 N 类」，如「箱包 等3类」\n- 悬停查看全部一级类目，首页等级榜与完整榜单一致\n- 文档：[接口文档](https://open.dhgate.com/docs/api/detail/4a2388915b7e44a7b5db0042dbf44f18)",
-    "hd-sync": "1. 每天定时同步一次\n2. 登录时后台自动同步一次\n3. 手动点击时同步一次\n\n无论哪种同步方式都需要更新同步时间。\n\n同步范围：只同步能通过接口即时拿到的统计数据，不同步商品和订单数据。"
+    "hd-kpi-adcost": "**昨日广告消耗：全部广告类型、全部商品的消费合计**\n\n- 接口：`dh.seller.ad.prod.report.page` 1.0（查询卖家广告消耗的列表，商品维度）[接口文档](https://open.dhgate.com/docs/api/detail/3d1fc7913f334d0dac5b7d22dd462ef1)\n- 目录：增值API [001012](https://open.dhgate.com/docs/api/001012)\n- 公共参数：`method=dh.seller.ad.prod.report.page`、`v=1.0`、`timestamp`、`access_token`（每个店铺用自己的授权）\n- 请求参数：`datelineFrom` / `datelineTo` 含首尾且单次不超过 1 个月；`adType` 传空表示全部；`itemcode` 传空表示全部商品；`page` / `limit` 用于翻页\n- 取数字段：`usdCost`（消费，美元）\n- 口径：昨日 `usdCost` 求和；同一店铺、商品、广告类型、计划与广告组的多行全部相加\n- 较前一日：取前日同样的日汇总再算变化率；前日为 0 时显示「-」\n- 店铺范围：只统计已完成广告授权的店铺，各店分别取数后相加；响应里的 `nickname` 用于核对店铺，接口没有 `nickname` 入参\n- 更新节奏：广告报表按天产出（T+1，具体时点待联调确认）\n- 「剔除数据」不影响广告消耗\n- 另一个 1.0 接口 `dh.seller.ad.order.report.page`（订单维度，用来取成单词与订单明细）没有花费、曝光、点击字段，首页广告数字不使用 [接口文档](https://open.dhgate.com/docs/api/detail/65a3c844614a4d658a0d96b3dc30d480)",
+    "hd-kpi-roas": "**广告投产比 = 广告 GMV ÷ 广告消耗**\n\n- 广告 GMV：昨日 `gmv` 求和，口径为广告带来的成交额\n- 广告消耗：昨日 `usdCost` 求和\n- 两个字段都取自 `dh.seller.ad.prod.report.page` 1.0，按 `dateline` 取昨日数据 [接口文档](https://open.dhgate.com/docs/api/detail/3d1fc7913f334d0dac5b7d22dd462ef1)\n- 先合计再相除；不是把各店铺、各计划的投产比取平均\n- 消耗为 0 时显示「-」\n- 较前一日：按同样方法算前天的投产比，再算变化率；前日为 0 时显示「-」\n- 广告 GMV 不含自然流量成交，也不扣减剔除订单，与整店 GMV 不是同一来源\n- 接口没有成本字段，只做投产比，不做 ROI",
+    "hd-trend-ad": "**切到「广告投放」后，三条曲线的取数与算法**\n\n- 广告消耗（左轴，美元）= SUM(`usdCost`)\n- 广告 GMV（左轴，美元）= SUM(`gmv`)\n- 广告投产比（右轴，x）= 广告 GMV ÷ 广告消耗；分母为 0 显示「-」\n- 接口：`dh.seller.ad.prod.report.page` 1.0，按返回字段 `dateline` 分桶求和 [接口文档](https://open.dhgate.com/docs/api/detail/3d1fc7913f334d0dac5b7d22dd462ef1)\n- 请求参数同「广告消耗」卡片；近 30 天区间在单次 1 个月限制内，无需分段\n- 周期分桶：近 1 天 / 近 7 天 / 近 30 天均按天分桶；桶内先求和，再算投产比\n- 店铺筛选：勾选哪些店铺就只统计哪些，未选择等于全部店铺；各店相加后再算比率\n- 没有投放的日期按 0 展示；区间终点为广告数据截止日\n- 广告不参与剔除，剔除数据只影响「店铺销售」视图的销售额\n- 广告 GMV 与「店铺销售」的销售额来源不同，两者不要求相等\n- 趋势不包含当天数据，数据截止 2026-10-30（演示数据）",
+    "hd-punish": "**平台处罚卡按天统计处罚记录总数，含全部状态**\n\n- 主表：`dh.punish.list.get`，取平台处罚与其他第三方投诉 [接口文档](https://open.dhgate.com/docs/api/detail/72365c7a36db439c85f9265dcff8c65d)\n- 品牌投诉：`dh.punish.brand.list.get`，取 `thirdType=brand` [接口文档](https://open.dhgate.com/docs/api/detail/c1c574147e4d4eb7a3161a0789bb5cfb)\n- 请求参数：处罚起止日期（当天）、`page` / `limit` 分页；不按处罚状态过滤\n- 口径：按处罚日期统计当天记录条数，处罚中（`punishStatus=1`）与已解除（`punishStatus=2`）都计入，单位「条」\n- 来源划分：平台处罚、品牌投诉、其他第三方投诉\n- 卡片数字始终是全部来源、全部状态的合计，不受弹窗内筛选影响\n- 两个接口的记录是否互相包含待联调确认；原型只展示合并后的列表，不做去重\n- 每条记录带店铺信息，明细弹窗展示「店铺」列\n- 弹窗筛选依次为店铺、来源、状态；店铺沿用经营趋势的店铺控件，默认显示「全部店铺（店群）」，可按分组勾选或直接搜索店铺 / 分组，可与来源、状态叠加；点「重置」恢复全部店铺、全部来源、全部状态\n- 筛选区右侧提供「同步」，点击后显示「同步中」与旋转图标，完成后恢复",
+    "hd-level-rank": "**等级榜不看区间成交，按店铺当前等级排序**\n\n- 数据来源：店铺等级与能力分，接口 `GET /platform/seller-level-report?storeId={id}`\n- 排序：等级从高到低，同等级按能力分从高到低\n- 等级与能力分按店铺当前状态展示，不受剔除数据影响，也不随排行榜周期变化（等级榜没有周期选项）\n- 接口返回为空时等级按 LV.0、能力分按 0 展示",
+    "hd-sd-deal-kpis": "**成交页签 6 个指标：取店铺经营数据，「剔除数据」不影响经营页签**\n\n- 数据来源：`GET /report/store/wis-core-info`（单店）/ `GET /report/store/dashboard-list`（店群）的 `wis` 字段\n- 成交金额 = `confirmGmv`，区间内成交订单金额之和\n- 成交买家数 = `confirmBuyerNum`\n- 成交转化率 = `confirmBuyerNum / pdUv`，分母为 0 显示「-」\n- 客单价 = `confirmGmv / confirmBuyerNum`\n- 成交订单数 = `confirmRfxNum`\n- 成交件数 = `confirmProdQt`\n- 成交老买家占比 = `obRate`：只在店铺对比表最后一列按店铺展示，不做跨店汇总，不进入指标卡与自定义指标卡\n- 国家筛选通过 `countryId` 传入，只影响经营指标\n- 店群 = 各店金额与数量相加，比率用合计后的分子分母重算，不对各店求平均\n- 「剔除数据」只作用于广告页签的整店 GMV 与广告 GMV 占比，经营页签始终使用平台原始数据\n- 指标卡、趋势、店铺对比表（含最后一列的成交老买家占比）与单店趋势弹窗同一数据源",
+    "hd-sd-order-kpis": "**下单页签 4 个指标**\n\n- 数据来源同成交页签：店铺经营 `wis` 字段\n- 下单金额 = `startedGmv`\n- 下单买家数 = `startedBuyerNum`\n- 下单转化率 = `startedBuyerNum / pdUv`，分母为 0 显示「-」\n- 下单订单数 = `startedRfxNum`\n- 国家筛选、店群合计规则与成交页签一致：比率先合计再相除\n- 经营页签使用平台原始数据，不随「剔除数据」变化",
+    "hd-sd-traffic-kpis": "**流量页签 4 个指标**\n\n- 数据来源同成交页签：店铺经营 `wis` 字段\n- 店铺浏览量 = `pdPv`，商品详情页浏览量\n- 店铺访客数 = `pdUv`，商品详情页访客数\n- 搜索曝光量 = `expoPv`，当前接口暂无该字段，页面按 0 展示，待平台接口补齐\n- UV 价值 = `confirmGmv / pdUv`，分母为 0 显示「-」\n- 国家筛选、店群合计规则与成交页签一致\n- 经营页签使用平台原始数据，不随「剔除数据」变化",
+    "hd-sd-potential-kpis": "**潜在页签 3 个指标**\n\n- 数据来源同成交页签：店铺经营 `wis` 字段\n- 商品加购人数 = `addcartUv`，加购商品的去重人数\n- 加购件数 = `addcartIcNum`\n- 商品收藏人数 = `addfavUv`，收藏商品的去重人数\n- 国家筛选、店群合计规则与成交页签一致：人数类跨店相加\n- 经营页签使用平台原始数据，不随「剔除数据」变化",
+    "hd-sd-compare": "**店铺对比表**\n\n- 一行一家店铺，列是当前页签的全部指标，不随指标卡的显隐变化\n- 店铺范围未选择时统计全部店铺；店铺分组只影响可选的店铺，不改变口径\n- 经营类指标取平台原始数据，不随「剔除数据」变化\n- 「数据不足 N 天 / 无数据」按该店在区间内实际有数据的天数标记\n- 趋势缩略图按当前选中指标绘制该店走势；点击打开单店趋势弹窗，弹窗内卡片与曲线同口径\n- 国家筛选只作用于经营页签；切到广告页签后隐藏，广告固定 `countryId=TOTAL`\n- 趋势按天取数：没有数据的日期金额 / 数量按 0，比率类不可算时显示「-」",
+    "hd-sd-ad-kpis": "**广告页签 5 张指标卡与单指标趋势**\n\n- 接口：广告商品日报 `dh.seller.ad.prod.report.page` 1.0 [接口文档](https://open.dhgate.com/docs/api/detail/3d1fc7913f334d0dac5b7d22dd462ef1)，目录 [001012](https://open.dhgate.com/docs/api/001012)\n- 参数：`datelineFrom` / `datelineTo`（含首尾，单次不超过 1 个月）、`adType`（空为全部）、`itemcode`（空为全部）、`page` / `limit`；每个店铺用自己的 `access_token` 取数后相加\n- 广告消耗 = SUM(`usdCost`)，美元\n- 广告 GMV = SUM(`gmv`)，广告带来的成交额\n- 整店 GMV = SUM(`confirmGmv`) − 剔除订单行 GMV − 手动扣减金额，取店铺经营数据\n- 广告 GMV 占比 = 广告 GMV / 整店 GMV，用剔除后的分母\n- 投产比 = 广告 GMV / 广告消耗；分母为 0 显示「-」\n- 「剔除数据」只影响整店 GMV 与广告 GMV 占比，广告消耗、广告 GMV、投产比不变；店群按各店相加后重算比率\n- 广告页签只统计已开通广告的店铺；广告没有国家维度，固定 `countryId=TOTAL`；广告报表 T+1，明细只保留近 90 天\n- 点击任一卡片，下方曲线切换为该指标按天走势；广告按 `dateline` 汇总，缺失日期补 0\n- 订单维度 1.0 接口 `dh.seller.ad.order.report.page` 只提供成单词与订单明细，没有消耗、曝光、点击 [接口文档](https://open.dhgate.com/docs/api/detail/65a3c844614a4d658a0d96b3dc30d480)",
+    "hd-sd-ad-view-store": "**店铺视图：一行一家已开通广告的店铺**\n\n- 广告消耗 / 广告 GMV：商品维度日报按 `nickname` 汇总 `usdCost` / `gmv`；区间内没有投放的店铺也保留，数值为 0\n- 整店 GMV：店铺经营 `confirmGmv` 区间之和，按当前剔除口径扣减\n- 广告 GMV 占比 = 广告 GMV / 整店 GMV；投产比 = 广告 GMV / 广告消耗\n- 广告没有国家维度，本视图固定按全部国家统计\n- 趋势缩略图跟随上方选中的广告指标，只展示不响应点击；店铺无经营数据显示「无数据」，天数不足显示「数据不足 N 天」\n- 店铺广告抽屉：顶部 5 卡跟随指标卡配置，点卡切换单指标走势；流量、转化卡同样取商品维度日报——点击率 = 点击 / 曝光、点击单价 = 消耗 / 点击、转化率 = 订单 / 点击、单均花费 = 消耗 / 订单\n- 抽屉的按计划拆分按店铺汇总；带单成单词取订单维度报表，按 GMV 降序取前 6",
+    "hd-sd-ad-view-item": "**商品视图：一行 = 店铺 × 商品（广告 `itemcode`）**\n\n- 广告消耗、广告 GMV：商品维度日报按店铺 + `itemcode` 汇总\n- 商品 GMV：该商品区间成交额，含自然流量与广告成交；演示取商品日报汇总，并保证不小于广告 GMV\n- 广告 GMV 占比 = 广告 GMV / 商品 GMV；投产比 = 广告 GMV / 广告消耗\n- 零转化标记：有消耗但订单为 0；投产比小于 1 标红\n- 商品名称与主图用 `itemcode` 关联本地商品库，缺图显示占位；只列出区间内有广告投放的商品\n- 趋势缩略图跟随上方选中指标\n- 商品广告抽屉：5 卡跟随配置，点卡切换单指标走势；流量、转化静态卡同店铺抽屉；按计划拆分；带单成单词用订单维度 `itemcode`（推广商品）过滤，按 GMV 取前 6\n- 商品 / 计划 / 成单词视图的广告类型筛选值：`ppc` 手动、`prodauto` 商品自动、`shopauto` 全店自动，传空表示全部",
+    "hd-sd-ad-view-plan": "**计划视图：一行 = 店铺 × 广告类型 × 计划 × 广告组**\n\n- 分组键用名称组合：`nickname + adType + planName + groupName`；接口只有名称没有 ID，同名会合并，改名会断开\n- 全店自动 `planName`、`groupName` 为空，计划列显示「全店自动」；商品自动只有计划名\n- 计划列副行直接展示接口响应值：「广告组：{groupName} · 店铺：{nickname}」；`groupName` 为空时显示「广告组：-」\n- 广告消耗、广告 GMV、广告订单数、点击量：商品维度日报按上述键汇总\n- 投产比 = 广告 GMV / 广告消耗\n- 计划维度没有商品成交额，所以不展示商品 GMV 与广告 GMV 占比\n- 趋势缩略图跟随上方选中指标\n- 计划广告抽屉：5 卡（广告消耗 / 广告 GMV / 广告订单数 / 点击量 / 投产比）都由商品维度日报出数；明细表改为按商品拆分；带单成单词按计划名归属，订单报表没有广告组维度",
+    "hd-sd-ad-view-word": "**成单词视图：取订单维度报表，没有消耗与点击**\n\n- 接口：`dh.seller.ad.order.report.page` 1.0 [接口文档](https://open.dhgate.com/docs/api/detail/65a3c844614a4d658a0d96b3dc30d480)，参数同商品维度报表\n- 一行 = 店铺 × `searchword`；成单 GMV = 该词订单商品行的 `gmv` 之和\n- 订单数 = 按 `order_no` 去重；涉及商品数 = 按 `order_itemcode`（成交商品）去重；最近成单日 = `dateline` 最大值\n- 自动广告没有搜索词，`searchword` 为空，统一显示「无搜索词（自动广告）」\n- 来源广告取 `adType`；趋势缩略图只画成单 GMV\n- 本视图没有花费、曝光、点击、投产比，不提供广告指标；与商品 / 计划视图对不上属预期\n- 成单词抽屉：4 张卡（成单 GMV / 订单数 / 涉及商品数 / 最近成单日）+ 按天成单 GMV + 订单明细（订单号 / 日期 / 商品 / 金额，日期倒序）",
+    "hd-kpi-store-sales": "**当日销售额 / 当日订单量 / 当日商品销量：取店铺经营数据**\n\n- 来源：店铺经营日报的 `confirmGmv` / `confirmRfxNum` / `confirmProdQt`，取全部店铺当日汇总\n- 当日销售额 = 当日成交金额之和（不含税费）；开启「剔除数据」后扣除命中订单金额与手动扣减金额\n- 当日订单量 = 当日成交订单数；当日商品销量 = 当日成交件数；两者不因剔除变化\n- 较昨日 = 与前一天同一自然日汇总相比算变化率；前一天为 0 时显示「-」\n- 金额单位美元；这三张卡固定统计全部店铺，不随趋势卡的店铺筛选变化\n- 昨日广告消耗、昨日广告投产比取广告报表，见各自的绿色标注",
+    "hd-alerts": "**异常四卡：统计范围由各卡「设置」里的条件决定**\n\n- 数据来源：平台订单数据，按订单状态、国际物流状态、发货 / 上网 / 轨迹断更天数筛出未处理完的订单\n- 异常订单：订单取消、买家申请退款等待协商、退款/退货协商中、买家投诉平台等 4 个状态\n- 异常发货：等待发货且超过「剩余发货天数」3 天\n- 异常上网：等待买家确认收货且超过「未上网天数」7 天没有上网记录\n- 异常物流：等待买家确认收货，国际物流为投递失败 / 到达待取，且轨迹断更 5 天\n- 数量单位都是「单」；不计入 GMV 剔除，与广告数据无关\n- 各卡「设置」里的条件就是统计口径；平台处罚卡另见其标注",
+    "hd-store-rank-tabs": "**店铺榜的销售额与浏览量口径**\n\n- 销售额 = 区间内该店成交金额之和；售出件数 / 成交单数取成交件数与成交订单数\n- 浏览量 = 商品详情页浏览量之和；访客数 = 商品详情页访客数之和；UV 价值 = 成交金额 / 访客数，分母为 0 显示「-」\n- 周期为近 1 周 / 近 1 月 / 近 3 月；等级榜没有周期\n- 全部取店铺经营原始数据，不随「剔除数据」变化\n- 按当前维度主数值降序；首页 TOP5 与完整榜单同口径\n- 流量行末尾的「UV」是 UV 价值（金额），不是访客数",
+    "hd-product-rank": "**商品榜：按商品 itemCode 汇总**\n\n- 一行 = 一个商品 itemCode，所属店铺取商品绑定的店铺\n- 销量 / 销售额 / 订单量 = 区间内该商品成交件数 / 成交金额 / 成交订单数\n- 三个维度共用同一份商品成交数据，切换只改排序与展示值\n- 周期为近 1 周 / 近 1 月 / 近 3 月；首页 TOP5 与 Top100 同口径\n- 不受「剔除数据」影响，剔除只作用于店铺 GMV 类指标\n- 出单 SKU 数量 = 区间内有销量的 SKU 个数；点击打开 SKU 明细",
+    "hd-trend-store": "**店铺销售视图：销售额与销量**\n\n- 销售额 = 区间内店铺成交金额之和；开启「剔除数据」后扣除命中订单金额与手动扣减金额\n- 销量 = 区间内成交件数，不受剔除影响\n- 分桶：近 1 天 / 近 7 天 / 近 30 天按天分桶，均截至前一日；桶内先求和再画线\n- 店铺筛选只作用于趋势，未选择等于全部店铺；各店相加后再画\n- 数据取店铺经营日报；没有数据的日期金额按 0 展示\n- 广告类曲线见「广告投放」的绿色标注",
+    "hd-sku-dialog": "**出单 SKU 明细：区间销量按规格拆分**\n\n- 商品区间销量、销售额、订单数取商品成交数据，再按 SKU 权重拆分到各规格\n- 默认「组合」一行 = 一个 SKU（颜色 + 尺码）；切颜色 / 尺码 / 图案时按该规格聚合，其他规格忽略\n- 只展示区间内有销量的 SKU；顶部「共 N 个出单 SKU」是去重后的 SKU 个数，不是件数\n- 默认按销量降序，点销量 / 销售额 / 订单数切换排序\n- 演示数据按权重拆分生成，真实实现应以 SKU 成交明细为准；缺图显示占位",
+    "hd-excl-dialog": "**剔除设置的作用范围**\n\n- 三种方式：勾选订单标签、指定订单号、手动扣减金额；按店铺分别配置\n- 标签或订单号命中的订单，按订单支付日期从对应日期的 GMV 中扣除；手动扣减金额按设置的扣减日期扣除\n- 手动扣减金额列只读展示合计，点「设置」可按日期添加多条扣减金额；有金额时提供「清空」入口，可清空该店铺全部扣减\n- 命中标签或订单号的订单，从整店 GMV 中扣除其订单行金额；手动扣减金额按日期从对应日期的 GMV 中扣减\n- 每行最右侧「操作」列提供「清空配置」，一键清空该店铺的标签、订单号与扣减金额\n- 影响范围：店铺销售额（整店 GMV）、首页当日销售额、GMV 趋势曲线与广告 GMV 占比的分母；订单量、商品销量等计数不变；广告消耗、广告 GMV、投产比不变\n- 按当前区间重算，历史区间同样生效；经营页签的数字不参与剔除\n- 订单标签来自系统订单标签，指定订单号按订单号匹配",
+    "hd-sd-ad-drawer-detail": "**广告抽屉里列表页没有的字段**\n\n- 顶部 5 张卡：店铺抽屉用整店 GMV，商品抽屉用商品 GMV，计划抽屉换成广告订单数与点击量；公式同列表页，点卡切换下方曲线\n- 流量（静态卡）：曝光量 = SUM(`imp`)、点击量 = SUM(`click`)、点击率 = 点击 / 曝光、点击单价 = 消耗 / 点击\n- 转化（静态卡）：订单数 = SUM(`orders`)、转化率 = 订单 / 点击、单均花费 = 消耗 / 订单\n- 数据来源都是商品维度日报 `dh.seller.ad.prod.report.page` 1.0，按抽屉对象过滤后汇总；分母为 0 显示「-」\n- 按计划拆分：店铺 / 商品抽屉按广告类型 + 计划 + 广告组分组，计划抽屉改按商品拆分；按当前排序取前 8 行，展示消耗 / 订单 / GMV / 投产比\n- 计划只有名称没有 ID，同名会合并；全店自动的计划名与广告组为空\n- 带单成单词：取订单维度 `dh.seller.ad.order.report.page` 1.0；店铺抽屉按店铺、商品抽屉按推广商品 `itemcode`、计划抽屉按计划名过滤；按 GMV 降序取前 6\n- 成单词订单数按 `order_no` 去重；自动广告无搜索词显示「无搜索词（自动广告）」；不提供消耗、点击、投产比",
+    "hd-sd-word-drawer-detail": "**成单词抽屉：按天走势与订单明细**\n\n- 接口：`dh.seller.ad.order.report.page` 1.0，按店铺 + `searchword` 过滤 [接口文档](https://open.dhgate.com/docs/api/detail/65a3c844614a4d658a0d96b3dc30d480)\n- 4 张卡与列表页成单词视图同口径：成单 GMV、订单数（按订单号去重）、涉及商品数（按成交商品去重）、最近成单日\n- 按天曲线 = 该词每天命中订单商品行的 `gmv` 之和，缺失日期补 0\n- 订单明细一行 = 一笔订单：订单号、日期（`dateline`）、商品、金额；金额是该订单内命中该词的广告商品行 GMV 之和\n- 同一订单多个商品在商品列纵向排列；日期倒序\n- 不提供消耗、点击、投产比"
   },
   "assetMap": {},
   "targets": [],

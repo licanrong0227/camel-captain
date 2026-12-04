@@ -6,8 +6,13 @@
 
 import React from 'react';
 import '../collage.css';
+import '../icon-sticker.css';
 
 import UploadImageDialog from './UploadImageDialog';
+import IconPickerDialog, { toTransparentIcon } from './IconPickerDialog';
+import StickerLayer from './StickerLayer';
+import type { IconBg } from './IconPickerDialog';
+import type { Sticker } from './StickerLayer';
 
 import sample01 from '../assets/samples/sample-01.jpg';
 import sample02 from '../assets/samples/sample-02.jpg';
@@ -221,10 +226,56 @@ function IconMove({ size = 14, stroke = 1.8 }: IconProps) {
   );
 }
 
+function IconFlip({ size = 14, stroke = 1.8 }: IconProps) {
+  return (
+    <svg className="cp-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 3v18" strokeDasharray="2 2.6" />
+      <path d="M9 7 3.5 12 9 17V7z" />
+      <path d="M15 7l5.5 5-5.5 5V7z" />
+    </svg>
+  );
+}
+
+function IconHot({ size = 13, stroke = 1.8 }: IconProps) {
+  return (
+    <svg className="cp-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 3c.6 3-.6 4.6-2 6.1C8.6 10.7 7 12.4 7 15a5 5 0 0 0 10 0c0-2-.8-3.4-1.8-4.8" />
+      <path d="M12 21c-1.7 0-3-1.3-3-3 0-1.6 1.3-2.6 2.2-4 .5 1.1 1.5 1.6 1.5 2.6 0 .6-.2 1-.5 1.4.5.1 1.1-.4 1.4-1 .9 1 1.4 1.9 1.4 3 0 1.7-1.3 3-3 3z" />
+    </svg>
+  );
+}
+
+function IconEraser({ size = 17, stroke = 1.7 }: IconProps) {
+  return (
+    <svg className="cp-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round">
+      <path d="m7 21-4.3-4.3a2 2 0 0 1 0-2.8L13.4 3.2a2 2 0 0 1 2.8 0l5 5a2 2 0 0 1 0 2.8L11.5 21" />
+      <path d="M21 21H8" />
+      <path d="m5.5 11 8.5 8.5" />
+    </svg>
+  );
+}
+
+function IconChevronDown({ size = 8, stroke = 2 }: IconProps) {
+  return (
+    <svg className="cp-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round">
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  );
+}
+
 function IconCheck({ size = 12, stroke = 2.4 }: IconProps) {
   return (
     <svg className="cp-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round">
       <path d="M20 6 9 17l-5-5" />
+    </svg>
+  );
+}
+
+function IconSticker({ size = 18, stroke = 1.7 }: IconProps) {
+  return (
+    <svg className="cp-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="3" width="18" height="18" rx="4" />
+      <path d="m12 7.5 1.4 2.9 3.1.4-2.3 2.2.6 3.1-2.8-1.5-2.8 1.5.6-3.1-2.3-2.2 3.1-.4z" />
     </svg>
   );
 }
@@ -335,6 +386,67 @@ const TEMPLATES: Record<string, Template[]> = (() => {
     },
   ];
 
+  // 11/20/23 张模板的底部行数变体：上方大图结构不变，底部由 3 行改 4 行或由 4 行改 3 行
+  map['14'] = [
+    {
+      key: '14-1',
+      count: 14,
+      cells: [
+        { x: 0, y: 0, w: 0.52, h: 0.36 },
+        { x: 0.52, y: 0, w: 0.48, h: 0.36 },
+        ...gridRects(4, 3, 0, 0.36, 1, 0.64),
+      ],
+    },
+  ];
+
+  map['16'] = [
+    {
+      key: '16-1',
+      count: 16,
+      cells: [
+        ...gridRects(2, 2, 0, 0, 1, 0.5),
+        ...gridRects(3, 4, 0, 0.5, 1, 0.5),
+      ],
+    },
+  ];
+
+  map['19'] = [
+    {
+      key: '19-1',
+      count: 19,
+      cells: [
+        { x: 0, y: 0, w: 0.4, h: 0.44 },
+        ...gridRects(3, 2, 0.4, 0, 0.6, 0.44),
+        ...gridRects(3, 4, 0, 0.44, 1, 0.56),
+      ],
+    },
+  ];
+
+  // 包类参考图：左侧 1 张竖长图 + 右侧 3 张竖排，共 4 格
+  map['4'] = [
+    {
+      key: '4-1',
+      count: 4,
+      cells: [
+        { x: 0, y: 0, w: 0.64, h: 1 },
+        ...gridRects(3, 1, 0.64, 0, 0.36, 1),
+      ],
+    },
+  ];
+
+  // 包类参考图：左上 1:1 大图 + 右上 3 张正方形竖排 + 底部 3 张横长方形，共 7 格
+  map['7'].push({
+    key: '7-4',
+    count: 7,
+    cells: [
+      { x: 0, y: 0, w: 0.76, h: 0.72 },
+      ...gridRects(3, 1, 0.76, 0, 0.24, 0.72),
+      { x: 0, y: 0.72, w: 1 / 3, h: 0.28 },
+      { x: 1 / 3, y: 0.72, w: 1 / 3, h: 0.28 },
+      { x: 2 / 3, y: 0.72, w: 1 / 3, h: 0.28 },
+    ],
+  });
+
   return map;
 })();
 
@@ -351,9 +463,17 @@ const findTemplate = (key: string): Template => {
   return TEMPLATES['9'][0];
 };
 
+const RECOMMENDED_KEYS = ['11-1', '14-1', '16-1', '19-1', '20-1', '23-1'];
+const RECOMMENDED_TEMPLATES = RECOMMENDED_KEYS.map(findTemplate);
+const isRecommended = (key: string) => RECOMMENDED_KEYS.indexOf(key) >= 0;
+
+const ANCHOR_ITEMS: (number | 'rec')[] = ['rec', ...TEMPLATE_GROUPS];
+const VISIBLE_ANCHOR_COUNT = 6;
+const OVERFLOW_ANCHORS = ANCHOR_ITEMS.slice(VISIBLE_ANCHOR_COUNT) as number[];
+
 const emptySlots = (count: number): Slot[] => Array.from({ length: count }, () => null);
 
-function TemplateThumb({ tpl, active, onSelect }: { tpl: Template; active?: boolean; onSelect: () => void }) {
+function TemplateThumb({ tpl, active, recommended, onSelect }: { tpl: Template; active?: boolean; recommended?: boolean; onSelect: () => void }) {
   const inset = 1;
   return (
     <button
@@ -375,11 +495,12 @@ function TemplateThumb({ tpl, active, onSelect }: { tpl: Template; active?: bool
           }}
         />
       ))}
+      {recommended && <span className="cp-tpl__rec">推荐</span>}
     </button>
   );
 }
 
-type Slot = { src: string; scale: number; x: number; y: number; natW?: number; natH?: number } | null;
+type Slot = { src: string; scale: number; x: number; y: number; natW?: number; natH?: number; flipX?: boolean } | null;
 
 function parseDrop(e: React.DragEvent): { sampleSrc?: string; fromIndex?: number } {
   const from = e.dataTransfer.getData('text/cp-slot');
@@ -408,7 +529,7 @@ function SlotCell({
   onDropSrc: (src: string) => void;
   onDropFromSlot: (fromIndex: number) => void;
   onRemove: () => void;
-  onSetView: (patch: { scale?: number; x?: number; y?: number }) => void;
+  onSetView: (patch: { scale?: number; x?: number; y?: number; flipX?: boolean }) => void;
   onSetNatural: (w: number, h: number) => void;
   onPick: () => void;
 }) {
@@ -430,9 +551,9 @@ function SlotCell({
   const seamless = gap === 0;
   const compact = rect.w * CANVAS_SIZE < 170 || rect.h * CANVAS_SIZE < 120;
 
-  const border = seamless ? 0 : 2;
-  const cellW = Math.max(1, rect.w * CANVAS_SIZE - (leftInset + rightInset) - border);
-  const cellH = Math.max(1, rect.h * CANVAS_SIZE - (topInset + bottomInset) - border);
+  // 取整到整像素，避免图片比格子少零点几像素、边缘露出底色细线
+  const cellW = Math.max(1, Math.ceil(rect.w * CANVAS_SIZE - (leftInset + rightInset)));
+  const cellH = Math.max(1, Math.ceil(rect.h * CANVAS_SIZE - (topInset + bottomInset)));
   const cover = slot?.natW && slot.natH ? Math.max(cellW / slot.natW, cellH / slot.natH) : 1;
   const contentW = slot?.natW ? slot.natW * cover : cellW;
   const contentH = slot?.natH ? slot.natH * cover : cellH;
@@ -473,10 +594,18 @@ function SlotCell({
     }
   }, [contentW, contentH, slot?.scale, slot?.x, slot?.y]);
 
+  // 相邻格子只画右/下虚线，边界只出现一条线；最左/最上列再补左/上边框
+  const edgeClass = [
+    rect.y <= 0.0001 ? 'cp-slot--edge-t' : '',
+    rect.x <= 0.0001 ? 'cp-slot--edge-l' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   if (!slot) {
     return (
       <div
-        className={['cp-slot', seamless ? 'cp-slot--seamless' : '', compact ? 'cp-slot--compact' : ''].filter(Boolean).join(' ')}
+        className={['cp-slot', edgeClass, seamless ? 'cp-slot--seamless' : '', compact ? 'cp-slot--compact' : ''].filter(Boolean).join(' ')}
         style={style}
         onDragOver={(e) => e.preventDefault()}
         onDrop={handleDrop}
@@ -492,7 +621,7 @@ function SlotCell({
   return (
     <div
       ref={boxRef}
-      className={['cp-slot', 'cp-slot--filled', seamless ? 'cp-slot--seamless' : ''].filter(Boolean).join(' ')}
+      className={['cp-slot', 'cp-slot--filled', edgeClass, seamless ? 'cp-slot--seamless' : '', compact ? 'cp-slot--compact' : ''].filter(Boolean).join(' ')}
       style={style}
       draggable={!canPan}
       title={canPan ? '拖拽可调整图片显示区域，拖左上角图标可换位' : '拖拽可与其他格子换位'}
@@ -542,26 +671,40 @@ function SlotCell({
                 height: contentH,
                 left: '50%',
                 top: '50%',
-                transform: `translate(calc(-50% + ${slot.x}px), calc(-50% + ${slot.y}px)) scale(${slot.scale})`,
+                transform: `translate(calc(-50% + ${slot.x}px), calc(-50% + ${slot.y}px)) scale(${slot.scale})${slot.flipX ? ' scaleX(-1)' : ''}`,
               }
-            : { transform: `translate(${slot.x}px, ${slot.y}px) scale(${slot.scale})` }
+            : { transform: `translate(${slot.x}px, ${slot.y}px) scale(${slot.scale})${slot.flipX ? ' scaleX(-1)' : ''}` }
         }
       />
-      <span
-        className="cp-drag"
-        draggable
-        aria-label="拖拽到其它格子"
-        onPointerDown={(e) => e.stopPropagation()}
-        onDragStart={(e) => {
-          e.dataTransfer.setData('text/cp-slot', String(index));
-          const img = imgRef.current;
-          if (img) {
-            const r = img.getBoundingClientRect();
-            e.dataTransfer.setDragImage(img, r.width / 2, r.height / 2);
-          }
-        }}
-      >
-        <IconMove />
+      <span className="cp-tools" onPointerDown={(e) => e.stopPropagation()}>
+        <span
+          className="cp-drag"
+          draggable
+          aria-label="拖拽到其它格子"
+          onDragStart={(e) => {
+            e.dataTransfer.setData('text/cp-slot', String(index));
+            const img = imgRef.current;
+            if (img) {
+              const r = img.getBoundingClientRect();
+              e.dataTransfer.setDragImage(img, r.width / 2, r.height / 2);
+            }
+          }}
+        >
+          <IconMove size={12} />
+          <span>换位</span>
+        </span>
+        <button
+          className="cp-flip"
+          type="button"
+          aria-label="左右镜像翻转"
+          onClick={(e) => {
+            e.stopPropagation();
+            onSetView({ flipX: !slot.flipX });
+          }}
+        >
+          <IconFlip size={12} />
+          <span>镜像</span>
+        </button>
       </span>
       <button
         className="cp-del"
@@ -574,6 +717,7 @@ function SlotCell({
         }}
       >
         <IconTrash />
+        <span>删除</span>
       </button>
     </div>
   );
@@ -583,24 +727,28 @@ export default function CollageDialog({ open, onClose, mainCount = 5, mainLimit 
   const [uploadOpen, setUploadOpen] = React.useState(false);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [activeKey, setActiveKey] = React.useState(DEFAULT_TEMPLATE_KEY);
-  const [anchorCount, setAnchorCount] = React.useState(findTemplate(DEFAULT_TEMPLATE_KEY).count);
+  const [anchor, setAnchor] = React.useState<number | 'rec'>(findTemplate(DEFAULT_TEMPLATE_KEY).count);
   const [slots, setSlots] = React.useState<Slot[]>(() => emptySlots(findTemplate(DEFAULT_TEMPLATE_KEY).cells.length));
   const [samples, setSamples] = React.useState(SAMPLE_IMAGES);
   const [selected, setSelected] = React.useState<string[]>([]);
   const [seamless, setSeamless] = React.useState(false);
+  const [iconPickerOpen, setIconPickerOpen] = React.useState(false);
+  const [stickers, setStickers] = React.useState<Sticker[]>([]);
+  const [activeSticker, setActiveSticker] = React.useState<string | null>(null);
+  const stickerSeqRef = React.useRef(0);
   const sidebarRef = React.useRef<HTMLElement>(null);
   const headRef = React.useRef<HTMLDivElement>(null);
-  const groupRefs = React.useRef<Record<number, HTMLDivElement | null>>({});
+  const groupRefs = React.useRef<Record<string, HTMLDivElement | null>>({});
   const anchorLockRef = React.useRef(true);
 
-  const groupTop = (n: number) => {
+  const groupTop = (n: number | 'rec') => {
     const bar = sidebarRef.current;
-    const head = groupRefs.current[n];
+    const head = groupRefs.current[String(n)];
     if (!bar || !head) return null;
     return head.getBoundingClientRect().top - bar.getBoundingClientRect().top + bar.scrollTop;
   };
 
-  const scrollToGroup = (n: number, smooth: boolean) => {
+  const scrollToGroup = (n: number | 'rec', smooth: boolean) => {
     const bar = sidebarRef.current;
     const top = groupTop(n);
     if (!bar || top === null) return;
@@ -609,22 +757,33 @@ export default function CollageDialog({ open, onClose, mainCount = 5, mainLimit 
   };
 
   const jumpToGroup = (n: number) => {
-    setAnchorCount(n);
+    setAnchor(n);
     anchorLockRef.current = true;
     scrollToGroup(n, true);
+  };
+
+  const jumpToRecommended = () => {
+    setAnchor('rec');
+    anchorLockRef.current = true;
+    const bar = sidebarRef.current;
+    if (bar) bar.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSidebarScroll = () => {
     if (anchorLockRef.current) return;
     const bar = sidebarRef.current;
     if (!bar) return;
+    if (bar.scrollTop < 8) {
+      setAnchor('rec');
+      return;
+    }
     const probe = bar.scrollTop + (headRef.current?.getBoundingClientRect().height ?? 98) + 4;
-    let current = TEMPLATE_GROUPS[0];
+    let current: number | 'rec' = 'rec';
     TEMPLATE_GROUPS.forEach((n) => {
       const top = groupTop(n);
       if (top !== null && top <= probe) current = n;
     });
-    setAnchorCount(current);
+    setAnchor(current);
   };
 
   React.useEffect(() => {
@@ -678,7 +837,7 @@ export default function CollageDialog({ open, onClose, mainCount = 5, mainLimit 
     setSlots((prev) => prev.map((s, i) => (i === index ? null : s)));
   };
 
-  const setSlotView = (index: number, patch: { scale?: number; x?: number; y?: number }) => {
+  const setSlotView = (index: number, patch: { scale?: number; x?: number; y?: number; flipX?: boolean }) => {
     setSlots((prev) => prev.map((s, i) => (i === index && s ? { ...s, ...patch } : s)));
   };
 
@@ -741,6 +900,28 @@ export default function CollageDialog({ open, onClose, mainCount = 5, mainLimit 
     setSelected([]);
   };
 
+  const insertIcon = async (src: string, bg: IconBg | null) => {
+    setIconPickerOpen(false);
+    const finalSrc = bg === 'transparent' ? await toTransparentIcon(src) : src;
+    stickerSeqRef.current += 1;
+    const id = `sticker-${stickerSeqRef.current}`;
+    const base = 140;
+    setStickers((prev) => [
+      ...prev,
+      { id, src: finalSrc, white: bg === 'white', cx: CANVAS_SIZE / 2, cy: CANVAS_SIZE / 2, w: base, h: base, angle: 0 },
+    ]);
+    setActiveSticker(id);
+  };
+
+  const updateSticker = (id: string, patch: Partial<Sticker>) => {
+    setStickers((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)));
+  };
+
+  const deleteSticker = (id: string) => {
+    setStickers((prev) => prev.filter((s) => s.id !== id));
+    setActiveSticker((cur) => (cur === id ? null : cur));
+  };
+
   return (
     <div className="cp-mask">
       <div className="cp-dialog" role="dialog" aria-modal="true" aria-label="主图拼图">
@@ -755,17 +936,76 @@ export default function CollageDialog({ open, onClose, mainCount = 5, mainLimit 
           <div className="cp-sidebar__head" ref={headRef}>
             <h3 className="cp-sidebar__title">选择模板</h3>
             <div className="cp-counts">
-              {TEMPLATE_GROUPS.map((n) => (
-                <button
-                  className={anchorCount === n ? 'cp-count cp-count--active' : 'cp-count'}
-                  key={n}
-                  type="button"
-                  onClick={() => jumpToGroup(n)}
-                >
-                  {n}
-                </button>
-              ))}
+              {ANCHOR_ITEMS.slice(0, VISIBLE_ANCHOR_COUNT).map((item) =>
+                item === 'rec' ? (
+                  <button
+                    className={anchor === 'rec' ? 'cp-count cp-count--rec cp-count--active' : 'cp-count cp-count--rec'}
+                    key="rec"
+                    type="button"
+                    onClick={jumpToRecommended}
+                  >
+                    <IconHot size={11} />
+                    <span>推荐</span>
+                  </button>
+                ) : (
+                  <button
+                    className={anchor === item ? 'cp-count cp-count--active' : 'cp-count'}
+                    key={item}
+                    type="button"
+                    onClick={() => jumpToGroup(item)}
+                  >
+                    {item}
+                  </button>
+                ),
+              )}
+              {ANCHOR_ITEMS.length > VISIBLE_ANCHOR_COUNT && (
+                <div className="cp-more">
+                  <button
+                    className={
+                      OVERFLOW_ANCHORS.indexOf(anchor as number) >= 0 ? 'cp-count cp-count--active' : 'cp-count'
+                    }
+                    type="button"
+                    aria-haspopup="true"
+                  >
+                    <span>更多</span>
+                    <IconChevronDown size={6} />
+                  </button>
+                  <div className="cp-more__panel">
+                    {OVERFLOW_ANCHORS.map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        className={anchor === n ? 'cp-more__item cp-more__item--active' : 'cp-more__item'}
+                        onClick={() => jumpToGroup(n)}
+                      >
+                        {n}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
+          </div>
+
+          <div
+            className="cp-group cp-group--rec"
+            ref={(el) => {
+              groupRefs.current.rec = el;
+            }}
+          >
+            <IconHot size={15} />
+            <span className="cp-group__rec">推荐模板</span>
+          </div>
+          <div className="cp-tpl-row">
+            {RECOMMENDED_TEMPLATES.map((tpl) => (
+              <TemplateThumb
+                tpl={tpl}
+                key={`rec-${tpl.key}`}
+                active={tpl.key === activeKey}
+                recommended
+                onSelect={() => applyTemplate(tpl)}
+              />
+            ))}
           </div>
 
           {TEMPLATE_GROUPS.map((count) => (
@@ -785,6 +1025,7 @@ export default function CollageDialog({ open, onClose, mainCount = 5, mainLimit 
                     tpl={tpl}
                     key={tpl.key}
                     active={tpl.key === activeKey}
+                    recommended={isRecommended(tpl.key)}
                     onSelect={() => applyTemplate(tpl)}
                   />
                 ))}
@@ -812,6 +1053,14 @@ export default function CollageDialog({ open, onClose, mainCount = 5, mainLimit 
                     onPick={() => setUploadOpen(true)}
                   />
                 ))}
+                <StickerLayer
+                  stickers={stickers}
+                  selectedId={activeSticker}
+                  size={CANVAS_SIZE}
+                  onSelect={setActiveSticker}
+                  onChange={updateSticker}
+                  onDelete={deleteSticker}
+                />
               </div>
             </div>
           </div>
@@ -831,7 +1080,12 @@ export default function CollageDialog({ open, onClose, mainCount = 5, mainLimit 
               </button>
             </div>
             <button className="cp-tool cp-tool--light" type="button" onClick={() => setSlots(emptySlots(activeTemplate.cells.length))}>
+              <IconEraser />
               <span>清空</span>
+            </button>
+            <button className="cp-tool cp-tool--light" type="button" onClick={() => setIconPickerOpen(true)}>
+              <IconSticker />
+              <span>添加图标</span>
             </button>
             <button className="cp-tool cp-tool--light" type="button">
               <IconDownload />
@@ -950,6 +1204,8 @@ export default function CollageDialog({ open, onClose, mainCount = 5, mainLimit 
       </div>
 
       <UploadImageDialog open={uploadOpen} onClose={() => setUploadOpen(false)} />
+
+      <IconPickerDialog open={iconPickerOpen} onClose={() => setIconPickerOpen(false)} onConfirm={insertIcon} />
 
       {confirmOpen && (
         <div className="cp-confirm-mask">

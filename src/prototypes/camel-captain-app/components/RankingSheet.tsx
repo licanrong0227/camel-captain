@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { levelRank, productRank, storeSalesRank, storeTrafficRank, type ProductRankMetric, type RankRow } from '../data/aggregate';
 import { LEVEL_COLORS } from '../data/catalog';
-import { fmtCateList, fmtInt, fmtMoney } from '../data/format';
+import { fmtInt, fmtMoney } from '../data/format';
 import type { ExclusionConfig, StorePeriodKey } from '../data/types';
 import { Segmented } from './Segmented';
 import { Sheet } from './Sheet';
+import { StoreSyncPending, useStoreSyncPending } from './StoreSync';
 import rank1 from '../assets/rank-1.png';
 import rank2 from '../assets/rank-2.png';
 import rank3 from '../assets/rank-3.png';
@@ -19,9 +20,9 @@ const TAB_OPTIONS = [
 ];
 
 const PERIOD_OPTIONS = [
-  { key: 'week', label: '近1周' },
-  { key: 'month', label: '近1月' },
-  { key: 'months3', label: '近3月' },
+  { key: 'day', label: '近1天' },
+  { key: 'week', label: '近7天' },
+  { key: 'month', label: '近30天' },
 ];
 
 const PRODUCT_OPTIONS = [
@@ -30,29 +31,9 @@ const PRODUCT_OPTIONS = [
   { key: 'orders', label: '订单量' },
 ];
 
-function CateLine({ names, onOpen }: { names?: string[]; onOpen?: () => void }) {
-  const list = (names ?? []).filter(Boolean);
-  if (!list.length) return <>-</>;
-  if (list.length === 1) return <>{list[0]}</>;
-  return (
-    <button
-      type="button"
-      className="cc-cate-btn"
-      onClick={(event) => {
-        event.stopPropagation();
-        onOpen?.();
-      }}
-    >
-      {fmtCateList(list)}
-      <ChevronDown size={9} className="cc-cate-chevron" />
-    </button>
-  );
-}
-
 export function RankingSheet({
   open,
   kind,
-  initialCate,
   onClose,
   exclusionEnabled,
   configs,
@@ -60,7 +41,6 @@ export function RankingSheet({
 }: {
   open: boolean;
   kind: RankKind;
-  initialCate?: boolean;
   onClose: () => void;
   exclusionEnabled: boolean;
   configs: ExclusionConfig[];
@@ -69,22 +49,13 @@ export function RankingSheet({
   const [tab, setTab] = useState<RankKind>(kind);
   const [period, setPeriod] = useState<StorePeriodKey>('week');
   const [metric, setMetric] = useState<ProductRankMetric>('qty');
-  const [cateRow, setCateRow] = useState<RankRow | null>(null);
 
   useEffect(() => {
-    setCateRow(null);
     if (!open) return;
     setTab(kind);
     setPeriod('week');
     setMetric('qty');
-    if (initialCate) {
-      const target = levelRank().find((row) => (row.catePubNames ?? []).filter(Boolean).length > 1);
-      if (target) {
-        setTab('level');
-        setCateRow(target);
-      }
-    }
-  }, [open, kind, initialCate]);
+  }, [open, kind]);
 
   const rows = useMemo(() => {
     if (tab === 'sales') return storeSalesRank(period, exclusionEnabled, configs).slice(0, 100);
@@ -92,6 +63,7 @@ export function RankingSheet({
     if (tab === 'level') return levelRank();
     return productRank(period, metric);
   }, [tab, period, metric, exclusionEnabled, configs]);
+  const storePending = useStoreSyncPending(tab === 'sales' || tab === 'traffic' ? rows.map((row) => row.key) : []);
 
   const medal = (rank: number) => {
     if (rank === 1) return <img className="cc-rank-medal-img" src={rank1} alt="第1名" />;
@@ -136,12 +108,13 @@ export function RankingSheet({
               <div className={`cc-rank-name${tab === 'product' ? ' cc-rank-name--clamp' : ''}`}>
                 {tab === 'product' ? (row.name ?? row.itemcode) : (row.storeName ?? row.name ?? row.itemcode)}
               </div>
-              <div className="cc-rank-sub">
-                {tab === 'sales' ? `${fmtInt(row.qty ?? 0)} 件 · ${fmtInt(row.orders ?? 0)} 单` : null}
-                {tab === 'traffic' ? `${fmtInt(row.uv ?? 0)} 访客 · UV价值 ${fmtMoney(row.uvValue ?? null)}` : null}
-                {tab === 'level' ? <CateLine names={row.catePubNames} onOpen={() => setCateRow(row)} /> : null}
-                {tab === 'product' ? `${row.itemcode} · ${row.storeName ?? '-'}` : null}
-              </div>
+              {tab !== 'level' && !((tab === 'sales' || tab === 'traffic') && storePending.has(row.key)) ? (
+                <div className="cc-rank-sub">
+                  {tab === 'sales' ? `${fmtInt(row.qty ?? 0)} 件 · ${fmtInt(row.orders ?? 0)} 单` : null}
+                  {tab === 'traffic' ? `${fmtInt(row.uv ?? 0)} 访客 · UV价值 ${fmtMoney(row.uvValue ?? null)}` : null}
+                  {tab === 'product' ? `${row.itemcode} · ${row.storeName ?? '-'}` : null}
+                </div>
+              ) : null}
             </div>
             {tab === 'level' ? (
               <span className="cc-rank-level">
@@ -150,6 +123,8 @@ export function RankingSheet({
                 </span>
                 <span className="cc-level-score">{(row.score ?? 0).toFixed(2)} 分</span>
               </span>
+            ) : (tab === 'sales' || tab === 'traffic') && storePending.has(row.key) ? (
+              <span className="cc-rank-sync"><StoreSyncPending /></span>
             ) : (
               <span className="cc-rank-value">
                 {tab === 'sales' ? fmtMoney(row.value) : null}
@@ -162,18 +137,6 @@ export function RankingSheet({
         ))}
       </div>
         {rows.length > 0 ? <div className="cc-list-end">已经到底了</div> : null}
-      </Sheet>
-      <Sheet open={cateRow !== null} title="经营类目" onClose={() => setCateRow(null)}>
-        {cateRow ? (
-          <div className="cc-cate-sheet">
-            <div className="cc-cate-sheet-store">{cateRow.storeName ?? cateRow.name ?? cateRow.itemcode}</div>
-            <div className="cc-cate-sheet-tags">
-              {(cateRow.catePubNames ?? []).filter(Boolean).map((name) => (
-                <span className="cc-cate-sheet-tag" key={name}>{name}</span>
-              ))}
-            </div>
-          </div>
-        ) : null}
       </Sheet>
     </>
   );

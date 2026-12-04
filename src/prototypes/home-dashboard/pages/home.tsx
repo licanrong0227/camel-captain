@@ -13,7 +13,8 @@ import {
   type RankRow,
 } from '../data/aggregate';
 import { LEVEL_COLORS, LEVEL_LIGHT_COLORS, STORES, STORE_GROUPS } from '../data/catalog';
-import { fmtAxis, fmtCateList, fmtInt, fmtMoney, fmtMoneyAxis, fmtRoas } from '../data/format';
+import { REPORT_TO, addDays } from '../data/generate';
+import { fmtAxis, fmtInt, fmtMoney, fmtMoneyAxis, fmtRoas } from '../data/format';
 import type { ExclusionConfig, PunishmentRecord, StorePeriodKey } from '../data/types';
 import homeJson from '../data/home.json';
 import bgDeco from '../assets/bg-deco.png';
@@ -32,9 +33,8 @@ import { RankingDialog } from '../components/RankingDialog';
 import { Segmented } from '../components/Segmented';
 import { Select } from '../components/Select';
 import { StoreCascader } from '../components/StoreCascader';
+import { StoreSyncPending, useStoreSyncPending } from '../components/StoreSync';
 import { SyncActions } from '../components/SyncActions';
-import { Tooltip } from '../components/Tooltip';
-
 type Announcement = { id: number; title: string; categoryName: string; date: string };
 
 const DATA = homeJson as unknown as {
@@ -57,12 +57,18 @@ const PROMOS = [
   { src: promo3, alt: '直播预告' },
 ];
 
+const KPI_ANNOTATION_IDS: Partial<Record<HomeKpi['key'], string>> = {
+  sales: 'hd-kpi-store-sales',
+  adCost: 'hd-kpi-adcost',
+  roas: 'hd-kpi-roas',
+};
+
 const HOME_KPI_TIPS: Record<string, string> = {
-  sales: '当日成交金额之和，按当前 GMV 口径',
+  sales: '当日成交金额之和（不含税费）',
   orders: '当日成交订单数',
   qty: '当日成交商品件数',
-  adCost: '当日广告花费之和',
-  roas: '当日广告 GMV / 广告消耗',
+  adCost: '昨日广告花费之和',
+  roas: '昨日广告 GMV / 广告消耗',
 };
 
 const ALERT_STATUSES = [
@@ -93,10 +99,9 @@ const TREND_VIEWS: Array<{ key: 'store' | 'ad'; label: string }> = [
 ];
 
 const TREND_PERIODS: Array<{ key: HomeTrendPeriod; label: string }> = [
-  { key: 'm1', label: '近1月' },
-  { key: 'm2', label: '近2月' },
-  { key: 'm3', label: '近3月' },
-  { key: 'm6', label: '近6月' },
+  { key: 'd1', label: '近1天' },
+  { key: 'd7', label: '近7天' },
+  { key: 'd30', label: '近30天' },
 ];
 
 const STORE_RANK_TABS: Array<{ key: 'sales' | 'traffic' | 'level'; label: string }> = [
@@ -113,19 +118,19 @@ const PRODUCT_METRICS: Array<{ key: ProductRankMetric; label: string }> = [
 
 const RANK_PERIODS = {
   sales: [
-    { key: 'week' as StorePeriodKey, label: '近1周' },
-    { key: 'month' as StorePeriodKey, label: '近1月' },
-    { key: 'months3' as StorePeriodKey, label: '近3月' },
+    { key: 'day' as StorePeriodKey, label: '近1天' },
+    { key: 'week' as StorePeriodKey, label: '近7天' },
+    { key: 'month' as StorePeriodKey, label: '近30天' },
   ],
   traffic: [
-    { key: 'week' as StorePeriodKey, label: '近1周' },
-    { key: 'month' as StorePeriodKey, label: '近1月' },
-    { key: 'months3' as StorePeriodKey, label: '近3月' },
+    { key: 'day' as StorePeriodKey, label: '近1天' },
+    { key: 'week' as StorePeriodKey, label: '近7天' },
+    { key: 'month' as StorePeriodKey, label: '近30天' },
   ],
   product: [
-    { key: 'week' as StorePeriodKey, label: '近1周' },
-    { key: 'month' as StorePeriodKey, label: '近1月' },
-    { key: 'months3' as StorePeriodKey, label: '近3月' },
+    { key: 'day' as StorePeriodKey, label: '近1天' },
+    { key: 'week' as StorePeriodKey, label: '近7天' },
+    { key: 'month' as StorePeriodKey, label: '近30天' },
   ],
 };
 
@@ -323,6 +328,7 @@ function AlertSettingsDialog({ type, onClose }: { type: AlertType; onClose: () =
 }
 
 function StoreRankList({ rows, kind }: { rows: RankRow[]; kind: 'sales' | 'traffic' }) {
+  const pending = useStoreSyncPending(rows.map((row) => row.key));
   if (!rows.length) return <div className="hd-empty">暂无数据</div>;
   return (
     <ul className="hd-ranking-list">
@@ -334,21 +340,27 @@ function StoreRankList({ rows, kind }: { rows: RankRow[]; kind: 'sales' | 'traff
               <strong title={row.storeName}>{row.storeName}</strong>
               {row.storeAlias ? <em title={row.storeAlias}>{row.storeAlias}</em> : null}
             </span>
-            {kind === 'sales' ? (
+            {pending.has(row.key) ? (
+              <span className="hd-rank-sync-cell"><StoreSyncPending /></span>
+            ) : (
               <>
-                <span className="hd-store-metric">售出 {fmtInt(row.qty ?? 0)} 件</span>
-                <span className="hd-store-metric">成交 {fmtInt(row.orders ?? 0)} 单</span>
+                {kind === 'sales' ? (
+                  <>
+                    <span className="hd-store-metric">售出 {fmtInt(row.qty ?? 0)} 件</span>
+                    <span className="hd-store-metric">成交 {fmtInt(row.orders ?? 0)} 单</span>
+                  </>
+                ) : null}
+                {kind === 'traffic' ? (
+                  <>
+                    <span className="hd-store-metric">{fmtInt(row.uv ?? 0)} 访客</span>
+                    <span className="hd-store-metric">{row.uvValue == null ? '-' : fmtMoney(row.uvValue)} UV</span>
+                  </>
+                ) : null}
+                <span className={`hd-store-amount ${row.rank <= 3 ? 'is-top' : 'is-normal'}`}>
+                  {kind === 'sales' ? fmtMoney(row.value) : fmtInt(row.value)}
+                </span>
               </>
-            ) : null}
-            {kind === 'traffic' ? (
-              <>
-                <span className="hd-store-metric">{fmtInt(row.uv ?? 0)} 访客</span>
-                <span className="hd-store-metric">{row.uvValue == null ? '-' : fmtMoney(row.uvValue)} UV</span>
-              </>
-            ) : null}
-            <span className={`hd-store-amount ${row.rank <= 3 ? 'is-top' : 'is-normal'}`}>
-              {kind === 'sales' ? fmtMoney(row.value) : fmtInt(row.value)}
-            </span>
+            )}
           </div>
         </li>
       ))}
@@ -397,14 +409,6 @@ function LevelRankList({ rows }: { rows: RankRow[] }) {
                 <strong title={row.storeName}>{row.storeName}</strong>
                 {row.storeAlias ? <em title={row.storeAlias}>{row.storeAlias}</em> : null}
               </span>
-              <span className="hd-store-cate" data-annotation-id={row.rank === 1 ? 'hd-store-cate' : undefined}>
-                <Tooltip
-                  className="hd-cate-anchor"
-                  content={`经营类目：${(row.catePubNames ?? []).filter(Boolean).join('、') || '-'}`}
-                >
-                  {fmtCateList(row.catePubNames)}
-                </Tooltip>
-              </span>
               <span
                 className="hd-level-chip"
                 style={{ color: LEVEL_COLORS[level] || LEVEL_COLORS[0], background: LEVEL_LIGHT_COLORS[level] || LEVEL_LIGHT_COLORS[0] }}
@@ -432,22 +436,21 @@ export function HomePage({
   onToggleExclusion,
   configs,
   onSaveConfigs,
-  lastSync,
-  syncing,
-  onSync,
   onNavigate,
 }: {
   exclusionEnabled: boolean;
   onToggleExclusion: () => void;
   configs: ExclusionConfig[];
   onSaveConfigs: (next: ExclusionConfig[]) => void;
-  lastSync: string;
-  syncing: boolean;
-  onSync: () => void;
   onNavigate: (page: 'store-detail', options?: { tab?: 'ad' }) => void;
 }) {
   const [trendView, setTrendView] = useState<'store' | 'ad'>('store');
-  const [trendPeriod, setTrendPeriod] = useState<HomeTrendPeriod>('m1');
+  const [trendPeriod, setTrendPeriod] = useState<HomeTrendPeriod>('d30');
+  const [storeSyncing, setStoreSyncing] = useState(true);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setStoreSyncing(false), 2600);
+    return () => window.clearTimeout(timer);
+  }, []);
   const [trendStoreIds, setTrendStoreIds] = useState<number[]>([]);
   const [hiddenSeries, setHiddenSeries] = useState<string[]>([]);
   const [salesPeriod, setSalesPeriod] = useState<StorePeriodKey>('week');
@@ -543,7 +546,7 @@ export function HomePage({
           <h1 className="hd-title">智慧运营中台</h1>
           <p className="hd-subtitle">运营全局尽在掌握，数据驱动增长</p>
         </div>
-        <SyncActions lastSync={lastSync} syncing={syncing} onSync={onSync} />
+        <SyncActions text={`统计期限截至${addDays(REPORT_TO, -1)}`} syncing={storeSyncing} />
       </div>
 
       <div className="hd-grid">
@@ -555,6 +558,7 @@ export function HomePage({
                   <div
                     className="hd-glass hd-metric-card is-link"
                     key={kpi.key}
+                    data-annotation-id={KPI_ANNOTATION_IDS[kpi.key]}
                     onClick={() => {
                       const isAd = kpi.key === 'adCost' || kpi.key === 'roas';
                       onNavigate('store-detail', isAd ? { tab: 'ad' } : undefined);
@@ -567,7 +571,7 @@ export function HomePage({
                     </div>
                     <div className="hd-metric-value">{kpiText(kpi)}</div>
                     <div className="hd-metric-compare">
-                      <span className="hd-metric-compare-label">较昨日</span>
+                      <span className="hd-metric-compare-label">{kpi.key === 'adCost' || kpi.key === 'roas' ? '较前一日' : '较昨日'}</span>
                       <span className={`hd-metric-compare-value ${kpi.rate !== null && kpi.rate < 0 ? 'is-down' : 'is-up'}`}>
                         {kpi.rate === null ? '-' : `${kpi.rate >= 0 ? '+' : ''}${(kpi.rate * 100).toFixed(1)}%`}
                       </span>
@@ -579,7 +583,7 @@ export function HomePage({
 
             <div className="hd-alerts-row">
               {alerts.map((alert) => (
-                <div className={`hd-glass hd-alert-card ${alert.tone}`} key={alert.title}>
+                <div className={`hd-glass hd-alert-card ${alert.tone}`} key={alert.title} data-annotation-id={alert.key === 'order' ? 'hd-alerts' : undefined}>
                   <div className="hd-alert-body">
                     <div className="hd-alert-top">
                       <span className="hd-alert-title">{alert.title}</span>
@@ -592,7 +596,7 @@ export function HomePage({
                   </div>
                 </div>
               ))}
-              <div className="hd-glass hd-alert-card blue is-link" onClick={() => setPunishOpen(true)}>
+              <div className="hd-glass hd-alert-card blue is-link" data-annotation-id="hd-punish" onClick={() => setPunishOpen(true)}>
                 <div className="hd-alert-body">
                   <div className="hd-alert-top">
                     <span className="hd-alert-title">平台处罚</span>
@@ -620,7 +624,7 @@ export function HomePage({
                   <Segmented value={trendPeriod} options={TREND_PERIODS} onChange={setTrendPeriod} />
                   <Segmented
                     value={exclusionEnabled ? 'exclude' : 'raw'}
-                    options={[{ key: 'exclude', label: '剔除数据' }, { key: 'raw', label: '原始数据' }]}
+                    options={[{ key: 'raw', label: '原始数据' }, { key: 'exclude', label: '剔除数据' }]}
                     onChange={(next) => {
                       if ((next === 'exclude') !== exclusionEnabled) onToggleExclusion();
                     }}
@@ -628,7 +632,7 @@ export function HomePage({
                   <span className="hd-link" onClick={() => setExclusionOpen(true)}>剔除设置</span>
                 </div>
               </div>
-              <div className="hd-trend-legend is-top">
+              <div className="hd-trend-legend is-top" data-annotation-id="hd-trend-ad">
                 {trendSeries.map((item) => (
                   <button
                     type="button"
@@ -641,7 +645,7 @@ export function HomePage({
                   </button>
                 ))}
               </div>
-              <div className="hd-chart-body">
+              <div className="hd-chart-body" data-annotation-id="hd-trend-store">
                 <Chart
                   labels={points.map((point) => point.label)}
                   series={visibleSeries}
@@ -704,10 +708,10 @@ export function HomePage({
         </div>
 
         <div className="hd-rankings-duo">
-          <div className="hd-glass hd-ranking-card">
+          <div className="hd-glass hd-ranking-card" data-annotation-id="hd-level-rank">
             <div className="hd-card-header">
               <div className="hd-card-title">店铺 TOP5 排行榜</div>
-              <div className="hd-rank-type-tabs">
+              <div className="hd-rank-type-tabs" data-annotation-id="hd-store-rank-tabs">
                 {STORE_RANK_TABS.map((item) => (
                   <button
                     type="button"
@@ -731,7 +735,7 @@ export function HomePage({
             </div>
           </div>
 
-          <div className="hd-glass hd-ranking-card">
+          <div className="hd-glass hd-ranking-card" data-annotation-id="hd-product-rank">
             <div className="hd-card-header">
               <div className="hd-card-title">商品销售 TOP5 排行榜</div>
               <div className="hd-rank-type-tabs">

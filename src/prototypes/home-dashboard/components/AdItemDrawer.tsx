@@ -205,7 +205,7 @@ export function AdItemDrawer({
             <strong>{plan ? (plan.planName || '全店自动') : scope === 'store' ? store?.storeName : row?.name}</strong>
             <span>
               {plan
-                ? `${AD_TYPE_LABEL[plan.adType]} · ${plan.storeName}${plan.groupName ? ` · ${plan.groupName}` : ''}`
+                ? `${AD_TYPE_LABEL[plan.adType]} · 广告组：${plan.groupName || '-'} · 店铺：${plan.storeName}`
                 : scope === 'store'
                   ? (store?.alias || '店铺广告明细')
                   : `${row?.itemcode} · ${row?.storeName}`}
@@ -214,7 +214,7 @@ export function AdItemDrawer({
         </div>
         <button type="button" className="hd-excl-close" onClick={requestClose} aria-label="关闭"><X size={18} /></button>
       </div>
-      <div className="hd-drawer-body">
+      <div className="hd-drawer-body" data-annotation-id="hd-sd-ad-drawer-detail">
         <div className="hd-drawer-metrics is-five">
           {visibleCards.map((card) => (
             <button
@@ -307,7 +307,7 @@ export function AdItemDrawer({
                 : (splitRows as PlanRow[]).map((planRow) => (
                     <tr key={planRow.key}>
                       <td>{AD_TYPE_LABEL[planRow.adType]}</td>
-                      <td title={`${planRow.planName} ${planRow.groupName}`}>{planRow.planName || '全店自动'}{planRow.groupName ? ` / ${planRow.groupName}` : ''}</td>
+                      <td title={`${planRow.planName} 广告组：${planRow.groupName || '-'}`}>{planRow.planName || '全店自动'} · 广告组：{planRow.groupName || '-'}</td>
                       <td>{fmtMoney(planRow.cost)}</td>
                       <td>{fmtInt(planRow.orders)}</td>
                       <td>{fmtMoney(planRow.gmv)}</td>

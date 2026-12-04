@@ -83,7 +83,7 @@ export function AdSummarySection({
 
   return (
     <>
-      <div className="hd-store-kpi-grid">
+      <div className="hd-store-kpi-grid" data-annotation-id="hd-sd-ad-kpis">
         {kpis.map((kpi) => (
           <button
             type="button"

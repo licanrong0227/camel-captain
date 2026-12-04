@@ -1,51 +1,12 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-26T06:52:15.449Z",
+  "updatedAt": "2026-11-30T10:45:34.097Z",
   "prototypes": [
     {
-      "id": "item-prototypes-sub-account-management",
+      "id": "item-prototypes-auto-distribution-admin",
       "kind": "item",
-      "title": "sub account management",
-      "itemKey": "prototypes/sub-account-management"
-    },
-    {
-      "id": "folder-1792977929149-qn5xzy",
-      "kind": "folder",
-      "title": "BAL",
-      "children": [
-        {
-          "id": "folder-1793419124142-4ike21",
-          "kind": "folder",
-          "title": "敦煌商品合规检测",
-          "children": [
-            {
-              "id": "item:prototypes:dhgate-compliance-check-copy-copy",
-              "kind": "item",
-              "title": "商品合规检测 第 1 版",
-              "itemKey": "prototypes/dhgate-compliance-check-copy-copy"
-            },
-            {
-              "id": "item:prototypes:dhgate-compliance-check-copy",
-              "kind": "item",
-              "title": "商品合规检测 第 2 版",
-              "itemKey": "prototypes/dhgate-compliance-check-copy"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "id": "folder-1791797215018-7mge1v",
-      "kind": "folder",
-      "title": "骆驼 BI",
-      "children": [
-        {
-          "id": "item:prototypes:dhgate-compliance-check",
-          "kind": "item",
-          "title": "敦煌网商品合规检测",
-          "itemKey": "prototypes/dhgate-compliance-check"
-        }
-      ]
+      "title": "auto distribution admin",
+      "itemKey": "prototypes/auto-distribution-admin"
     },
     {
       "id": "folder-1791797225251-v7bq5e",
@@ -311,6 +272,12 @@
               "itemKey": "prototypes/member-center"
             },
             {
+              "id": "item:prototypes:member-expire-dialog",
+              "kind": "item",
+              "title": "会员到期提醒弹窗",
+              "itemKey": "prototypes/member-expire-dialog"
+            },
+            {
               "id": "item:prototypes:new-arrival-price-dialog",
               "kind": "item",
               "title": "新增上新价配置弹窗",
@@ -321,6 +288,12 @@
               "kind": "item",
               "title": "商品采集",
               "itemKey": "prototypes/product-collection"
+            },
+            {
+              "id": "item:prototypes:sub-account-management",
+              "kind": "item",
+              "title": "子账号管理",
+              "itemKey": "prototypes/sub-account-management"
             }
           ]
         },
@@ -364,6 +337,12 @@
               "kind": "item",
               "title": "提示词管理 - Admin管理系统",
               "itemKey": "prototypes/prompt-management"
+            },
+            {
+              "id": "item:prototypes:collage-config-admin",
+              "kind": "item",
+              "title": "主图拼图配置",
+              "itemKey": "prototypes/collage-config-admin"
             }
           ]
         },
@@ -372,6 +351,64 @@
           "kind": "item",
           "title": "移动端",
           "itemKey": "prototypes/camel-captain-app"
+        }
+      ]
+    },
+    {
+      "id": "folder-1791797215018-7mge1v",
+      "kind": "folder",
+      "title": "骆驼 BI",
+      "children": [
+        {
+          "id": "item:prototypes:dhgate-compliance-check",
+          "kind": "item",
+          "title": "敦煌网商品合规检测",
+          "itemKey": "prototypes/dhgate-compliance-check"
+        }
+      ]
+    },
+    {
+      "id": "folder-1792977929149-qn5xzy",
+      "kind": "folder",
+      "title": "BAL",
+      "children": [
+        {
+          "id": "folder-1793419124142-4ike21",
+          "kind": "folder",
+          "title": "敦煌商品合规检测",
+          "children": [
+            {
+              "id": "item:prototypes:dhgate-compliance-check-copy-copy",
+              "kind": "item",
+              "title": "商品合规检测 第 1 版",
+              "itemKey": "prototypes/dhgate-compliance-check-copy-copy"
+            },
+            {
+              "id": "item:prototypes:dhgate-compliance-check-copy",
+              "kind": "item",
+              "title": "商品合规检测 第 2 版",
+              "itemKey": "prototypes/dhgate-compliance-check-copy"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "folder-1796033875539-z92yqs",
+      "kind": "folder",
+      "title": "其他demo",
+      "children": [
+        {
+          "id": "item:prototypes:mood-recognition-erp",
+          "kind": "item",
+          "title": "Mood recognition · ERP 发布页集成演示",
+          "itemKey": "prototypes/mood-recognition-erp"
+        },
+        {
+          "id": "item:prototypes:mood-recognition-demo",
+          "kind": "item",
+          "title": "Mood recognition · 情绪识别模型演示",
+          "itemKey": "prototypes/mood-recognition-demo"
         }
       ]
     },

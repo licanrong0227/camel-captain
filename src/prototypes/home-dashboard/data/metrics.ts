@@ -42,7 +42,6 @@ export const STORE_TABS: StoreTab[] = [
       { key: 'confirmBuyerNum', label: '成交买家数', format: 'count', tip: '统计周期内成交买家数' },
       { key: 'dealTransRate', label: '成交转化率', format: 'rate', tip: '成交买家数 / 访客数' },
       { key: 'unitPrice', label: '客单价', format: 'money', tip: '成交金额 / 成交买家数' },
-      { key: 'obRate', label: '成交买家占比', format: 'rate', tip: '平台口径的成交买家占比' },
       { key: 'confirmRfxNum', label: '成交订单数', format: 'count', tip: '统计周期内成交订单数' },
       { key: 'confirmProdQt', label: '成交件数', format: 'count', tip: '统计周期内成交商品件数' },
     ],
@@ -78,6 +77,13 @@ export const STORE_TABS: StoreTab[] = [
   },
 ];
 
+export const OB_RATE_METRIC: StoreMetric = {
+  key: 'obRate',
+  label: '成交老买家占比',
+  format: 'rate',
+  tip: '平台口径的成交老买家占比',
+};
+
 export const STORE_METRIC_MAP: Record<string, StoreMetric> = STORE_TABS.reduce((acc, tab) => {
   tab.metrics.forEach((metric) => {
     acc[metric.key] = metric;
@@ -90,7 +96,6 @@ export const STORE_METRIC_KEYS: MetricKey[] = [
   'confirmBuyerNum',
   'dealTransRate',
   'unitPrice',
-  'obRate',
   'confirmRfxNum',
   'confirmProdQt',
   'startedGmv',

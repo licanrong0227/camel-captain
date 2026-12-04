@@ -64,7 +64,7 @@ const PAGE_SIZES = [10, 20, 30, 50, 100, 200, 500];
 const ACCOUNT = 'licanrong@ygq123456';
 
 type SubTab = 'link' | 'shop' | 'fav' | 'records';
-type RunStatus = 'pending' | 'running' | 'success' | 'fail';
+type RunStatus = 'pending' | 'running' | 'success' | 'fail' | 'blocked';
 type FavStatus = '采集中' | '失败' | '成功';
 
 interface FavRow {
@@ -651,8 +651,28 @@ function PriceRange({
 
 function StatusTag({ status }: { status: string }) {
   const cls =
-    status === '成功' ? 'is-success' : status === '失败' ? 'is-fail' : status === '采集中' ? 'is-running' : 'is-pending';
+    status === '成功'
+      ? 'is-success'
+      : status === '失败'
+        ? 'is-fail'
+        : status === '待确认'
+          ? 'is-blocked'
+          : status === '采集中'
+            ? 'is-running'
+            : 'is-pending';
   return <span className={`pc-tag ${cls}`}>{status}</span>;
+}
+
+const LOG_STATUS_LABEL: Record<RunStatus, string> = {
+  pending: '采集中',
+  running: '采集中',
+  success: '成功',
+  fail: '失败',
+  blocked: '待确认',
+};
+
+function triggersBlock(link: string) {
+  return detectPlatform(link) === '敦煌网' || /block|拦截/i.test(link);
 }
 
 const SKU_PRICE_TIP = '采集只支持前100个sku价格，采集sku价格会很慢，甚至失败，请谨慎开启';
@@ -958,6 +978,64 @@ function DuplicateDialog({
   );
 }
 
+interface BlockedRow {
+  id: string;
+  link: string;
+  platform: string;
+}
+
+function BlockedDialog({
+  row,
+  onOpen,
+  onCancel,
+}: {
+  row: BlockedRow;
+  onOpen: () => void;
+  onCancel: () => void;
+}) {
+  return createPortal(
+    <div className="pc-cs-mask">
+      <div className="pc-cs-dialog pc-blk-dialog" role="dialog" aria-modal="true" aria-labelledby="pc-blk-title">
+        <div className="pc-cs-head">
+          <h2 className="pc-cs-title" id="pc-blk-title">
+            采集未成功
+          </h2>
+        </div>
+        <div className="pc-blk-body">
+          <div className="pc-blk-alert">
+            <span className="pc-blk-alert-icon">!</span>
+            <span>该链接未成功采集。</span>
+          </div>
+          <div className="pc-blk-list">
+            <div className="pc-blk-item">
+              {platformIcon(row.platform) ? <img className="pc-blk-icon" src={platformIcon(row.platform)} alt="" /> : null}
+              <span className="pc-blk-source">{row.platform}</span>
+              <span className="pc-blk-link" title={row.link}>
+                {linkLabel(row.link)}
+              </span>
+            </div>
+          </div>
+          <div className="pc-blk-next">
+            <span className="pc-blk-next-label">下一步</span>
+            <p>
+              选择「重新尝试采集」后，系统将打开该商品的链接窗口重新采集；选择「放弃采集」则结束该链接的采集。
+            </p>
+          </div>
+        </div>
+        <div className="pc-cs-foot pc-blk-foot">
+          <button type="button" className="pc-cs-btn" onClick={onCancel}>
+            放弃采集
+          </button>
+          <button type="button" className="pc-cs-btn pc-cs-btn-primary" onClick={onOpen}>
+            重新尝试采集
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 function Pagination({
   total,
   page,
@@ -1191,6 +1269,7 @@ export default function ProductCollection() {
   const [collectSettings, setCollectSettings] = useState<CollectSettings>(DEFAULT_COLLECT_SETTINGS);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [duplicatePrompt, setDuplicatePrompt] = useState<{ links: string[]; duplicates: string[] } | null>(null);
+  const [blockedQueue, setBlockedQueue] = useState<BlockedRow[]>([]);
   const [logs, setLogs] = useState<LogRow[]>([]);
   const [favorites, setFavorites] = useState<FavRow[]>(() => buildFavorites());
   const [records, setRecords] = useState<RecRow[]>(() => buildRecords());
@@ -1250,6 +1329,24 @@ export default function ProductCollection() {
     });
   };
 
+  const pushFailedRecord = (link: string, source: string) => {
+    setRecords((prev) => [
+      {
+        id: `rec-fail-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`,
+        thumb: '',
+        title: link,
+        href: link,
+        source,
+        price: '0',
+        time: formatTime(new Date()),
+        status: '失败',
+        account: ACCOUNT,
+        reason: '未成功采集，已放弃打开采集窗口',
+      },
+      ...prev,
+    ]);
+  };
+
   const beginCollect = (links: string[], mode: DuplicateMode, duplicates: string[]) => {
     const duplicateKeys = new Set(duplicates.map((link) => normalizeLink(link)));
     const targets = mode === 'block' ? links.filter((link) => !duplicateKeys.has(normalizeLink(link))) : links;
@@ -1266,7 +1363,10 @@ export default function ProductCollection() {
       time: formatTime(new Date(base)),
     }));
     setLogs((prev) => [...created, ...prev]);
+    const intercepted = created.filter((row) => triggersBlock(row.link));
+    const interceptedIds = new Set(intercepted.map((row) => row.id));
     created.forEach((row, index) => {
+      if (interceptedIds.has(row.id)) return;
       const startTimer = window.setTimeout(() => {
         setLogs((prev) => prev.map((item) => (item.id === row.id ? { ...item, status: 'running' } : item)));
       }, 500 + index * 450);
@@ -1283,6 +1383,14 @@ export default function ProductCollection() {
       }, 1600 + index * 450);
       timers.current.push(startTimer, endTimer);
     });
+    if (intercepted.length) {
+      const queue = intercepted.map(({ id, link, platform }) => ({ id, link, platform }));
+      const blockTimer = window.setTimeout(() => {
+        setLogs((prev) => prev.map((item) => (item.id === queue[0].id ? { ...item, status: 'blocked' } : item)));
+        setBlockedQueue(queue);
+      }, 900);
+      timers.current.push(blockTimer);
+    }
     const skipped = mode === 'block' ? duplicates.length : 0;
     showToast(
       skipped
@@ -1320,6 +1428,40 @@ export default function ProductCollection() {
     setDuplicatePrompt(null);
     beginCollect(links, mode, duplicates);
     if (dontAsk) showToast('已保存重复采集默认处理方式');
+  };
+
+  const confirmBlocked = () => {
+    const [row, ...rest] = blockedQueue;
+    if (!row) return;
+    setBlockedQueue(rest);
+    setLogs((prev) => prev.map((item) => (item.id === row.id ? { ...item, status: 'running' } : item)));
+    const timer = window.setTimeout(() => {
+      setLogs((prev) =>
+        prev.map((item) =>
+          item.id === row.id ? { ...item, status: 'success', time: formatTime(new Date()) } : item,
+        ),
+      );
+      pushRecord(row.link, row.platform, 'add');
+    }, 1800);
+    timers.current.push(timer);
+    if (rest.length) {
+      setLogs((prev) => prev.map((item) => (item.id === rest[0].id ? { ...item, status: 'blocked' } : item)));
+    }
+    showToast('已打开采集窗口，正在重新采集');
+  };
+
+  const cancelBlocked = () => {
+    const [row, ...rest] = blockedQueue;
+    if (!row) return;
+    setBlockedQueue(rest);
+    setLogs((prev) =>
+      prev.map((item) => (item.id === row.id ? { ...item, status: 'fail', time: formatTime(new Date()) } : item)),
+    );
+    pushFailedRecord(row.link, row.platform);
+    if (rest.length) {
+      setLogs((prev) => prev.map((item) => (item.id === rest[0].id ? { ...item, status: 'blocked' } : item)));
+    }
+    showToast('已放弃该链接的采集');
   };
 
   const readShop = () => {
@@ -1374,7 +1516,7 @@ export default function ProductCollection() {
               <a className="pc-log-link" href={row.link} target="_blank" rel="noreferrer" title={row.link}>
                 {linkLabel(row.link)}
               </a>
-              <StatusTag status={row.status === 'success' ? '成功' : row.status === 'fail' ? '失败' : '采集中'} />
+              <StatusTag status={LOG_STATUS_LABEL[row.status]} />
               <span className="pc-log-time">{row.time}</span>
             </div>
           ))
@@ -1556,6 +1698,9 @@ export default function ProductCollection() {
             setSettingsOpen(true);
           }}
         />
+      ) : null}
+      {blockedQueue.length ? (
+        <BlockedDialog row={blockedQueue[0]} onOpen={confirmBlocked} onCancel={cancelBlocked} />
       ) : null}
       {settingsOpen ? (
         <CollectSettingsDialog

@@ -248,7 +248,7 @@ export function AdDetailSheet({
   } else if (target.view === 'plan') {
     const row = target.row as PlanRow;
     title = row.planName || '全店自动';
-    sub = `${AD_TYPE_LABEL[row.adType]} · ${row.storeName}${row.groupName ? ` · ${row.groupName}` : ''}`;
+    sub = `${AD_TYPE_LABEL[row.adType]} · 广告组：${row.groupName || '-'} · 店铺：${row.storeName}`;
   } else {
     const row = target.row as WordRow;
     title = row.word || '无搜索词（自动广告）';
@@ -482,7 +482,7 @@ export function AdDetailSheet({
                           <span className="cc-split-sub">
                             {scope === 'plan'
                               ? `${(row as ItemRow).itemcode} · ${(row as ItemRow).storeName}`
-                              : `${AD_TYPE_LABEL[(row as PlanRow).adType]}${(row as PlanRow).groupName ? ` · ${(row as PlanRow).groupName}` : ''}`}
+                              : `${AD_TYPE_LABEL[(row as PlanRow).adType]} · 广告组：${(row as PlanRow).groupName || '-'}`}
                           </span>
                         </div>
                       </div>

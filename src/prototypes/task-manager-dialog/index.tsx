@@ -594,7 +594,7 @@ const SYNC_TASKS: Record<SyncKind, SyncTaskRecord[]> = {
 };
 
 type ExportSource = '我的商品' | '我的订单' | '认领中心' | '采购单跟踪' | '订单明细报表' | '国际物流轨迹';
-type ExportStatus = '导出中' | '导出成功' | '导出失败';
+type ExportStatus = '导出中' | '导出成功' | '导出失败' | '已终止';
 type ExportRecord = {
   id: string;
   time: string;
@@ -676,6 +676,17 @@ type ImageTaskRecord = {
   failedImages: FailedImage[];
 };
 
+type ImageSection = '主图' | '推广图' | 'SKU图' | '详情图';
+type ImageItemResult = 'success' | 'fail' | 'pending';
+type ImageItem = {
+  id: string;
+  name: string;
+  section: ImageSection;
+  image: string;
+  result: ImageItemResult;
+  reason?: string;
+};
+
 const failedImage = (key: ProductKey, reason: string): FailedImage => ({
   image: PRODUCT_CATALOG[key].image,
   reason,
@@ -684,7 +695,12 @@ const failedImage = (key: ProductKey, reason: string): FailedImage => ({
 const IMAGE_TASKS: ImageTaskRecord[] = [
   {
     id: 'image-1', time: '2026-11-11 10:56:24', productKey: 'dress', imageCount: 48, op: '转白底',
-    success: 21, failed: 0, failedImages: [],
+    success: 21, failed: 3,
+    failedImages: [
+      failedImage('dress', '白底生成失败：主体边缘识别失败'),
+      failedImage('dress', '源图下载失败（404）'),
+      failedImage('dress', '图片尺寸超过 5000px，无法处理'),
+    ],
   },
   {
     id: 'image-2', time: '2026-11-11 09:30:08', productKey: 'jacket', imageCount: 24, op: '图片翻译',
@@ -696,7 +712,11 @@ const IMAGE_TASKS: ImageTaskRecord[] = [
   },
   {
     id: 'image-3', time: '2026-11-10 17:12:45', productKey: 'shoulderBag', imageCount: 36, op: '加水印',
-    success: 36, failed: 0, failedImages: [],
+    success: 34, failed: 2,
+    failedImages: [
+      failedImage('shoulderBag', '水印图生成失败：水印位置超出图片范围'),
+      failedImage('shoulderBag', '结果图上传失败：目标存储超时'),
+    ],
   },
   {
     id: 'image-4', time: '2026-11-10 11:05:37', productKey: 'blackBackpack', imageCount: 12, op: '去水印',
@@ -709,7 +729,11 @@ const IMAGE_TASKS: ImageTaskRecord[] = [
   },
   {
     id: 'image-5', time: '2026-11-09 20:48:12', productKey: 'tote', imageCount: 60, op: '裁剪缩放',
-    success: 37, failed: 0, failedImages: [],
+    success: 37, failed: 2,
+    failedImages: [
+      failedImage('tote', '裁剪失败：图片尺寸小于裁剪区域'),
+      failedImage('tote', '图片格式不支持（CMYK）'),
+    ],
   },
   {
     id: 'image-6', time: '2026-11-09 15:26:53', productKey: 'kidsSneaker', imageCount: 8, op: '转白底',
@@ -728,7 +752,61 @@ const IMAGE_TASKS: ImageTaskRecord[] = [
   },
 ];
 
-type VideoUploadStatus = '上传中' | '上传成功' | '上传失败';
+const buildImageItems = (record: ImageTaskRecord): ImageItem[] => {
+  const main = Math.min(5, Math.max(1, Math.round(record.imageCount * 0.3)));
+  const promo = Math.min(4, Math.max(1, Math.round(record.imageCount * 0.15)));
+  const sku = Math.max(1, Math.round(record.imageCount * 0.3));
+  const detail = Math.max(0, record.imageCount - main - promo - sku);
+  const layout: ImageSection[] = [];
+  ([['主图', main], ['推广图', promo], ['SKU图', sku], ['详情图', detail]] as Array<[ImageSection, number]>)
+    .forEach(([section, count]) => {
+      for (let i = 0; i < count; i += 1) layout.push(section);
+    });
+  while (layout.length < record.imageCount) layout.push('详情图');
+  layout.length = Math.min(layout.length, record.imageCount);
+
+  const processed = Math.min(record.imageCount, record.success + record.failed);
+  const failPositions = new Set<number>();
+  for (let i = 0; i < record.failed && processed > 0; i += 1) {
+    let pos = Math.min(processed - 1, Math.floor(((i + 1) * processed) / (record.failed + 1)));
+    while (failPositions.has(pos)) pos = pos + 1 >= processed ? 0 : pos + 1;
+    failPositions.add(pos);
+  }
+  if (record.failed > 0 && main > 0 && !Array.from(failPositions).some((pos) => pos < main)) {
+    const [first] = failPositions;
+    failPositions.delete(first);
+    failPositions.add(Math.min(1, main - 1));
+  }
+
+  const info = PRODUCT_CATALOG[record.productKey];
+  const sectionSeq: Record<ImageSection, number> = { 主图: 0, 推广图: 0, SKU图: 0, 详情图: 0 };
+  let failSeen = 0;
+
+  return layout.map((section, index) => {
+    sectionSeq[section] += 1;
+    const result: ImageItemResult = index >= processed ? 'pending' : failPositions.has(index) ? 'fail' : 'success';
+    return {
+      id: `${record.id}-img-${index}`,
+      name: `${info.title}-${section}${sectionSeq[section]}.jpg`,
+      section,
+      image: info.image,
+      result,
+      reason: result === 'fail' ? record.failedImages[failSeen++]?.reason ?? '处理超时，请稍后重试' : undefined,
+    };
+  });
+};
+
+const imageStatsFromItems = (items: ImageItem[], total: number) => {
+  const success = items.filter((item) => item.result === 'success').length;
+  const failed = items.filter((item) => item.result === 'fail').length;
+  const done = success + failed;
+  const pending = Math.max(0, total - done);
+  const percent = total ? Math.round((done / total) * 100) : 0;
+  const status: '执行中' | '部分失败' | '已完成' = pending > 0 ? '执行中' : failed > 0 ? '部分失败' : '已完成';
+  return { total, success, failed, done, pending, percent, status };
+};
+
+type VideoUploadStatus = '上传中' | '上传成功' | '上传失败' | '已终止';
 type VideoTaskRecord = {
   id: string;
   time: string;
@@ -799,13 +877,6 @@ const videoDurationSeconds = (duration: string) => {
 };
 
 const formatVideoTime = (seconds: number) => `${pad2(Math.floor(seconds / 60))}:${pad2(Math.floor(seconds % 60))}`;
-
-const imageTaskStats = (record: ImageTaskRecord) => {  const done = record.success + record.failed;
-  const pending = record.imageCount - done;
-  const percent = record.imageCount ? Math.round((done / record.imageCount) * 100) : 0;
-  const status: '执行中' | '部分失败' | '已完成' = pending > 0 ? '执行中' : record.failed > 0 ? '部分失败' : '已完成';
-  return { done, pending, percent, status };
-};
 
 const taskCounts = (record: TaskRecord) => {
   const total = record.products.length;
@@ -901,6 +972,49 @@ const Spinner = ({ size = 12 }: { size?: number }) => (
     ))}
   </svg>
 );
+
+const nowText = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())} ${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
+};
+
+const TerminateConfirm = ({ open, onCancel, onConfirm }: {
+  open: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) => {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onCancel();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open, onCancel]);
+
+  if (!open) return null;
+  return createPortal(
+    <div className="tm-confirm-overlay" onClick={onCancel}>
+      <div
+        className="tm-confirm"
+        role="dialog"
+        aria-modal="true"
+        aria-label="终止任务确认"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="tm-confirm__title">终止任务</div>
+        <div className="tm-confirm__body">
+          终止后，还未开始处理的数据将停止处理，正在处理的数据会继续处理，直到处理完成。
+        </div>
+        <div className="tm-confirm__footer">
+          <button type="button" className="tm-confirm__btn" onClick={onCancel}>取消</button>
+          <button type="button" className="tm-confirm__btn is-primary" onClick={onConfirm}>确定终止</button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+};
 
 const FilterSelect = <T extends string,>({ value, options, onChange, ariaLabel }: {
   value: T;
@@ -1116,6 +1230,10 @@ const TaskPanel = ({ kind, records, onNavigate }: { kind: TaskKind; records: Tas
   const [publishFilter, setPublishFilter] = useState<'全部' | ClonePublishResult>('全部');
   const [detailPage, setDetailPage] = useState(1);
   const [copyFeedback, setCopyFeedback] = useState<{ count: number; failed: boolean } | null>(null);
+  const [terminated, setTerminated] = useState<Record<string, string>>({});
+  const [terminatingId, setTerminatingId] = useState<string | null>(null);
+
+  const recordStatusOf = (record: TaskRecord) => (terminated[record.id] ? '已终止' : taskCounts(record).status);
 
   useEffect(() => {
     setResultFilter('全部');
@@ -1127,7 +1245,7 @@ const TaskPanel = ({ kind, records, onNavigate }: { kind: TaskKind; records: Tas
     const date = record.time.slice(0, 10);
     if (startDate && date < startDate) return false;
     if (endDate && date > endDate) return false;
-    if (statusFilter !== '全部' && taskCounts(record).status !== statusFilter) return false;
+    if (statusFilter !== '全部' && recordStatusOf(record) !== statusFilter) return false;
     return true;
   });
 
@@ -1146,13 +1264,18 @@ const TaskPanel = ({ kind, records, onNavigate }: { kind: TaskKind; records: Tas
   };
 
   const counts = active ? taskCounts(active) : null;
+  const activeTerminatedAt = active ? terminated[active.id] : undefined;
   const hasPending = counts ? counts.pending > 0 : false;
-  const resultOptions = ['全部', '成功', '失败', ...(hasPending ? ['处理中'] : [])];
+  const resultOptions = ['全部', '成功', '失败', ...(hasPending ? ['处理中'] : []), '已终止'];
 
   const detailRows = active
     ? taskDetailRows(active).filter((row) => {
-        if (resultFilter !== '全部') {
-          const target = resultFilter === '成功' ? 'success' : resultFilter === '失败' ? 'fail' : 'pending';
+        if (resultFilter === '已终止') {
+          if (!activeTerminatedAt || row.result !== 'pending') return false;
+        } else if (resultFilter === '处理中') {
+          if (activeTerminatedAt || row.result !== 'pending') return false;
+        } else if (resultFilter !== '全部') {
+          const target = resultFilter === '成功' ? 'success' : 'fail';
           if (row.result !== target) return false;
         }
         if (kind === 'clone' && publishFilter !== '全部' && row.publish?.result !== publishFilter) return false;
@@ -1215,7 +1338,10 @@ const TaskPanel = ({ kind, records, onNavigate }: { kind: TaskKind; records: Tas
   };
   const resultPrefix = kind === 'claim' ? '认领' : kind === 'batch-edit' ? '编辑' : '克隆';
 
-  const renderResult = (result: TaskResult) => {
+  const renderResult = (result: TaskResult, stopped = false) => {
+    if (result === 'pending' && stopped) {
+      return <span className="tm-task-tag is-terminated">已终止</span>;
+    }
     const mod = result === 'success' ? 'is-success' : result === 'fail' ? 'is-fail' : 'is-pending';
     const text = result === 'success' ? '成功' : result === 'fail' ? '失败' : '处理中';
     return (
@@ -1249,6 +1375,7 @@ const TaskPanel = ({ kind, records, onNavigate }: { kind: TaskKind; records: Tas
         </button>
         <div className="tm-record-detail__summary">
           <span className="tm-record-detail__time">{active.time}</span>
+          {activeTerminatedAt ? <span className="tm-task-tag is-terminated">已终止</span> : null}
           <span>{counts.total} 个商品</span>
           {kind === 'claim' ? (
             active.claimMode ? <span className="tm-task-chip is-brand">{active.claimMode}</span> : null
@@ -1273,11 +1400,11 @@ const TaskPanel = ({ kind, records, onNavigate }: { kind: TaskKind; records: Tas
           <span className="tm-task-stats__item">商品数 <b>{counts.total}</b></span>
           <span className="tm-task-stats__item is-success">成功商品 <b>{counts.success}</b></span>
           <span className="tm-task-stats__item is-danger">失败商品 <b>{counts.failed}</b></span>
-          {counts.pending > 0 ? <span className="tm-task-stats__item is-info">处理中商品 <b>{counts.pending}</b></span> : null}
+          {counts.pending > 0 ? <span className="tm-task-stats__item is-info">{activeTerminatedAt ? '未处理商品' : '处理中商品'} <b>{counts.pending}</b></span> : null}
           <span className="tm-task-stats__progress">
             <span className="tm-task-progress__bar is-wide">
               <span
-                className={counts.status === '执行中' ? 'is-running' : counts.status === '部分失败' ? 'is-partial' : 'is-done'}
+                className={activeTerminatedAt ? 'is-terminated' : counts.status === '执行中' ? 'is-running' : counts.status === '部分失败' ? 'is-partial' : 'is-done'}
                 style={{ width: `${counts.percent}%` }}
               />
             </span>
@@ -1333,7 +1460,7 @@ const TaskPanel = ({ kind, records, onNavigate }: { kind: TaskKind; records: Tas
                 {kind !== 'batch-edit' ? (
                   <span className="tm-task-shops" title={rowShops}>{rowShops || '-'}</span>
                 ) : null}
-                <span>{renderResult(row.result)}</span>
+                <span>{renderResult(row.result, Boolean(activeTerminatedAt))}</span>
                 <span className="tm-task-reason">
                   {(row.failures?.length ?? 0) > 0 ? row.failures!.map((failure, index) => (
                     <span className="tm-task-reason__line" key={`${failure.reason}-${index}`}>
@@ -1402,7 +1529,7 @@ const TaskPanel = ({ kind, records, onNavigate }: { kind: TaskKind; records: Tas
           <span className="tm-record-query__label">状态</span>
           <FilterSelect
             value={statusFilter}
-            options={['全部', '执行中', '部分失败', '已完成']}
+            options={['全部', '执行中', '部分失败', '已完成', '已终止']}
             onChange={setStatusFilter}
             ariaLabel="状态"
           />
@@ -1419,12 +1546,15 @@ const TaskPanel = ({ kind, records, onNavigate }: { kind: TaskKind; records: Tas
           <span className="tm-records__cell--num">成功数量</span>
           <span className="tm-records__cell--num">失败数量</span>
           <span>状态/完成时间</span>
+          <span className="tm-action-head">操作</span>
           <span />
         </div>
         {pagedRecords.length === 0 ? (
           <div className="tm-records__empty">暂无数据</div>
         ) : pagedRecords.map((record) => {
           const recordCounts = taskCounts(record);
+          const status = recordStatusOf(record);
+          const terminatedAt = terminated[record.id];
           const done = recordCounts.success + recordCounts.failed;
           const scopeMain = kind === 'batch-edit'
             ? (record.editItems ?? []).join('、')
@@ -1443,6 +1573,7 @@ const TaskPanel = ({ kind, records, onNavigate }: { kind: TaskKind; records: Tas
               tabIndex={0}
               onClick={() => openRecord(record.id)}
               onKeyDown={(event) => {
+                if (event.target !== event.currentTarget) return;
                 if (event.key === 'Enter' || event.key === ' ') {
                   event.preventDefault();
                   openRecord(record.id);
@@ -1468,7 +1599,7 @@ const TaskPanel = ({ kind, records, onNavigate }: { kind: TaskKind; records: Tas
               <span className="tm-task-progress">
                 <span className="tm-task-progress__bar">
                   <span
-                    className={recordCounts.status === '执行中' ? 'is-running' : recordCounts.status === '部分失败' ? 'is-partial' : 'is-done'}
+                    className={terminatedAt ? 'is-terminated' : recordCounts.status === '执行中' ? 'is-running' : recordCounts.status === '部分失败' ? 'is-partial' : 'is-done'}
                     style={{ width: `${recordCounts.percent}%` }}
                   />
                 </span>
@@ -1477,11 +1608,27 @@ const TaskPanel = ({ kind, records, onNavigate }: { kind: TaskKind; records: Tas
               <span className="tm-records__cell--num">{recordCounts.success}</span>
               <span className="tm-records__cell--num">{recordCounts.failed}</span>
               <span className="tm-task-status-cell">
-                <span className={`tm-task-tag ${recordCounts.status === '执行中' ? 'is-running is-loading' : recordCounts.status === '部分失败' ? 'is-partial' : 'is-done'}`}>
-                  {recordCounts.status === '执行中' ? <Spinner size={12} /> : null}
-                  {recordCounts.status}
+                <span className={`tm-task-tag ${status === '执行中' ? 'is-running is-loading' : status === '部分失败' ? 'is-partial' : status === '已终止' ? 'is-terminated' : 'is-done'}`}>
+                  {status === '执行中' ? <Spinner size={12} /> : null}
+                  {status}
                 </span>
-                {record.finishTime ? <span className="tm-task-status-cell__time">{record.finishTime}</span> : null}
+                {terminatedAt || record.finishTime ? (
+                  <span className="tm-task-status-cell__time">{terminatedAt ?? record.finishTime}</span>
+                ) : null}
+              </span>
+              <span className="tm-row-action">
+                {recordCounts.status === '执行中' && !terminatedAt ? (
+                  <button
+                    type="button"
+                    className="tm-terminate"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setTerminatingId(record.id);
+                    }}
+                  >
+                    终止任务
+                  </button>
+                ) : '-'}
               </span>
               <span className="tm-records__arrow">›</span>
             </div>
@@ -1521,6 +1668,15 @@ const TaskPanel = ({ kind, records, onNavigate }: { kind: TaskKind; records: Tas
           </button>
         </div>
       </div>
+      <TerminateConfirm
+        open={Boolean(terminatingId)}
+        onCancel={() => setTerminatingId(null)}
+        onConfirm={() => {
+          if (!terminatingId) return;
+          setTerminated((prev) => ({ ...prev, [terminatingId]: nowText() }));
+          setTerminatingId(null);
+        }}
+      />
     </>
   );
 };
@@ -1560,6 +1716,8 @@ const SyncTaskPanel = ({ kind, records }: { kind: SyncKind; records: SyncTaskRec
   const [endDate, setEndDate] = useState('');
   const [statusFilter, setStatusFilter] = useState('全部');
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
+  const [terminated, setTerminated] = useState<Record<string, string>>({});
+  const [terminatingKey, setTerminatingKey] = useState<string | null>(null);
 
   const rows = records.flatMap((record) => record.items.map((item) => ({
     record,
@@ -1567,10 +1725,13 @@ const SyncTaskPanel = ({ kind, records }: { kind: SyncKind; records: SyncTaskRec
     key: `${record.id}-${item.shop}`,
   })));
 
-  const filteredRows = rows.filter(({ record, item }) => {
+  const filteredRows = rows.filter(({ record, item, key }) => {
     const date = record.time.slice(0, 10);
     if (startDate && date < startDate) return false;
     if (endDate && date > endDate) return false;
+    const stopped = Boolean(terminated[key]);
+    if (stopped) return statusFilter === '全部' || statusFilter === '已终止';
+    if (statusFilter === '已终止') return false;
     if (statusFilter === '同步中' && item.result !== 'pending') return false;
     if (statusFilter === '同步完成' && item.result !== 'success') return false;
     if (statusFilter === '同步失败' && item.result !== 'fail') return false;
@@ -1599,7 +1760,8 @@ const SyncTaskPanel = ({ kind, records }: { kind: SyncKind; records: SyncTaskRec
     return lines;
   };
 
-  const renderSyncResult = (result: TaskResult) => {
+  const renderSyncResult = (result: TaskResult, stopped = false) => {
+    if (result === 'pending' && stopped) return <span className="tm-task-tag is-terminated">已终止</span>;
     if (result === 'success') return <span className="tm-task-tag is-success">同步完成</span>;
     if (result === 'fail') return <span className="tm-task-tag is-fail">同步失败</span>;
     return (
@@ -1623,7 +1785,7 @@ const SyncTaskPanel = ({ kind, records }: { kind: SyncKind; records: SyncTaskRec
           <span className="tm-record-query__label">状态</span>
           <FilterSelect
             value={statusFilter}
-            options={['全部', '同步中', '同步完成', '同步失败']}
+            options={['全部', '同步中', '同步完成', '同步失败', '已终止']}
             onChange={setStatusFilter}
             ariaLabel="状态"
           />
@@ -1640,11 +1802,13 @@ const SyncTaskPanel = ({ kind, records }: { kind: SyncKind; records: SyncTaskRec
           <span>同步类型</span>
           <span>状态/完成时间</span>
           <span>失败原因</span>
+          <span className="tm-action-head">操作</span>
         </div>
         {pagedRows.length === 0 ? (
           <div className="tm-records__empty">暂无数据</div>
         ) : pagedRows.map(({ record, item, key }) => {
           const expanded = expandedRow === key;
+          const terminatedAt = terminated[key];
           return (
             <React.Fragment key={key}>
               <div className="tm-task-row">
@@ -1676,10 +1840,21 @@ const SyncTaskPanel = ({ kind, records }: { kind: SyncKind; records: SyncTaskRec
                 )}
                 <span>{record.type}</span>
                 <span className="tm-sync-status-cell">
-                  {renderSyncResult(item.result)}
-                  <span className="tm-sync-status-cell__time">{item.finishTime ?? '-'}</span>
+                  {renderSyncResult(item.result, Boolean(terminatedAt))}
+                  <span className="tm-sync-status-cell__time">{terminatedAt ?? item.finishTime ?? '-'}</span>
                 </span>
                 <span className={`tm-sync-reason${item.reason ? ' is-fail' : ''}`} title={item.reason ?? undefined}>{item.reason ?? '-'}</span>
+                <span className="tm-row-action">
+                  {item.result === 'pending' && !terminatedAt ? (
+                    <button
+                      type="button"
+                      className="tm-terminate"
+                      onClick={() => setTerminatingKey(key)}
+                    >
+                      终止任务
+                    </button>
+                  ) : '-'}
+                </span>
               </div>
               {expanded && item.orderItems?.length ? (
                 <div className="tm-sync-orders-row">
@@ -1688,8 +1863,8 @@ const SyncTaskPanel = ({ kind, records }: { kind: SyncKind; records: SyncTaskRec
                     <div className="tm-task-row tm-sync-order" key={order.orderNo}>
                       <span className="tm-sync-order__no">{order.orderNo}</span>
                       <span className="tm-sync-order__result">
-                        {renderSyncResult(order.result)}
-                        <span className="tm-sync-order__time">{order.finishTime ?? '-'}</span>
+                        {renderSyncResult(order.result, Boolean(terminatedAt))}
+                        <span className="tm-sync-order__time">{terminatedAt ?? order.finishTime ?? '-'}</span>
                       </span>
                       <span className={`tm-sync-order__reason${order.reason ? ' is-fail' : ''}`} title={order.reason ?? undefined}>{order.reason ?? '-'}</span>
                     </div>
@@ -1733,18 +1908,42 @@ const SyncTaskPanel = ({ kind, records }: { kind: SyncKind; records: SyncTaskRec
           </button>
         </div>
       </div>
+      <TerminateConfirm
+        open={Boolean(terminatingKey)}
+        onCancel={() => setTerminatingKey(null)}
+        onConfirm={() => {
+          if (!terminatingKey) return;
+          setTerminated((prev) => ({ ...prev, [terminatingKey]: nowText() }));
+          setTerminatingKey(null);
+        }}
+      />
     </>
   );
 };
-const ImageTaskPanel = ({ records }: { records: ImageTaskRecord[] }) => {
+const IMAGE_DETAIL_SECTIONS = ['全部', '主图', '推广图', 'SKU图', '详情图'] as const;
+const IMAGE_DETAIL_RESULTS = ['全部', '成功', '失败', '处理中', '已终止'] as const;
+
+const ImageTaskPanel = ({ records, onNavigate }: { records: ImageTaskRecord[]; onNavigate: () => void }) => {
   const [page, setPage] = useState(1);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'全部' | '执行中' | '部分失败' | '已完成'>('全部');
-  const [expandedRow, setExpandedRow] = useState<string | null>(null);
-  const [preview, setPreview] = useState<FailedImage | null>(null);
-  const [retryRecords, setRetryRecords] = useState<ImageTaskRecord[]>([]);
-  const [reprocessedIds, setReprocessedIds] = useState<string[]>([]);
+  const [statusFilter, setStatusFilter] = useState<'全部' | '执行中' | '部分失败' | '已完成' | '已终止'>('全部');
+
+  const [taskRecords, setTaskRecords] = useState<ImageTaskRecord[]>(records);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [itemsMap, setItemsMap] = useState<Record<string, ImageItem[]>>(() => {
+    const map: Record<string, ImageItem[]> = {};
+    records.forEach((record) => { map[record.id] = buildImageItems(record); });
+    return map;
+  });
+  const [detailPage, setDetailPage] = useState(1);
+  const [detailSectionFilter, setDetailSectionFilter] = useState<(typeof IMAGE_DETAIL_SECTIONS)[number]>('全部');
+  const [detailResultFilter, setDetailResultFilter] = useState<(typeof IMAGE_DETAIL_RESULTS)[number]>('全部');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [confirming, setConfirming] = useState(false);
+  const [preview, setPreview] = useState<{ image: string; caption: string } | null>(null);
+  const [terminated, setTerminated] = useState<Record<string, string>>({});
+  const [terminatingId, setTerminatingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!preview) return;
@@ -1755,30 +1954,25 @@ const ImageTaskPanel = ({ records }: { records: ImageTaskRecord[] }) => {
     return () => document.removeEventListener('keydown', onKey);
   }, [preview]);
 
-  const retryFailedImages = (record: ImageTaskRecord) => {
-    if (reprocessedIds.includes(record.id)) return;
-    const now = new Date();
-    const time = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())} ${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
-    setRetryRecords((prev) => [{
-      id: `image-retry-${record.id}-${now.getTime()}`,
-      time,
-      productKey: record.productKey,
-      imageCount: record.failed,
-      op: record.op,
-      success: 0,
-      failed: 0,
-      failedImages: [],
-    }, ...prev]);
-    setReprocessedIds((prev) => [...prev, record.id]);
+  useEffect(() => {
+    if (!confirming) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setConfirming(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [confirming]);
+
+  const statsOf = (record: ImageTaskRecord) => {
+    const stats = imageStatsFromItems(itemsMap[record.id] ?? [], record.imageCount);
+    return terminated[record.id] ? { ...stats, status: '已终止' as const } : stats;
   };
 
-  const allRecords = [...retryRecords, ...records];
-
-  const filteredRecords = allRecords.filter((record) => {
+  const filteredRecords = taskRecords.filter((record) => {
     const date = record.time.slice(0, 10);
     if (startDate && date < startDate) return false;
     if (endDate && date > endDate) return false;
-    if (statusFilter !== '全部' && imageTaskStats(record).status !== statusFilter) return false;
+    if (statusFilter !== '全部' && statsOf(record).status !== statusFilter) return false;
     return true;
   });
 
@@ -1796,12 +1990,329 @@ const ImageTaskPanel = ({ records }: { records: ImageTaskRecord[] }) => {
     setPage(1);
   };
 
-  const renderStatus = (status: '执行中' | '部分失败' | '已完成') => (
-    <span className={`tm-task-tag ${status === '执行中' ? 'is-running is-loading' : status === '部分失败' ? 'is-partial' : 'is-done'}`}>
+  const activeRecord = taskRecords.find((record) => record.id === activeId) ?? null;
+  const activeItems = activeRecord ? itemsMap[activeRecord.id] ?? [] : [];
+  const activeTerminatedAt = activeRecord ? terminated[activeRecord.id] : undefined;
+
+  const openDetail = (record: ImageTaskRecord) => {
+    setActiveId(record.id);
+    setDetailPage(1);
+    setDetailSectionFilter('全部');
+    setDetailResultFilter('全部');
+    setSelectedIds([]);
+    onNavigate();
+  };
+
+  const backToList = () => {
+    setActiveId(null);
+    setPreview(null);
+    onNavigate();
+  };
+
+  const detailItems = activeItems.filter((item) => {
+    if (detailSectionFilter !== '全部' && item.section !== detailSectionFilter) return false;
+    if (detailResultFilter === '成功' && item.result !== 'success') return false;
+    if (detailResultFilter === '失败' && item.result !== 'fail') return false;
+    if (detailResultFilter === '已终止' && (!activeTerminatedAt || item.result !== 'pending')) return false;
+    if (detailResultFilter === '处理中' && (activeTerminatedAt || item.result !== 'pending')) return false;
+    return true;
+  });
+
+  useEffect(() => {
+    setDetailPage(1);
+    setSelectedIds([]);
+  }, [detailSectionFilter, detailResultFilter]);
+
+  const detailPageSize = 10;
+  const detailTotalPages = Math.max(1, Math.ceil(detailItems.length / detailPageSize));
+  const detailCurrentPage = Math.min(detailPage, detailTotalPages);
+  const pagedDetailItems = detailItems.slice((detailCurrentPage - 1) * detailPageSize, detailCurrentPage * detailPageSize);
+
+  const pageSelectableIds = pagedDetailItems.filter((item) => item.result !== 'pending').map((item) => item.id);
+  const allSelected = pageSelectableIds.length > 0 && pageSelectableIds.every((id) => selectedIds.includes(id));
+
+  const toggleAll = () => {
+    setSelectedIds((prev) => (
+      allSelected
+        ? prev.filter((id) => !pageSelectableIds.includes(id))
+        : Array.from(new Set([...prev, ...pageSelectableIds]))
+    ));
+  };
+
+  const toggleItem = (id: string) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+  };
+
+  const confirmReprocess = () => {
+    if (!activeRecord || selectedIds.length === 0) return;
+    const recordId = activeRecord.id;
+    const ids = selectedIds;
+    const chosenItems = (itemsMap[recordId] ?? []).filter((item) => ids.includes(item.id));
+    const now = new Date();
+    const time = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())} ${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
+    const retryId = `image-retry-${now.getTime()}`;
+    const retryItems: ImageItem[] = chosenItems.map((item, index) => ({
+      ...item,
+      id: `${retryId}-img-${index}`,
+      result: 'pending',
+      reason: undefined,
+    }));
+
+    setTaskRecords((prev) => [{
+      id: retryId,
+      time,
+      productKey: activeRecord.productKey,
+      imageCount: chosenItems.length,
+      op: activeRecord.op,
+      success: 0,
+      failed: 0,
+      failedImages: [],
+    }, ...prev]);
+    setItemsMap((prev) => ({
+      ...prev,
+      [retryId]: retryItems,
+      [recordId]: (prev[recordId] ?? []).map((item) => (
+        ids.includes(item.id) ? { ...item, result: 'pending', reason: undefined } : item
+      )),
+    }));
+    setSelectedIds([]);
+    setConfirming(false);
+
+    ids.forEach((itemId, index) => {
+      const retryItemId = retryItems[index].id;
+      window.setTimeout(() => {
+        setItemsMap((prev) => ({
+          ...prev,
+          [recordId]: (prev[recordId] ?? []).map((item) => (
+            item.id === itemId ? { ...item, result: 'success', reason: undefined } : item
+          )),
+          [retryId]: (prev[retryId] ?? []).map((item) => (
+            item.id === retryItemId ? { ...item, result: 'success', reason: undefined } : item
+          )),
+        }));
+      }, 800 + index * 400);
+    });
+  };
+
+  const renderStatus = (status: '执行中' | '部分失败' | '已完成' | '已终止') => (
+    <span className={`tm-task-tag ${status === '执行中' ? 'is-running is-loading' : status === '部分失败' ? 'is-partial' : status === '已终止' ? 'is-terminated' : 'is-done'}`}>
       {status === '执行中' ? <Spinner size={12} /> : null}
       {status}
     </span>
   );
+
+  const renderItemResult = (item: ImageItem, stopped = false) => {
+    if (item.result === 'pending') {
+      if (stopped) return <span className="tm-task-tag is-terminated">已终止</span>;
+      return <span className="tm-task-tag is-pending is-loading"><Spinner size={12} />处理中</span>;
+    }
+    if (item.result === 'success') return <span className="tm-task-tag is-success">成功</span>;
+    return (
+      <span className="tm-image-item__fail">
+        <span className="tm-task-tag is-fail">失败</span>
+        <span className="tm-image-item__reason" title={item.reason}>{item.reason}</span>
+      </span>
+    );
+  };
+
+  if (activeRecord) {
+    const stats = imageStatsFromItems(activeItems, activeRecord.imageCount);
+    const info = PRODUCT_CATALOG[activeRecord.productKey];
+    return (
+      <div className="tm-image-detail">
+        <button type="button" className="tm-record-detail__back" onClick={backToList}>← 返回批量美图任务</button>
+        <div className="tm-record-detail__summary">
+          <span className="tm-record-detail__time">{activeRecord.time}</span>
+          {activeTerminatedAt ? <span className="tm-task-tag is-terminated">已终止</span> : null}
+          <span className="tm-product-cell">
+            <img className="tm-product-cell__img" src={info.image} alt={info.title} />
+            <span className="tm-product-cell__main">
+              <span className="tm-product-cell__title" title={info.title}>{info.title}</span>
+              <span className="tm-product-cell__id">{info.id}</span>
+            </span>
+          </span>
+          <span className="tm-task-chip is-brand">{activeRecord.op}</span>
+        </div>
+        <div className="tm-task-stats">
+          <span className="tm-task-stats__item">图片总数 <b>{stats.total}</b></span>
+          <span className="tm-task-stats__item is-success">处理成功 <b>{stats.success}</b></span>
+          <span className="tm-task-stats__item is-danger">处理失败 <b>{stats.failed}</b></span>
+          {stats.pending > 0 ? <span className="tm-task-stats__item is-info">{activeTerminatedAt ? '未处理' : '处理中'} <b>{stats.pending}</b></span> : null}
+          <span className="tm-task-stats__progress">
+            <span className="tm-task-progress__bar is-wide">
+              <span
+                className={activeTerminatedAt ? 'is-terminated' : stats.status === '执行中' ? 'is-running' : stats.status === '部分失败' ? 'is-partial' : 'is-done'}
+                style={{ width: `${stats.percent}%` }}
+              />
+            </span>
+            <span className="tm-task-stats__percent">{stats.done}/{stats.total} · {stats.percent}%</span>
+          </span>
+        </div>
+        <div className="tm-record-query">
+          <div className="tm-record-query__field">
+            <span className="tm-record-query__label">板块</span>
+            <FilterSelect
+              value={detailSectionFilter}
+              options={IMAGE_DETAIL_SECTIONS}
+              onChange={setDetailSectionFilter}
+              ariaLabel="板块"
+            />
+          </div>
+          <div className="tm-record-query__field">
+            <span className="tm-record-query__label">处理结果</span>
+            <FilterSelect
+              value={detailResultFilter}
+              options={IMAGE_DETAIL_RESULTS}
+              onChange={setDetailResultFilter}
+              ariaLabel="处理结果"
+            />
+          </div>
+          <button
+            type="button"
+            className="tm-record-query__reset"
+            onClick={() => {
+              setDetailSectionFilter('全部');
+              setDetailResultFilter('全部');
+            }}
+          >
+            重置
+          </button>
+        </div>
+        <div className="tm-records tm-image-item-list">
+          <div className="tm-image-item-row tm-image-item-row--head">
+            <span className="tm-image-item-row__check">
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={allSelected}
+                aria-label="全选可处理图片"
+                className={`tm-check${allSelected ? ' is-checked' : ''}`}
+                disabled={pageSelectableIds.length === 0}
+                onClick={toggleAll}
+              />
+            </span>
+            <span>图片名称</span>
+            <span>所属板块</span>
+            <span>处理结果</span>
+            <span>处理后图片效果</span>
+          </div>
+          {pagedDetailItems.length === 0 ? (
+            <div className="tm-records__empty">暂无数据</div>
+          ) : pagedDetailItems.map((item) => {
+            const checked = selectedIds.includes(item.id);
+            return (
+              <div className={`tm-image-item-row${item.result === 'pending' ? ' is-pending' : ''}`} key={item.id}>
+                <span className="tm-image-item-row__check">
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={checked}
+                    aria-label={`选择 ${item.name}`}
+                    className={`tm-check${checked ? ' is-checked' : ''}`}
+                    disabled={item.result === 'pending'}
+                    onClick={() => toggleItem(item.id)}
+                  />
+                </span>
+                <span className="tm-image-item__name" title={item.name}>{item.name}</span>
+                <span><span className="tm-task-chip">{item.section}</span></span>
+                <span className="tm-image-item__result">{renderItemResult(item, Boolean(activeTerminatedAt))}</span>
+                <span className="tm-image-item__after">
+                  {item.result === 'success' ? (
+                    <button
+                      type="button"
+                      className="tm-image-item__thumb"
+                      aria-label="查看处理后图片"
+                      onClick={() => setPreview({ image: item.image, caption: `${item.name} · 处理后效果` })}
+                    >
+                      <img src={item.image} alt={item.name} />
+                    </button>
+                  ) : (
+                    <span className="tm-image-item__thumb is-empty">{item.result === 'pending' ? (activeTerminatedAt ? '已终止' : '处理中') : '处理失败'}</span>
+                  )}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+        <div className="tm-record-pager">
+          <span className="tm-record-pager__total">共 {detailItems.length} 张</span>
+          <div className="tm-record-pager__pages">
+            <button
+              type="button"
+              className="tm-record-pager__btn"
+              disabled={detailCurrentPage === 1}
+              aria-label="上一页"
+              onClick={() => setDetailPage(detailCurrentPage - 1)}
+            >
+              ‹
+            </button>
+            {Array.from({ length: detailTotalPages }, (_, index) => index + 1).map((pageNumber) => (
+              <button
+                type="button"
+                key={pageNumber}
+                className={`tm-record-pager__btn${pageNumber === detailCurrentPage ? ' is-active' : ''}`}
+                onClick={() => setDetailPage(pageNumber)}
+              >
+                {pageNumber}
+              </button>
+            ))}
+            <button
+              type="button"
+              className="tm-record-pager__btn"
+              disabled={detailCurrentPage === detailTotalPages}
+              aria-label="下一页"
+              onClick={() => setDetailPage(detailCurrentPage + 1)}
+            >
+              ›
+            </button>
+          </div>
+        </div>
+        <div className="tm-image-batch">
+          <span className="tm-image-batch__count">已选 <b>{selectedIds.length}</b> 张</span>
+          <button
+            type="button"
+            className="tm-image-batch__action"
+            disabled={selectedIds.length === 0}
+            onClick={() => setConfirming(true)}
+          >
+            重新处理
+          </button>
+        </div>
+        {confirming ? createPortal(
+          <div className="tm-confirm-overlay" onClick={() => setConfirming(false)}>
+            <div
+              className="tm-confirm"
+              role="dialog"
+              aria-modal="true"
+              aria-label="重新处理确认"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="tm-confirm__title">重新处理</div>
+              <div className="tm-confirm__body">
+                将为已选的 <b>{selectedIds.length}</b> 张图片重新创建一个批量美图任务进行处理，确认后新任务会出现在任务列表顶部。
+              </div>
+              <div className="tm-confirm__footer">
+                <button type="button" className="tm-confirm__btn" onClick={() => setConfirming(false)}>取消</button>
+                <button type="button" className="tm-confirm__btn is-primary" onClick={confirmReprocess}>确定</button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        ) : null}
+        {preview ? createPortal(
+          <div className="tm-img-preview" role="dialog" aria-modal="true" aria-label="查看图片" onClick={() => setPreview(null)}>
+            <div className="tm-img-preview__panel" onClick={(event) => event.stopPropagation()}>
+              <img src={preview.image} alt={preview.caption} />
+              <span className="tm-img-preview__caption">{preview.caption}</span>
+              <button type="button" className="tm-img-preview__close" aria-label="关闭" onClick={() => setPreview(null)}>×</button>
+            </div>
+          </div>,
+          document.body,
+        ) : null}
+      </div>
+    );
+  }
+
 
   return (
     <>
@@ -1816,7 +2327,7 @@ const ImageTaskPanel = ({ records }: { records: ImageTaskRecord[] }) => {
           <span className="tm-record-query__label">状态</span>
           <FilterSelect
             value={statusFilter}
-            options={['全部', '执行中', '部分失败', '已完成'] as const}
+            options={['全部', '执行中', '部分失败', '已完成', '已终止'] as const}
             onChange={setStatusFilter}
             ariaLabel="状态"
           />
@@ -1833,85 +2344,68 @@ const ImageTaskPanel = ({ records }: { records: ImageTaskRecord[] }) => {
           <span className="tm-records__cell--num">完成数量</span>
           <span className="tm-records__cell--num">失败数量</span>
           <span>状态</span>
+          <span className="tm-action-head">操作</span>
+          <span />
         </div>
         {pagedRecords.length === 0 ? (
           <div className="tm-records__empty">暂无数据</div>
         ) : pagedRecords.map((record) => {
-          const stats = imageTaskStats(record);
-          const expanded = expandedRow === record.id;
+          const stats = statsOf(record);
+          const terminatedAt = terminated[record.id];
           const info = PRODUCT_CATALOG[record.productKey];
           return (
-            <React.Fragment key={record.id}>
-              <div className="tm-task-row">
-                <span className="tm-records__time">{record.time}</span>
-                <span className="tm-product-cell">
-                  <img className="tm-product-cell__img" src={info.image} alt={info.title} />
-                  <span className="tm-product-cell__main">
-                    <span className="tm-product-cell__title" title={info.title}>{info.title}</span>
-                    <span className="tm-product-cell__id">{info.id}</span>
-                  </span>
+            <div
+              className="tm-task-row tm-task-row--clickable"
+              key={record.id}
+              role="button"
+              tabIndex={0}
+              onClick={() => openDetail(record)}
+              onKeyDown={(event) => {
+                if (event.target !== event.currentTarget) return;
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  openDetail(record);
+                }
+              }}
+            >
+              <span className="tm-records__time">{record.time}</span>
+              <span className="tm-product-cell">
+                <img className="tm-product-cell__img" src={info.image} alt={info.title} />
+                <span className="tm-product-cell__main">
+                  <span className="tm-product-cell__title" title={info.title}>{info.title}</span>
+                  <span className="tm-product-cell__id">{info.id}</span>
                 </span>
-                <span className="tm-records__cell--num">{record.imageCount}</span>
-                <span className="tm-image-ops" title={record.op}>{record.op}</span>
-                <span className="tm-task-progress">
-                  <span className="tm-task-progress__bar">
-                    <span
-                      className={stats.status === '执行中' ? 'is-running' : stats.status === '部分失败' ? 'is-partial' : 'is-done'}
-                      style={{ width: `${stats.percent}%` }}
-                    />
-                  </span>
-                  <span className="tm-task-progress__text">{stats.done}/{record.imageCount} · {stats.percent}%</span>
+              </span>
+              <span className="tm-records__cell--num">{record.imageCount}</span>
+              <span className="tm-image-ops" title={record.op}>{record.op}</span>
+              <span className="tm-task-progress">
+                <span className="tm-task-progress__bar">
+                  <span
+                    className={terminatedAt ? 'is-terminated' : stats.status === '执行中' ? 'is-running' : stats.status === '部分失败' ? 'is-partial' : 'is-done'}
+                    style={{ width: `${stats.percent}%` }}
+                  />
                 </span>
-                <span className="tm-records__cell--num">{record.success}</span>
-                <span className="tm-records__cell--num">
-                  {record.failed > 0 ? (
-                    <button
-                      type="button"
-                      className="tm-image-fail-toggle"
-                      aria-expanded={expanded}
-                      onClick={() => setExpandedRow(expanded ? null : record.id)}
-                    >
-                      {record.failed}
-                      <span className="tm-sync-order-toggle__arrow" aria-hidden="true">{expanded ? '▴' : '▾'}</span>
-                    </button>
-                  ) : '-'}
-                </span>
-                <span>{renderStatus(stats.status)}</span>
-              </div>
-              {expanded ? (
-                <div className="tm-image-failed">
-                  <div className="tm-image-failed__head">
-                    <span>失败图片（{record.failedImages.length}）</span>
-                    {reprocessedIds.includes(record.id) ? (
-                      <span className="tm-image-failed__done">已重新处理</span>
-                    ) : (
-                      <button
-                        type="button"
-                        className="tm-export-action"
-                        onClick={() => retryFailedImages(record)}
-                      >
-                        重新处理
-                      </button>
-                    )}
-                  </div>
-                  <div className="tm-image-failed__list">
-                    {record.failedImages.map((item, index) => (
-                      <div className="tm-image-failed__item" key={`${record.id}-${index}`}>
-                        <button
-                          type="button"
-                          className="tm-image-failed__thumb"
-                          aria-label="查看失败图片"
-                          onClick={() => setPreview(item)}
-                        >
-                          <img src={item.image} alt="失败图片" />
-                        </button>
-                        <span className="tm-image-failed__reason" title={item.reason}>{item.reason}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-            </React.Fragment>
+                <span className="tm-task-progress__text">{stats.done}/{record.imageCount} · {stats.percent}%</span>
+              </span>
+              <span className="tm-records__cell--num">{stats.success}</span>
+              <span className="tm-records__cell--num">{stats.failed > 0 ? stats.failed : '-'}</span>
+              <span>{renderStatus(stats.status)}</span>
+              <span className="tm-row-action">
+                {stats.status === '执行中' && !terminatedAt ? (
+                  <button
+                    type="button"
+                    className="tm-terminate"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setTerminatingId(record.id);
+                    }}
+                  >
+                    终止任务
+                  </button>
+                ) : '-'}
+              </span>
+              <span className="tm-records__arrow">›</span>
+            </div>
           );
         })}
       </div>
@@ -1948,16 +2442,15 @@ const ImageTaskPanel = ({ records }: { records: ImageTaskRecord[] }) => {
           </button>
         </div>
       </div>
-      {preview ? createPortal(
-        <div className="tm-img-preview" role="dialog" aria-modal="true" aria-label="查看失败图片" onClick={() => setPreview(null)}>
-          <div className="tm-img-preview__panel" onClick={(event) => event.stopPropagation()}>
-            <img src={preview.image} alt="失败图片" />
-            <span className="tm-img-preview__caption">{preview.reason}</span>
-            <button type="button" className="tm-img-preview__close" aria-label="关闭" onClick={() => setPreview(null)}>×</button>
-          </div>
-        </div>,
-        document.body,
-      ) : null}
+      <TerminateConfirm
+        open={Boolean(terminatingId)}
+        onCancel={() => setTerminatingId(null)}
+        onConfirm={() => {
+          if (!terminatingId) return;
+          setTerminated((prev) => ({ ...prev, [terminatingId]: nowText() }));
+          setTerminatingId(null);
+        }}
+      />
     </>
   );
 };
@@ -1970,14 +2463,17 @@ const VideoTaskPanel = ({ records }: { records: VideoTaskRecord[] }) => {
   const [keyword, setKeyword] = useState('');
   const [retryRecords, setRetryRecords] = useState<VideoTaskRecord[]>([]);
   const [retriedIds, setRetriedIds] = useState<string[]>([]);
+  const [terminated, setTerminated] = useState<Record<string, string>>({});
+  const [terminatingId, setTerminatingId] = useState<string | null>(null);
 
   const allRecords = [...retryRecords, ...records];
+  const statusOf = (record: VideoTaskRecord): VideoUploadStatus => (terminated[record.id] ? '已终止' : record.status);
 
   const filteredRecords = allRecords.filter((record) => {
     const date = record.time.slice(0, 10);
     if (startDate && date < startDate) return false;
     if (endDate && date > endDate) return false;
-    if (statusFilter !== '全部' && record.status !== statusFilter) return false;
+    if (statusFilter !== '全部' && statusOf(record) !== statusFilter) return false;
     const query = keyword.trim().toLowerCase();
     if (query) {
       const info = PRODUCT_CATALOG[record.productKey];
@@ -2019,7 +2515,7 @@ const VideoTaskPanel = ({ records }: { records: VideoTaskRecord[] }) => {
   };
 
   const renderStatus = (status: VideoUploadStatus) => {
-    const className = status === '上传中' ? 'is-running is-loading' : status === '上传成功' ? 'is-success' : 'is-fail';
+    const className = status === '上传中' ? 'is-running is-loading' : status === '上传成功' ? 'is-success' : status === '已终止' ? 'is-terminated' : 'is-fail';
     return (
       <span className={`tm-task-tag ${className}`}>
         {status === '上传中' ? <Spinner size={12} /> : null}
@@ -2041,7 +2537,7 @@ const VideoTaskPanel = ({ records }: { records: VideoTaskRecord[] }) => {
           <span className="tm-record-query__label">状态</span>
           <FilterSelect
             value={statusFilter}
-            options={['全部', '上传中', '上传成功', '上传失败'] as const}
+            options={['全部', '上传中', '上传成功', '上传失败', '已终止'] as const}
             onChange={setStatusFilter}
             ariaLabel="上传状态"
           />
@@ -2070,7 +2566,9 @@ const VideoTaskPanel = ({ records }: { records: VideoTaskRecord[] }) => {
           <div className="tm-records__empty">暂无数据</div>
         ) : pagedRecords.map((record) => {
           const info = PRODUCT_CATALOG[record.productKey];
-          const playable = record.status === '上传成功';
+          const status = statusOf(record);
+          const terminatedAt = terminated[record.id];
+          const playable = status === '上传成功';
           return (
             <div className="tm-task-row" key={record.id}>
               <span className="tm-records__time">{record.time}</span>
@@ -2082,18 +2580,26 @@ const VideoTaskPanel = ({ records }: { records: VideoTaskRecord[] }) => {
                 </span>
               </span>
               <span className="tm-task-status-cell">
-                {renderStatus(record.status)}
-                {record.completedTime ? (
-                  <span className="tm-task-status-cell__time">{record.completedTime}</span>
+                {renderStatus(status)}
+                {terminatedAt ?? record.completedTime ? (
+                  <span className="tm-task-status-cell__time">{terminatedAt ?? record.completedTime}</span>
                 ) : null}
               </span>
               <span className={`tm-video-reason${record.reason ? ' is-fail' : ''}`} title={record.reason ?? ''}>
                 {record.reason ?? '-'}
               </span>
               <span className="tm-video-action-cell">
-                {playable ? (
+                {status === '上传中' ? (
+                  <button
+                    type="button"
+                    className="tm-terminate"
+                    onClick={() => setTerminatingId(record.id)}
+                  >
+                    终止任务
+                  </button>
+                ) : playable ? (
                   <span className="tm-video-action">查看视频</span>
-                ) : record.status === '上传失败' ? (
+                ) : status === '上传失败' ? (
                   retriedIds.includes(record.id) ? (
                     <span className="tm-video-action is-done">已重试</span>
                   ) : (
@@ -2144,6 +2650,15 @@ const VideoTaskPanel = ({ records }: { records: VideoTaskRecord[] }) => {
           </button>
         </div>
       </div>
+      <TerminateConfirm
+        open={Boolean(terminatingId)}
+        onCancel={() => setTerminatingId(null)}
+        onConfirm={() => {
+          if (!terminatingId) return;
+          setTerminated((prev) => ({ ...prev, [terminatingId]: nowText() }));
+          setTerminatingId(null);
+        }}
+      />
     </>
   );
 };
@@ -2282,6 +2797,7 @@ const ExportPanel = () => {
   const [endDate, setEndDate] = useState('');
   const [sourceFilter, setSourceFilter] = useState<'全部' | ExportSource>('全部');
   const [statusFilter, setStatusFilter] = useState<'全部' | ExportStatus>('全部');
+  const [terminatingId, setTerminatingId] = useState<string | null>(null);
   const retryTimers = useRef<number[]>([]);
 
   useEffect(() => () => {
@@ -2317,10 +2833,9 @@ const ExportPanel = () => {
       record.id === id ? { ...record, status: '导出中', finishTime: undefined } : record
     )));
     const timer = window.setTimeout(() => {
-      const now = new Date();
       setRecords((prev) => prev.map((record) => (
-        record.id === id
-          ? { ...record, status: '导出成功', finishTime: `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())} ${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}` }
+        record.id === id && record.status === '导出中'
+          ? { ...record, status: '导出成功', finishTime: nowText() }
           : record
       )));
     }, 1600);
@@ -2330,6 +2845,7 @@ const ExportPanel = () => {
   const renderStatus = (status: ExportStatus) => {
     if (status === '导出成功') return <span className="tm-task-tag is-done">导出成功</span>;
     if (status === '导出失败') return <span className="tm-task-tag is-fail">导出失败</span>;
+    if (status === '已终止') return <span className="tm-task-tag is-terminated">已终止</span>;
     return (
       <span className="tm-task-tag is-running is-loading">
         <Spinner size={12} />
@@ -2360,7 +2876,7 @@ const ExportPanel = () => {
           <span className="tm-record-query__label">状态</span>
           <FilterSelect
             value={statusFilter}
-            options={['全部', '导出中', '导出成功', '导出失败'] as const}
+            options={['全部', '导出中', '导出成功', '导出失败', '已终止'] as const}
             onChange={setStatusFilter}
             ariaLabel="状态"
           />
@@ -2395,16 +2911,23 @@ const ExportPanel = () => {
                 >
                   重新导出
                 </button>
-              ) : (
+              ) : record.status === '导出中' ? (
+                <button
+                  type="button"
+                  className="tm-terminate"
+                  onClick={() => setTerminatingId(record.id)}
+                >
+                  终止任务
+                </button>
+              ) : record.status === '导出成功' ? (
                 <button
                   type="button"
                   className="tm-export-action"
-                  disabled={record.status === '导出中'}
                   onClick={() => downloadExportFile(record)}
                 >
                   下载
                 </button>
-              )}
+              ) : '-'}
             </span>
           </div>
         ))}
@@ -2442,13 +2965,32 @@ const ExportPanel = () => {
           </button>
         </div>
       </div>
+      <TerminateConfirm
+        open={Boolean(terminatingId)}
+        onCancel={() => setTerminatingId(null)}
+        onConfirm={() => {
+          if (!terminatingId) return;
+          const id = terminatingId;
+          setRecords((prev) => prev.map((record) => (
+            record.id === id ? { ...record, status: '已终止', finishTime: nowText() } : record
+          )));
+          setTerminatingId(null);
+        }}
+      />
     </>
   );
 };
 
-const TaskManagerDialog = () => {
+interface TaskManagerDialogProps {
+  embedded?: boolean;
+  initialTab?: TaskTabKey;
+  onClose?: () => void;
+}
+
+const TaskManagerDialog = ({ embedded = false, initialTab, onClose }: TaskManagerDialogProps) => {
   const [visible, setVisible] = useState(true);
   const [activeTab, setActiveTab] = useState<TaskTabKey>(() => {
+    if (initialTab) return initialTab;
     const tab = new URLSearchParams(window.location.search).get('tmTab');
     return TASK_TABS.some((item) => item.key === tab) ? (tab as TaskTabKey) : 'claim';
   });
@@ -2460,11 +3002,13 @@ const TaskManagerDialog = () => {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [loopFilter, setLoopFilter] = useState<'全部' | '是' | '否'>('全部');
-  const [statusFilter, setStatusFilter] = useState<'全部' | RecordStatus>('全部');
+  const [statusFilter, setStatusFilter] = useState<'全部' | RecordStatus | '已终止'>('全部');
   const [page, setPage] = useState(1);
+  const [terminatedPublish, setTerminatedPublish] = useState<Record<string, string>>({});
+  const [terminatingPublishId, setTerminatingPublishId] = useState<string | null>(null);
 
   const [detailLoopFilter, setDetailLoopFilter] = useState<'全部' | ProductLoopState>('全部');
-  const [detailResultFilter, setDetailResultFilter] = useState<'全部' | PublishResult>('全部');
+  const [detailResultFilter, setDetailResultFilter] = useState<'全部' | PublishResult | '已终止'>('全部');
   const [detailStatusFilter, setDetailStatusFilter] = useState<'全部' | ProductCurrentStatus>('全部');
   const [detailPage, setDetailPage] = useState(1);
   const [copyFeedback, setCopyFeedback] = useState<{ count: number; failed: boolean } | null>(null);
@@ -2473,13 +3017,15 @@ const TaskManagerDialog = () => {
     if (bodyRef.current) bodyRef.current.scrollTop = 0;
   }, [activeTab, activeRecordId]);
 
+  const publishStatusOf = (record: PublishRecord) => (terminatedPublish[record.id] ? '已终止' : recordStatus(record));
+
   const pageSize = 5;
   const filteredRecords = PUBLISH_RECORDS.filter((record) => {
     const date = record.time.slice(0, 10);
     if (startDate && date < startDate) return false;
     if (endDate && date > endDate) return false;
     if (loopFilter !== '全部' && record.isLoop !== (loopFilter === '是')) return false;
-    if (statusFilter !== '全部' && recordStatus(record) !== statusFilter) return false;
+    if (statusFilter !== '全部' && publishStatusOf(record) !== statusFilter) return false;
     return true;
   });
   const totalPages = Math.max(1, Math.ceil(filteredRecords.length / pageSize));
@@ -2496,11 +3042,27 @@ const TaskManagerDialog = () => {
     setPage(1);
   };
 
+  const activeRecordTerminated = activeRecord ? Boolean(terminatedPublish[activeRecord.id]) : false;
+  const publishDetailResultOptions: Array<'全部' | PublishResult | '已终止'> = [
+    '全部', '待发布', '发布中', '待审核', '审核不通过', '循环刊登', '发布失败', '已终止',
+  ];
+
   const detailPageSize = 5;
   const detailProducts = activeRecord
     ? activeRecord.products.filter((item) => {
         if (activeRecord.isLoop && detailLoopFilter !== '全部' && item.loopState !== detailLoopFilter) return false;
-        if (detailResultFilter !== '全部' && item.publishResult !== detailResultFilter) return false;
+        if (detailResultFilter !== '全部') {
+          if (activeRecordTerminated) {
+            const pending = productOutcome(item) === 'pending';
+            if (detailResultFilter === '已终止') {
+              if (!pending) return false;
+            } else if (pending || item.publishResult !== detailResultFilter) {
+              return false;
+            }
+          } else if (item.publishResult !== detailResultFilter) {
+            return false;
+          }
+        }
         if (detailStatusFilter !== '全部' && item.current !== detailStatusFilter) return false;
         return true;
       })
@@ -2511,7 +3073,7 @@ const TaskManagerDialog = () => {
   const detailStats = activeRecord ? recordStats(activeRecord) : null;
   const detailTotal = activeRecord ? activeRecord.products.length : 0;
   const detailPending = detailStats ? detailTotal - detailStats.done - detailStats.failed : 0;
-  const detailStatus = activeRecord ? recordStatus(activeRecord) : '发布完成';
+  const detailStatus = activeRecord ? publishStatusOf(activeRecord) : '发布完成';
 
   useEffect(() => { setDetailPage(1); }, [detailLoopFilter, detailResultFilter, detailStatusFilter]);
   useEffect(() => {
@@ -2570,14 +3132,30 @@ const TaskManagerDialog = () => {
                   </button>
                 ))}
               </div>
-              <button type="button" className="tm-dialog__close" aria-label="关闭" onClick={() => setVisible(false)}>×</button>
+              <button
+                type="button"
+                className="tm-dialog__close"
+                aria-label="关闭"
+                onClick={() => {
+                  if (embedded) {
+                    onClose?.();
+                    return;
+                  }
+                  setVisible(false);
+                }}
+              >
+                ×
+              </button>
             </div>
 
             <div ref={bodyRef} className="tm-dialog__body" role="tabpanel">
               {activeTab === 'export' ? (
                 <ExportPanel />
               ) : activeTab === 'batch-image' ? (
-                <ImageTaskPanel records={IMAGE_TASKS} />
+                <ImageTaskPanel
+                  records={IMAGE_TASKS}
+                  onNavigate={() => { if (bodyRef.current) bodyRef.current.scrollTop = 0; }}
+                />
               ) : activeTab === 'video-upload' ? (
                 <VideoTaskPanel records={VIDEO_TASKS} />
               ) : activeTab === 'product-sync' || activeTab === 'order-sync' ? (
@@ -2600,6 +3178,7 @@ const TaskManagerDialog = () => {
                   </button>
                   <div className="tm-record-detail__summary">
                     <span className="tm-record-detail__time">{activeRecord.time}</span>
+                    {terminatedPublish[activeRecord.id] ? <span className="tm-task-tag is-terminated">已终止</span> : null}
                     <span>{activeRecord.products.length} 个商品</span>
                     {activeRecord.isLoop ? <span className="tm-records__tag is-loop">循环刊登</span> : null}
                     <button
@@ -2618,11 +3197,11 @@ const TaskManagerDialog = () => {
                       <span className="tm-task-stats__item">商品总数 <b>{detailTotal}</b></span>
                       <span className="tm-task-stats__item is-success">发布完成 <b>{detailStats.done}</b></span>
                       <span className="tm-task-stats__item is-danger">发布失败 <b>{detailStats.failed}</b></span>
-                      {detailPending > 0 ? <span className="tm-task-stats__item is-info">处理中 <b>{detailPending}</b></span> : null}
+                      {detailPending > 0 ? <span className="tm-task-stats__item is-info">{terminatedPublish[activeRecord.id] ? '未处理' : '处理中'} <b>{detailPending}</b></span> : null}
                       <span className="tm-task-stats__progress">
                         <span className="tm-task-progress__bar is-wide">
                           <span
-                            className={detailStatus === '发布中' ? 'is-running' : detailStats.failed > 0 ? 'is-partial' : 'is-done'}
+                            className={terminatedPublish[activeRecord.id] ? 'is-terminated' : detailStatus === '发布中' ? 'is-running' : detailStats.failed > 0 ? 'is-partial' : 'is-done'}
                             style={{ width: `${detailStats.percent}%` }}
                           />
                         </span>
@@ -2646,7 +3225,7 @@ const TaskManagerDialog = () => {
                       <span className="tm-record-query__label">发布结果</span>
                       <FilterSelect
                         value={detailResultFilter}
-                        options={['全部', '待发布', '发布中', '待审核', '审核不通过', '循环刊登', '发布失败'] as const}
+                        options={publishDetailResultOptions}
                         onChange={setDetailResultFilter}
                         ariaLabel="发布结果"
                       />
@@ -2698,7 +3277,7 @@ const TaskManagerDialog = () => {
                         </span>
                         <span>{activeRecord.isLoop ? item.loopState ?? '-' : '-'}</span>
                         <span>{activeRecord.isLoop && item.attempts != null ? `${item.attempts}/${activeRecord.loopLimit}` : '-'}</span>
-                        <span>{item.publishResult ?? '-'}</span>
+                        <span>{activeRecordTerminated && productOutcome(item) === 'pending' ? '已终止' : item.publishResult ?? '-'}</span>
                         <span className={`tm-publish-reason${item.failReason ? ' is-fail' : ''}`} title={item.failReason}>
                           {item.failReason ?? '-'}
                         </span>
@@ -2764,7 +3343,7 @@ const TaskManagerDialog = () => {
                       <span className="tm-record-query__label">状态</span>
                       <FilterSelect
                         value={statusFilter}
-                        options={['全部', '发布中', '发布完成', '部分失败'] as const}
+                        options={['全部', '发布中', '发布完成', '部分失败', '已终止'] as const}
                         onChange={setStatusFilter}
                         ariaLabel="状态"
                       />
@@ -2781,12 +3360,14 @@ const TaskManagerDialog = () => {
                       <span className="tm-records__cell--num">发布完成数量</span>
                       <span className="tm-records__cell--num">发布失败数量</span>
                       <span>状态</span>
+                      <span className="tm-action-head">操作</span>
                       <span />
                     </div>
                     {pagedRecords.length === 0 ? (
                       <div className="tm-records__empty">暂无数据</div>
                     ) : pagedRecords.map((record) => {
-                      const status = recordStatus(record);
+                      const status = publishStatusOf(record);
+                      const terminatedAt = terminatedPublish[record.id];
                       const stats = recordStats(record);
                       return (
                         <div
@@ -2796,6 +3377,7 @@ const TaskManagerDialog = () => {
                           tabIndex={0}
                           onClick={() => setActiveRecordId(record.id)}
                           onKeyDown={(event) => {
+                            if (event.target !== event.currentTarget) return;
                             if (event.key === 'Enter' || event.key === ' ') {
                               event.preventDefault();
                               setActiveRecordId(record.id);
@@ -2823,11 +3405,26 @@ const TaskManagerDialog = () => {
                           </span>
                           <span className="tm-records__cell--num">{stats.done}</span>
                           <span className="tm-records__cell--num">{stats.failed}</span>
-                          <span>
-                            <span className={`tm-task-tag ${status === '发布中' ? 'is-running is-loading' : status === '部分失败' ? 'is-partial' : 'is-done'}`}>
+                          <span className="tm-task-status-cell">
+                            <span className={`tm-task-tag ${status === '发布中' ? 'is-running is-loading' : status === '部分失败' ? 'is-partial' : status === '已终止' ? 'is-terminated' : 'is-done'}`}>
                               {status === '发布中' ? <Spinner size={12} /> : null}
                               {status}
                             </span>
+                            {terminatedAt ? <span className="tm-task-status-cell__time">{terminatedAt}</span> : null}
+                          </span>
+                          <span className="tm-row-action">
+                            {status === '发布中' && !terminatedAt ? (
+                              <button
+                                type="button"
+                                className="tm-terminate"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  setTerminatingPublishId(record.id);
+                                }}
+                              >
+                                终止任务
+                              </button>
+                            ) : '-'}
                           </span>
                           <span className="tm-records__arrow">›</span>
                         </div>
@@ -2867,6 +3464,16 @@ const TaskManagerDialog = () => {
                       </button>
                     </div>
                   </div>
+                  <TerminateConfirm
+                    open={Boolean(terminatingPublishId)}
+                    onCancel={() => setTerminatingPublishId(null)}
+                    onConfirm={() => {
+                      if (!terminatingPublishId) return;
+                      const id = terminatingPublishId;
+                      setTerminatedPublish((prev) => ({ ...prev, [id]: nowText() }));
+                      setTerminatingPublishId(null);
+                    }}
+                  />
                 </>
               )}
             </div>
@@ -2885,4 +3492,5 @@ const TaskManagerApp = () => {
   return previewRecord ? <VideoPreviewPage record={previewRecord} /> : <TaskManagerDialog />;
 };
 
+export { TaskManagerDialog };
 export default TaskManagerApp;

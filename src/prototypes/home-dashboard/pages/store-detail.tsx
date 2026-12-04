@@ -11,8 +11,8 @@ import {
 } from '../data/aggregate';
 import { STORES, STORE_GROUPS, STORE_MAP } from '../data/catalog';
 import { fmtAxis, fmtMetric, fmtMoneyAxis } from '../data/format';
-import { DATA_FROM, REPORT_TO } from '../data/generate';
-import { STORE_METRIC_MAP, STORE_TABS, type MetricKey, type StoreMetric, type StoreTab } from '../data/metrics';
+import { DATA_FROM, REPORT_TO, addDays } from '../data/generate';
+import { OB_RATE_METRIC, STORE_METRIC_MAP, STORE_TABS, type MetricKey, type StoreMetric, type StoreTab } from '../data/metrics';
 import { COUNTRIES, type ExclusionConfig } from '../data/types';
 import { Breadcrumb } from '../components/Breadcrumb';
 import { AdMultiViewTable } from '../components/AdMultiViewTable';
@@ -33,8 +33,6 @@ const DATE_PRESETS = [
   { key: '1', label: '近1天', days: 1 },
   { key: '7', label: '近7天', days: 7 },
   { key: '30', label: '近30天', days: 30 },
-  { key: '60', label: '近60天', days: 60 },
-  { key: '90', label: '近90天', days: 90 },
 ];
 
 function metricFormat(kind: StoreMetric['format'], value: number | null): string {
@@ -152,9 +150,6 @@ export function StoreDetailPage({
   onToggleExclusion,
   configs,
   onSaveConfigs,
-  lastSync,
-  syncing,
-  onSync,
   onHome,
 }: {
   initialTab?: 'deal' | 'ad';
@@ -162,9 +157,6 @@ export function StoreDetailPage({
   onToggleExclusion: () => void;
   configs: ExclusionConfig[];
   onSaveConfigs: (next: ExclusionConfig[]) => void;
-  lastSync: string;
-  syncing: boolean;
-  onSync: () => void;
   onHome: () => void;
 }) {
   const [storeIds, setStoreIds] = useState<number[]>([]);
@@ -176,8 +168,6 @@ export function StoreDetailPage({
   const initial = presetRange(30);
   const [from, setFrom] = useState(initial.from);
   const [to, setTo] = useState(initial.to);
-  const [customFrom, setCustomFrom] = useState(initial.from);
-  const [customTo, setCustomTo] = useState(initial.to);
   const [tabKey, setTabKey] = useState(initialTab === 'ad' ? 'ad' : 'deal');
   const tab = STORE_TABS.find((item) => item.key === tabKey) ?? STORE_TABS[0];
   const [metricKey, setMetricKey] = useState<MetricKey>(tab.metrics[0].key);
@@ -186,8 +176,12 @@ export function StoreDetailPage({
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [dialogStore, setDialogStore] = useState<number | null>(null);
-  const [rangeError, setRangeError] = useState('');
   const [exclusionOpen, setExclusionOpen] = useState(false);
+  const [storeSyncing, setStoreSyncing] = useState(true);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setStoreSyncing(false), 2600);
+    return () => window.clearTimeout(timer);
+  }, []);
   const [adTrendMetric, setAdTrendMetric] = useState<AdTrendView>('cost');
   const [cardConfigOpen, setCardConfigOpen] = useState(false);
   const [storeCardConfig, setStoreCardConfig] = useState<Record<string, MetricKey[]>>(() => {
@@ -242,24 +236,6 @@ export function StoreDetailPage({
     setPreset(key);
     setFrom(range.from);
     setTo(range.to);
-    setCustomFrom(range.from);
-    setCustomTo(range.to);
-    setRangeError('');
-    setPage(1);
-  };
-
-  const applyCustom = (nextFrom: string, nextTo: string) => {
-    setCustomFrom(nextFrom);
-    setCustomTo(nextTo);
-    const error = validateStoreRange(nextFrom, nextTo);
-    if (error) {
-      setRangeError(error);
-      return;
-    }
-    setRangeError('');
-    setPreset('custom');
-    setFrom(nextFrom);
-    setTo(nextTo);
     setPage(1);
   };
 
@@ -314,7 +290,7 @@ export function StoreDetailPage({
       <Breadcrumb items={['报表', '店铺看板']} onHome={onHome} />
       <div className="hd-l2-title-row">
         <h1 className="hd-l2-title">店铺看板</h1>
-        <SyncActions lastSync={lastSync} syncing={syncing} onSync={onSync} />
+        <SyncActions text={`统计期限截至${addDays(REPORT_TO, -1)}`} syncing={storeSyncing} />
       </div>
 
       <div className="hd-glass hd-filter-card">
@@ -332,10 +308,11 @@ export function StoreDetailPage({
             <span className="hd-filter-label">时间</span>
             <div className="hd-date-row">
               <Segmented value={preset} options={DATE_PRESETS.map((item) => ({ key: item.key, label: item.label }))} onChange={applyPreset} />
-              <input className="hd-input hd-date-input" type="date" value={customFrom} min={DATA_FROM} max={REPORT_TO} onChange={(event) => applyCustom(event.target.value, customTo)} />
-              <span className="hd-muted">至</span>
-              <input className="hd-input hd-date-input" type="date" value={customTo} min={DATA_FROM} max={REPORT_TO} onChange={(event) => applyCustom(customFrom, event.target.value)} />
             </div>
+          </div>
+          <div className="hd-filter-group">
+            <span className="hd-filter-label">国家</span>
+            <Select value={country} options={COUNTRIES.map((item) => ({ value: item.id, label: item.name }))} width={120} onChange={(value) => { setCountry(value); setPage(1); }} />
           </div>
           <div className="hd-filter-actions">
             <button
@@ -350,8 +327,18 @@ export function StoreDetailPage({
               重置
             </button>
           </div>
+          <div className="hd-filter-exclusion">
+            <Segmented
+              value={exclusionEnabled ? 'exclude' : 'raw'}
+              options={[{ key: 'exclude', label: '剔除数据' }, { key: 'raw', label: '原始数据' }]}
+              onChange={(next) => {
+                if ((next === 'exclude') !== exclusionEnabled) onToggleExclusion();
+              }}
+            />
+            <span className="hd-link" onClick={() => setExclusionOpen(true)}>剔除设置</span>
+          </div>
         </div>
-        {rangeError || rangeErrorText ? <div className="hd-filter-error">{rangeError || rangeErrorText}</div> : null}
+        {rangeErrorText ? <div className="hd-filter-error">{rangeErrorText}</div> : null}
       </div>
 
       <div className="hd-glass hd-l2-card">
@@ -374,22 +361,6 @@ export function StoreDetailPage({
               自定义指标卡
             </button>
           </div>
-          {tabKey === 'ad' ? (
-            <div className="hd-ad-exclusion">
-              <Segmented
-                value={exclusionEnabled ? 'exclude' : 'raw'}
-                options={[{ key: 'exclude', label: '剔除数据' }, { key: 'raw', label: '原始数据' }]}
-                onChange={(next) => {
-                  if ((next === 'exclude') !== exclusionEnabled) onToggleExclusion();
-                }}
-              />
-              <span className="hd-link" onClick={() => setExclusionOpen(true)}>剔除设置</span>
-            </div>
-          ) : (
-            <div className="hd-tab-country">
-              <Select value={country} options={COUNTRIES.map((item) => ({ value: item.id, label: item.name }))} width={120} onChange={(value) => { setCountry(value); setPage(1); }} />
-            </div>
-          )}
         </div>
 
         {tabKey === 'ad' ? (
@@ -405,7 +376,7 @@ export function StoreDetailPage({
           />
         ) : (
           <>
-        <div className="hd-store-kpi-grid">
+        <div className="hd-store-kpi-grid" data-annotation-id={`hd-sd-${tabKey}-kpis`}>
           {visibleMetrics.map((item) => (
             <button
               type="button"
@@ -453,10 +424,10 @@ export function StoreDetailPage({
           kpiKeys={adCardKeys}
         />
       ) : (
-      <div className="hd-glass hd-l2-card">
+      <div className="hd-glass hd-l2-card" data-annotation-id="hd-sd-compare">
         <div className="hd-l2-card-head">
           <div className="hd-l2-card-title">店铺对比 · {tab.label}</div>
-          <span className="hd-l2-card-hint">共 {effectiveStoreIds.length} 家店铺 · 合计行按已选范围重算</span>
+          <span className="hd-l2-card-hint">共 {effectiveStoreIds.length} 家店铺</span>
         </div>
         <div className="hd-table-wrap">
           <table className="hd-table">
@@ -477,6 +448,15 @@ export function StoreDetailPage({
                     {item.label} <MetricHelp tip={item.tip} /> {sortMark(item.key)}
                   </th>
                 ))}
+                {tabKey === 'deal' ? (
+                  <th className="is-num" onClick={() => {
+                    if (sortKey === OB_RATE_METRIC.key) setSortDir((dir) => (dir === 'asc' ? 'desc' : 'asc'));
+                    else { setSortKey(OB_RATE_METRIC.key); setSortDir('desc'); }
+                    setPage(1);
+                  }}>
+                    {OB_RATE_METRIC.label} <MetricHelp tip={OB_RATE_METRIC.tip} /> {sortMark(OB_RATE_METRIC.key)}
+                  </th>
+                ) : null}
               </tr>
             </thead>
             <tbody>
@@ -504,18 +484,12 @@ export function StoreDetailPage({
                   {tab.metrics.map((item) => (
                     <td key={item.key} className="is-num">{metricFormat(item.format, row.summary[item.key])}</td>
                   ))}
+                  {tabKey === 'deal' ? (
+                    <td className="is-num">{metricFormat(OB_RATE_METRIC.format, row.summary[OB_RATE_METRIC.key])}</td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>
-            <tfoot>
-              <tr>
-                <td>合计</td>
-                <td />
-                {tab.metrics.map((item) => (
-                  <td key={item.key} className="is-num">{metricFormat(item.format, snapshot.summary[item.key])}</td>
-                ))}
-              </tr>
-            </tfoot>
           </table>
         </div>
         {effectiveStoreIds.length === 0 ? <div className="hd-empty hd-empty-lg">当前筛选没有店铺，请调整店铺范围</div> : null}

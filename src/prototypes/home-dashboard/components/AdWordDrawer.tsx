@@ -74,7 +74,7 @@ export function AdWordDrawer({
           </div>
           <button type="button" className="hd-excl-close" onClick={requestClose} aria-label="关闭"><X size={18} /></button>
         </div>
-        <div className="hd-drawer-body">
+        <div className="hd-drawer-body" data-annotation-id="hd-sd-word-drawer-detail">
           <div className="hd-drawer-metrics is-four">
             {cards.map((card) => (
               <div className="hd-drawer-kpi is-static" key={card.label}>

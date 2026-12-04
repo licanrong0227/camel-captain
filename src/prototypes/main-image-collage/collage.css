@@ -122,25 +122,27 @@
 .cp-counts {
   display: flex;
   flex-wrap: nowrap;
-  gap: 6px;
+  align-items: center;
+  gap: 4px;
   margin: 16px 0 14px;
 }
 
 .cp-count {
-  flex: 1 1 0;
-  min-width: 34px;
-  height: 36px;
-  padding: 0 4px;
+  flex: 0 0 30px;
+  width: 30px;
+  min-width: 0;
+  height: 30px;
+  padding: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 0;
   border: 1px solid #d1d5db;
   border-radius: 8px;
   background: #f3f4f6;
   color: #4b5563;
   font: inherit;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   cursor: pointer;
 }
@@ -150,6 +152,140 @@
   background: #33c276;
   color: #fff;
   font-weight: 600;
+}
+
+.cp-count--rec {
+  flex: 0 0 44px;
+  width: 44px;
+  flex-direction: row;
+  gap: 2px;
+  padding: 0;
+  border-color: #ffd0b8;
+  background: #fff5ee;
+  color: #ff5a1f;
+  font-size: 10px;
+  line-height: 1;
+}
+
+.cp-count--rec .cp-icon {
+  width: 11px;
+  height: 11px;
+  flex: none;
+  color: #f5222d;
+}
+
+.cp-count--rec.cp-count--active {
+  border-color: #33c276;
+  background: #33c276;
+  color: #fff;
+}
+
+.cp-more {
+  position: relative;
+  flex: 0 0 44px;
+}
+
+.cp-more .cp-count {
+  flex: 0 0 44px;
+  width: 44px;
+  flex-direction: row;
+  gap: 2px;
+  border-color: #d1d5db;
+  background: #fff;
+  color: #6b7280;
+  font-size: 10px;
+  line-height: 1;
+}
+
+.cp-more .cp-count .cp-icon {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  transition: transform 0.2s;
+}
+
+.cp-more:hover .cp-count .cp-icon {
+  transform: rotate(180deg);
+}
+
+.cp-more:hover::after {
+  content: "";
+  position: absolute;
+  left: -6px;
+  right: -6px;
+  top: 100%;
+  height: 8px;
+}
+
+.cp-more .cp-count--active {
+  border-color: #33c276;
+  background: #33c276;
+  color: #fff;
+}
+
+.cp-more__panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 6;
+  display: none;
+  grid-template-columns: repeat(3, 30px);
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+}
+
+.cp-more:hover .cp-more__panel {
+  display: grid;
+}
+
+.cp-more__item {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #f3f4f6;
+  color: #4b5563;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.cp-more__item--active {
+  border-color: #33c276;
+  background: #33c276;
+  color: #fff;
+  font-weight: 600;
+}
+
+.cp-group--rec {
+  gap: 6px;
+  color: #ff5a1f;
+}
+
+.cp-group__rec {
+  color: #ff5a1f;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cp-tpl__rec {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  z-index: 2;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: #ff5a1f;
+  color: #fff;
+  font-size: 9px;
+  line-height: 13px;
+  font-weight: 500;
 }
 
 .cp-group {
@@ -178,14 +314,14 @@
 .cp-tpl-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: 10px;
   margin-bottom: 14px;
 }
 
 .cp-tpl {
   position: relative;
-  width: 90px;
-  height: 90px;
+  width: 84px;
+  height: 84px;
   padding: 0;
   overflow: hidden;
   border: 2px solid transparent;
@@ -247,17 +383,40 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border: 1px dashed #c8ccd2;
+  border: 0;
   border-radius: 2px;
   background: #f3f4f6;
   color: #9ca3af;
 }
 
+/* 有缝模式每格画完整虚线框；无缝模式格子贴合，改为相邻共线：每格只画右/下，最左/最上补左/上 */
+.cp-slot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border: 1px dashed #c8ccd2;
+  pointer-events: none;
+}
+
+.cp-slot--seamless::after {
+  border-top: 0;
+  border-left: 0;
+}
+
+.cp-slot--seamless.cp-slot--edge-t::after {
+  border-top: 1px dashed #c8ccd2;
+}
+
+.cp-slot--seamless.cp-slot--edge-l::after {
+  border-left: 1px dashed #c8ccd2;
+}
+
 .cp-slot--filled {
   overflow: hidden;
-  border: 1px solid #e5e7eb;
+  border: 0;
   border-radius: 2px;
-  background: #0f1115;
+  background: #fff;
   cursor: grab;
   z-index: 1;
 }
@@ -306,49 +465,77 @@
   text-align: center;
 }
 
-/* ---------- 悬停删除按钮 ---------- */
+/* ---------- 图片上的操作按钮：常态只显示图标，悬停展开为图标 + 文字 ---------- */
+
+.cp-tools {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  display: none;
+  align-items: center;
+  gap: 4px;
+  z-index: 2;
+}
+
+.cp-drag,
+.cp-flip,
+.cp-del {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 22px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 11px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font: inherit;
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  z-index: 2;
+}
 
 .cp-del {
   position: absolute;
   top: 6px;
   right: 6px;
-  width: 22px;
-  height: 22px;
   display: none;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.55);
-  color: #fff;
-  cursor: pointer;
-  z-index: 2;
 }
 
 .cp-drag {
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  width: 22px;
-  height: 22px;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.55);
-  color: #fff;
   cursor: grab;
-  z-index: 2;
 }
 
 .cp-drag:active {
   cursor: grabbing;
 }
 
+.cp-slot--filled:hover .cp-tools,
 .cp-slot--filled:hover .cp-del,
-.cp-slot--filled:hover .cp-drag,
 .cp-sample:hover .cp-del {
   display: flex;
+}
+
+.cp-slot--compact .cp-drag,
+.cp-slot--compact .cp-flip,
+.cp-slot--compact .cp-del {
+  height: 20px;
+  padding: 0 4px;
+  gap: 2px;
+  font-size: 10px;
+}
+
+.cp-slot--compact .cp-tools .cp-icon,
+.cp-slot--compact .cp-del .cp-icon {
+  width: 10px;
+  height: 10px;
+}
+
+.cp-slot--compact .cp-tools {
+  gap: 3px;
 }
 
 /* ---------- 画布底部工具条 ---------- */

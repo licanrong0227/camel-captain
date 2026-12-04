@@ -17,7 +17,48 @@ interface PublishedPrototype {
 type SortKey = 'createdAt' | 'updatedAt';
 type SortDir = 'asc' | 'desc';
 
+const NEW_WINDOW_DAYS = 7;
+const NEW_WINDOW_MS = NEW_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+
 const PUBLISHED_PROTOTYPES: PublishedPrototype[] = [
+  {
+    name: '商品采集',
+    id: 'product-collection',
+    summary: [
+      '采集过程逐条处理未成功的链接：弹出「采集未成功」提示，可重新尝试采集或放弃采集',
+      '重新尝试会打开原链接窗口重新采集，结果回写为成功 / 采集中等状态并保留在记录中',
+    ],
+    createdAt: '2026-11-23T08:12:00.884Z',
+    updatedAt: '2026-11-28T08:10:29.414Z',
+    url: 'https://licanrong0227.github.io/camel-captain/product-collection/',
+  },
+  {
+    name: '提示词管理',
+    id: 'prompt-management',
+    summary: [
+      '还原后台「设置 → 提示词管理」：后台外壳与设置菜单浮层，面包屑定位',
+      '提示词列表展示序号、名称、内容与创建 / 更新时间，支持按名称搜索、分页与「复制调用」',
+      '新增 / 编辑提示词维护名称、提示词内容与调用 KEY：名称不可重复，调用 KEY 支持字母、数字、下划线、短横线并有长度校验',
+      '删除提示词需二次确认，提示使用该调用 KEY 的接口将无法继续使用；预置商品标题、卖点、短描、翻译、违禁词改写、客服回复等提示词',
+    ],
+    createdAt: '2026-11-25T07:10:59.081Z',
+    updatedAt: '2026-11-25T07:10:59.081Z',
+    url: 'https://licanrong0227.github.io/camel-captain/prompt-management/',
+  },
+  {
+    name: '子账号管理',
+    id: 'sub-account-management',
+    summary: [
+      '还原后台「账号 / 权限 → 子账号管理」，子账号 / 待审 / 我的申请三个页签',
+      '列表展示子账号、姓名、部门、角色、手机号、邮箱、添加 / 邀请人、创建时间、最后登录时间与状态',
+      '「添加 / 修改子账号」弹窗维护子账号、姓名、部门、角色与联系方式，菜单权限树勾选菜单访问范围，店铺权限穿梭框选择可操作店铺',
+      '删除子账号需二次确认并输入主账号密码，提示菜单权限、店铺权限等关联数据一并删除；临时停用可先禁用',
+      '支持批量修改与按状态筛选，批量新增可下载子账号导入模板',
+    ],
+    createdAt: '2026-11-26T07:22:15.947Z',
+    updatedAt: '2026-11-26T07:22:15.947Z',
+    url: 'https://licanrong0227.github.io/camel-captain/sub-account-management/',
+  },
   {
     name: '新增上新价配置弹窗',
     id: 'new-arrival-price-dialog',
@@ -66,14 +107,11 @@ const PUBLISHED_PROTOTYPES: PublishedPrototype[] = [
     name: '个人中心 - 会员中心（我的权益 / 优惠券）',
     id: 'member-center',
     summary: [
-      '个人中心新增「会员中心」：我的权益 / 会员套餐 / 优惠券三个页签，左侧另有基础资料、订单中心、发票管理与分销中心入口',
-      '我的权益：会员状态与到期日、开通记录，通用 / 订单 / 产品等分组展示权益用量、开关与到期批次，到期明细可查看',
-      '会员套餐：选择 → 支付 → 完成三步，会员套餐 / 单独购买子页签与会员估算入口',
-      '优惠券：我的优惠券、可领取、兑换三类；功能券蓝色区分，兑换需确认，已使用 / 已过期状态可查',
-      '分销中心：数据看板、我的客户与优惠券分发；分发明细按人拆条并显示使用状态，每人限领数量取后台配置',
+      '左侧菜单新增「基础资料」并设为默认页：账号信息两栏信息卡与可编辑表单',
+      '新增注销账号：右卡底部浅灰弱入口，两次确认并倒计时，需短信验证码与登录密码，手机号只读脱敏',
     ],
     createdAt: '2026-11-19T08:22:27.107Z',
-    updatedAt: '2026-11-20T09:07:10.847Z',
+    updatedAt: '2026-11-26T06:58:21.065Z',
     url: 'https://licanrong0227.github.io/camel-captain/member-center/',
   },
   {
@@ -93,15 +131,12 @@ const PUBLISHED_PROTOTYPES: PublishedPrototype[] = [
     name: '主图拼图',
     id: 'main-image-collage',
     summary: [
-      '把「编辑产品弹窗-主图拼图」提取为独立原型页，进入即打开态：灰遮罩 + 1280×780 弹窗居中，关闭后可重新打开',
-      '左栏模板按 7 / 8 / 9 / 11 / 20 / 23 张分组平铺，顶部数字条只是锚点：点击滚动定位、手动滚动时高亮跟随',
-      '点模板缩略图按矩形分块重建 1:1 画布（605×605）；底栏「无缝拼贴」开关默认关闭，关闭时 10px 缝隙、打开后无缝',
-      '右栏可选图片分主图 / 站外推广图 / SKU 图 / 详情图四类，各类独立全选并保留全局全选',
-      '格子支持上传、拖入、滚轮缩放与拖拽平移、格子间换位与删除；底栏清空、导出、上传到主图（达上限确认替换）',
-      '保留「上传图片」二级弹窗与「上传并替换」确认框',
+      '新增 4-1 竖长模板（1 张竖长图 + 右侧 3 张竖排）与 7-4 模板（四方格 + 底部长条），共 15 个模板',
+      '11 张及以上模板统一带「推荐」角标，14 / 16 / 19 / 20 / 23 张收进「更多」下拉悬停展开',
+      '新增内置图标贴纸：13 类图标与自定义上传，图标背景可选白色 / 透明，支持旋转、左右镜像与格子换位',
     ],
     createdAt: '2026-11-19T07:39:25.078Z',
-    updatedAt: '2026-11-20T09:46:37.758Z',
+    updatedAt: '2026-11-30T02:48:48.733Z',
     url: 'https://licanrong0227.github.io/camel-captain/main-image-collage/',
   },
   {
@@ -121,30 +156,22 @@ const PUBLISHED_PROTOTYPES: PublishedPrototype[] = [
     name: '骆驼队长 App（移动端）',
     id: 'camel-captain-app',
     summary: [
-      '移动端 App 原型：固定 375×812 画布外套手机边框居中展示，不做自适应，启动默认登录页',
-      '登录 / 注册 / 忘记密码：注册分三步（手机号验证 → 账号密码 → 成功去登录），任意非空账号与 ≥6 位密码可登录，验证码任意 6 位通过',
-      '首页对齐 PC 首页：推广轮播可左右滑动与点圆点，指标卡、异常提醒、经营趋势、店铺 / 商品 TOP5 与悬浮客服；可打开商品 Top100、SKU 明细（组合 / 颜色 / 尺码 / 图案）与公告全屏 Sheet',
-      '店铺看板作为底部「数据」页签：店铺与时间筛选（店铺默认不勾选、未选即全部，日期用底部滚轮），成交 / 下单 / 流量 / 潜在 / 广告五个页签，指标卡点选切换单指标趋势，广告页签含四视图与合计',
-      '趋势卡可横屏查看：整页切为横屏，经营趋势保留页签并铺开多曲线；长列表底部显示「已经到底了」，首页与数据页滚动后出现返回顶部',
-      '我的：真实资料、邀请码与推广链接、算力 / 积分资产、修改密码与退出登录；分销中心含数据看板（8 条客户订单）与我的客户（6 个客户、更多筛选）',
+      '广告看板「店铺对比」去掉合计行，只按店铺逐行展示，标题旁保留「共 N 家」提示',
     ],
     createdAt: '2026-11-17T10:27:18.292Z',
-    updatedAt: '2026-11-20T01:54:06.734Z',
+    updatedAt: '2026-11-30T07:46:10.116Z',
     url: 'https://licanrong0227.github.io/camel-captain/camel-captain-app/',
   },
   {
     name: '任务管理器弹窗',
     id: 'task-manager-dialog',
     summary: [
-      '还原后台「任务管理」弹窗：800px 视口居中，标题栏放「认领 / 批量编辑 / 刊登 / 克隆 / 商品同步 / 订单同步 / 导出」七个页签，默认展开、关闭后可重新打开',
-      '认领 / 批量编辑 / 克隆：任务列表展示发起时间、店铺、商品数、进度、成功 / 失败数量与状态（完成时间在状态下方），点任务进入商品明细',
-      '明细按「商品 × 店铺」拆行，同一商品可分店铺一成功一失败；支持按结果筛选、批量复制商品编号与分页，失败原因取线上真实口径',
-      '刊登页签复刻发布记录：发布进度条 + 完成数 / 总数，状态含发布中 / 发布完成 / 部分失败，商品明细含刊登平台、循环状态、发布结果与最新状态',
-      '商品同步 / 订单同步按店铺单层展示、不显示进度；店铺名后感叹号悬停查看同步配置，订单同步的指定订单可在行内展开订单卡片',
-      '导出页签展示我的商品、我的订单、认领中心、采购单跟踪、订单明细报表、国际物流轨迹六类导出记录：导出成功可直接下载 CSV，导出中下载置灰，导出失败可重新导出',
+      '批量美图任务改为二级详情：点任务行查看该批次全部图片所属板块、处理结果与处理后效果，失败图片逐张给出失败原因',
+      '「重新处理」二次确认后新建任务，原批次保留并可继续查看',
+      '支持被批量美图、编辑产品弹窗嵌入调用：按页签定位打开，关闭只收起浮层并回到原页面',
     ],
     createdAt: '2026-11-12T03:25:22.442Z',
-    updatedAt: '2026-11-21T06:50:51.717Z',
+    updatedAt: '2026-11-30T09:30:38.021Z',
     url: 'https://licanrong0227.github.io/camel-captain/task-manager-dialog/',
   },
   {
@@ -166,15 +193,12 @@ const PUBLISHED_PROTOTYPES: PublishedPrototype[] = [
     name: '首页驾驶舱（店铺 + 广告）',
     id: 'home-dashboard',
     summary: [
-      '首页改为驾驶舱：首排 5 张指标卡（当日销售额、当日订单量、商品销量、广告消耗、广告投产比）与昨日对比，异常卡、公告、推广轮播与联系我们保持原样',
-      '经营趋势分「店铺销售 / 广告投放」两个统计维度，周期近 1 / 2 / 3 / 6 月，同卡切换 GMV 口径与剔除补单，图例可点击显隐对应曲线',
-      '底部店铺 TOP5（销量 / 流量 / 等级）与商品 TOP5（销量 / 销售额 / 订单数）两张排行卡，可切周期并查看完整榜单；商品 Top100 弹窗展示所属店铺与出单 SKU 数量，SKU 明细弹窗按组合 / 颜色 / 尺码 / 图案聚合',
-      '店铺看板（二级页）：店铺级联多选、时间（近 1/7/30/60/90 天 + 自定义，≤180 天）与重置；成交 / 下单 / 流量 / 潜在 / 广告 5 个页签，指标卡可自定义增减与排序，每个页签至少保留 1 张',
-      '广告页签：广告消耗 / 广告 GMV / 整店 GMV / 广告 GMV 占比 / 投产比 5 张卡，可切「剔除补单 / 原始数据」；下方店铺 / 商品 / 计划 / 成单词四视图带行内趋势缩略图，整行打开抽屉，各视图独立查询条件与 7 列固定列宽',
-      '商品 / 店铺 / 计划 / 成单词抽屉按各自口径出指标卡与单指标走势，含计划拆分与成单词明细；自动广告成交显示「无搜索词（自动广告）」；数据为本地确定性 mock，不接真实接口',
+      '补充数据来源与统计口径标注：广告消耗、广告 GMV、广告投产比与广告趋势写明敦煌广告 1.0 接口、参数、取数字段与公式',
+      '店铺等级榜与平台处罚补充口径说明；成交 / 下单 / 流量 / 潜在四个页签与店铺对比表标注 wis 字段、公式与国家筛选规则',
+      '广告抽屉与成单词抽屉补齐流量、转化、计划拆分与成单词明细标注；打开抽屉时收起页面标注',
     ],
     createdAt: '2026-11-06T08:00:21.222Z',
-    updatedAt: '2026-11-17T10:06:41.930Z',
+    updatedAt: '2026-11-28T03:00:56.754Z',
     url: 'https://licanrong0227.github.io/camel-captain/home-dashboard/',
   },
   {
@@ -211,15 +235,10 @@ const PUBLISHED_PROTOTYPES: PublishedPrototype[] = [
     name: '订单配置项弹窗',
     id: 'order-config-dialog',
     summary: [
-      '还原「我的订单 → 设置」打开的订单配置项弹窗（960×584），灰遮罩衬托，背后页面不还原',
-      '六个左侧页签：订单列表（发货 / 采购预警）、申请运单号、提交平台、出库（面单尺寸）、IM 自动回复、Pid 码配置；切换页签保留各自状态，IM 回复关闭开关时隐藏回复内容与翻译',
-      '新增「Pid 码配置」页签：nsPid 开关、设置生成规则入口与「已配置」标记、适用范围（只对订单生效 / 对商品 SKU 生效）、Pid 码优先级排序',
-      'Pid 码优先级为系统默认规则（商品信息 → 渠道信息 → 系统生成），可上移下移调整，仅在 Pid 码为空时生效；开启 nsPid 但未设置规则时保存被拦截',
-      '嵌套「NS-PID 生成规则」弹窗：单条通用规则 + 可排序段块（工厂 / 类目 / 年份 / 流水 / 自定义）、前置分隔符、实时生成预览与格式校验',
-      '流水号支持自增 / 字段截取 / 随机数，自定义段支持变量与常量；类目缩写码在第二层树形弹窗配置，可选通用码或逐级向上继承',
+      '订单列表页签把「发货预警 / 采购预警」开关改为「订单商品信息」单选：自动折叠 / 自动展开',
     ],
     createdAt: '2026-11-04T12:27:20.157Z',
-    updatedAt: '2026-11-10T02:40:23.174Z',
+    updatedAt: '2026-11-25T08:29:15.605Z',
     url: 'https://licanrong0227.github.io/camel-captain/order-config-dialog/',
   },
   {
@@ -286,17 +305,13 @@ const PUBLISHED_PROTOTYPES: PublishedPrototype[] = [
     name: '编辑产品弹窗 - 基本页签',
     id: 'edit-product-dialog-v2',
     summary: [
-      '还原「我的商品 → 编辑产品」主弹窗（90vw × 90vh，最大 1440），灰遮罩视口居中，不还原列表背景',
-      '左侧 10 条商品列表：切换、删除、标记已编辑、翻页与收起展开；基本 / 详情 / 日志三个页签',
-      '二级菜单 15 个模块 + 1 个禁用项，点击滚动到对应模块；基本页签含状态与类目、标题、关键词、短描、属性、视频、主图、推广图、规格与 40 行 SKU 价格表、销售方案与服务、重量包装与货源',
-      '规格值支持标签：把已勾选的规格值存为一个标签，点击标签快速勾选同组规格值；标签可删除，「清空图片」可一次清空当前规格值的全部图片',
-      'SKU 六列均支持批量修改：按规格值或标签勾选目标 SKU；SKU 编码支持自动生成 / 加前缀 / 加后缀，是否可售用下拉选可销售 / 不可销售，库存、重量、实际收入、采集价支持替换 / 加 / 减 / 乘 / 除 / 清空，实际收入还可选价格模板按采集价换算',
-      '「SKU图片更新」按规格值逐张预览，支持批量上传、拖动交换与单张删除，确认后按顺序写回',
-      'AI标题 / AI关键词 / AI短描生成：生成中 12 辐条 loading 并置灰，标题与短描可先在下拉浮窗指定包含关键词；AI生成视频弹窗按主图 / 推广图 / SKU 图 / 详情图分组多选参考图（最多 9 张），可选时长与比例，演示生成中、失败、重新生成与停止生成',
-      '商品合规检测入口在页脚右侧，结果弹窗 6 项逐条给出原因、原文 / 原图（不带位置与序号）与建议；每项提供「漏报」，违规 / 疑似条目底部提供「结果不准」负面反馈，卡片内可切历史轮次与单项重检，历史轮次只读；标注面板可切换演示场景与状态',
+      '新增「批量编辑规格值」：规格值可用文本或图片卡片录入，支持拖动排序、删除与整列写入命中的 SKU',
+      '新增「批量删除 SKU」，按规格组合勾选后删除',
+      '主图、站外推广图、规格图片的批量美图入口统一打开批量美图弹窗；后台任务处理中再次触发会提示并可打开任务管理器',
+      '主图 / 站外图片区按线上还原：悬停删除、更多菜单与拖拽排序',
     ],
     createdAt: '2026-10-28T09:41:14.247Z',
-    updatedAt: '2026-11-23T02:17:37.645Z',
+    updatedAt: '2026-11-30T09:30:26.666Z',
     url: 'https://licanrong0227.github.io/camel-captain/edit-product-dialog-v2/',
   },
   {
@@ -536,45 +551,36 @@ const PUBLISHED_PROTOTYPES: PublishedPrototype[] = [
     name: '个人中心-算力明细',
     id: 'personal-center-page',
     summary: [
-      '个人中心：左侧菜单切换、会员信息卡（等级徽章、邀请码、推广链接）',
-      '信息网格展示账号字段，「算力余额」旁提供「算力明细」入口',
-      '「基本资料 / 修改密码」标签页，基本资料可编辑保存',
-      '「算力明细」弹窗：统计概览 + 筛选 + 变动记录表格 + 分页',
-      '弹窗内可再开「算力定价」二级弹窗，Esc 分层关闭',
+      '「消费日志」用途统计新增「修复清晰度」指标卡，并加入用途筛选',
+      '补充修复清晰度消费记录：批量美图、编辑产品各 1 条，单次 1.00 算力为演示值',
+      '消费记录同步为 38 条 / 64.00 算力，「累计消费算力」同步为 64.00',
     ],
     createdAt: '2026-09-30T08:51:07.486Z',
-    updatedAt: '2026-09-30T08:55:33.419Z',
+    updatedAt: '2026-12-04T02:03:22.173Z',
     url: 'https://licanrong0227.github.io/camel-captain/personal-center-page/',
   },
   {
     name: '更新发布弹窗-循环刊登策略',
     id: 'update-publish-dialog',
     summary: [
-      '「更新发布」弹窗，关闭后可通过按钮重新唤起',
-      '发布时间：立即发布 / 定时发布（日期时间选择器，可清除）',
-      '循环刊登开关 + 循环次数限制（仅正整数）',
-      '自动刊登策略必填校验：标题策略（随机打乱/增量前后缀/AI 重新生成/备选标题）与主图策略可独立开关、至少启用一项',
-      '主图策略：随机打乱或备选首图（上传/删除、显示分辨率，含上传图片子弹窗）',
-      '当日刊登数量上限：直接终止或次日继续（可选时间点）',
+      '新增「随机首图拼图」：4 张 / 7 张包类模板，以及 11 / 14 / 16 / 19 / 20 / 23 张推荐模板，默认 11 张',
+      '拼图从 SKU 图随机取图拼成首图，每刊登一次重新随机生成；SKU 图少于格子数量时可选择处理方式',
+      '新增「AI 优化」开关，并说明每处理 1 张图片消耗 xx 算力',
     ],
     createdAt: '2026-10-15T08:53:01.479Z',
-    updatedAt: '2026-11-20T09:35:50.126Z',
+    updatedAt: '2026-11-30T03:19:49.531Z',
     url: 'https://licanrong0227.github.io/camel-captain/update-publish-dialog/',
   },
   {
     name: '自动编辑弹窗 - 多模块批量编辑',
     id: 'auto-edit-dialog-copy2',
     summary: [
-      '「自动编辑」弹窗：头部显示商品数与店铺，顶部模板工具条（套用 / 创建 / 管理模板），左侧 13 个编辑模块带条目数与完成打勾，底部「已编辑 2/13」',
-      '商品基本信息：关键词（AI生成 / 覆盖 / 替换 / 新增）、产品特性（AI / 免费生成短描，最多新增 5 条）、类目与属性填充依据、过滤非英文字符、重量、标题、标签',
-      '标题处理分文本处理 / 使用采集源 / AI生成三组互斥，文本处理组内可多选并按顺序应用；选 AI 后可填 70 字内指定关键词',
-      '详情页面 9 种处理方式可多选、按顺序应用；图片视频：主图四种处理方式（调换顺序 / 替换 / 删除 / 附加），视频上传 / 生成 / 删除',
-      '图片处理可多选：转白底、去水印（Pro / 普通）、图片翻译（全量 / 识别后翻译）、加水印（模板、类型、内容、位置、角度），按「转白底 → 去水印 → 图片翻译 → 加水印」依次执行',
-      'SKU 信息含销售状态、商品规格与规格值、编码、重量、库存；服务含商品分级、服务模板、尺码模板；属性含识别类目、添加指定类目与品牌名称',
-      '确定时校验水印内容完整性；其余模块提示「该栏目内容沿用线上已有配置」',
+      '商品基本信息的「阶梯重量」改为勾选启用，默认不勾选，勾选后选择关闭或打开',
+      '「阶梯重量」采用左右布局：左侧勾选，右侧显示关闭/打开与基本数量、阶梯数量、阶梯重量',
+      '打开后按所填数值实时提示换算规则，如超过 N 件后每满 M 件加 X 公斤',
     ],
     createdAt: '2026-10-19T07:34:45.253Z',
-    updatedAt: '2026-11-23T02:51:01.779Z',
+    updatedAt: '2026-12-01T07:48:06.915Z',
     url: 'https://licanrong0227.github.io/camel-captain/auto-edit-dialog-copy2/',
   },
   {
@@ -626,15 +632,12 @@ const PUBLISHED_PROTOTYPES: PublishedPrototype[] = [
     name: '批量美图 - 五种处理方式',
     id: 'batch-image-white-bg-copy',
     summary: [
-      '还原「我的商品 → 行内编辑 → 编辑产品 → 主图 → 批量美图」弹窗，灰遮罩上视口居中，背后页面不还原',
-      '左侧五种处理方式（转白底 / 翻译 / 加水印 / 去水印 / 裁剪缩放）与顶部四个图片位置页签（主图 / 站外推广图 / SKU 图 / 详情图），切换后各自保留勾选与处理状态',
-      '「全选」与「已选 N/M 张」跟随当前位置；选中图为橙色描边加勾选圆标，卡片显示尺寸与「已完成」，支持拖拽排序和放大预览',
-      '「开始处理」按勾选图片逐张处理，按钮变红为「停止处理」并显示转菊花，处理中禁用确认与左右切换；停止后提示成功与未完成张数',
-      '去水印先选 Pro / 普通版本，翻译先选全量 / 识别后翻译，裁剪缩放可选 1000×1000 / 800×800 / 自定义；加水印可配置模板、类型、文字或图片、位置与角度',
-      '有已处理未保存图片时显示气泡提示，关闭或取消弹出「退出 / 保存并退出」确认；关闭后可在遮罩上重新打开并恢复初始状态',
+      '「开始处理」前先选择处理方式：在当前弹窗处理（需停留、完成后确认保存、可随时停止），或提交后台处理（自动处理并保存、可关闭弹窗继续编辑，任务管理器看进度）',
+      '加水印新增「内置图标」：13 类图标库可选，图标背景支持白色 / 透明，也可上传自定义图标',
+      '演示中提交后台处理的任务 30 秒后视为完成，避免长期拦截同类入口',
     ],
     createdAt: '2026-10-23T02:39:47.448Z',
-    updatedAt: '2026-11-20T08:16:32.103Z',
+    updatedAt: '2026-11-30T09:29:53.190Z',
     url: 'https://licanrong0227.github.io/camel-captain/batch-image-white-bg-copy/',
   },
   {
@@ -711,6 +714,14 @@ const TIME_FORMATTER = new Intl.DateTimeFormat('zh-CN', {
 
 function formatTime(iso: string): string {
   return TIME_FORMATTER.format(new Date(iso)).replace(/\//g, '-');
+}
+
+type BadgeKind = 'new' | 'updated';
+
+function getBadgeKind(item: PublishedPrototype): BadgeKind | null {
+  const now = Date.now();
+  if (now - new Date(item.updatedAt).getTime() >= NEW_WINDOW_MS) return null;
+  return now - new Date(item.createdAt).getTime() < NEW_WINDOW_MS ? 'new' : 'updated';
 }
 
 function CopyButton({ text }: { text: string }) {
@@ -791,6 +802,9 @@ export default function PublishedPrototypesPage() {
     return list;
   }, [sortKey, sortDir]);
 
+  const newCount = sortedPrototypes.filter((item) => getBadgeKind(item) === 'new').length;
+  const updatedCount = sortedPrototypes.filter((item) => getBadgeKind(item) === 'updated').length;
+
   const handleSort = (key: SortKey) => {
     if (key === sortKey) {
       setSortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'));
@@ -805,13 +819,18 @@ export default function PublishedPrototypesPage() {
       <div className="pp-card">
         <div className="pp-card__header">
           <h1 className="pp-title">原型发布地址</h1>
-          <span className="pp-count">已发布 {sortedPrototypes.length} 个原型</span>
+          <span className="pp-count">
+            已发布 {sortedPrototypes.length} 个原型
+            {newCount > 0 || updatedCount > 0
+              ? `，近 ${NEW_WINDOW_DAYS} 天新增 ${newCount} 个、更新 ${updatedCount} 个`
+              : ''}
+          </span>
         </div>
         <table className="pp-table">
           <thead>
             <tr>
               <th className="pp-table__col-name">原型名称</th>
-              <th>需求概述</th>
+              <th>更新说明</th>
               <SortableTimeHeader
                 label="创建时间"
                 sortKey="createdAt"
@@ -830,9 +849,18 @@ export default function PublishedPrototypesPage() {
             </tr>
           </thead>
           <tbody>
-            {sortedPrototypes.map((item) => (
+            {sortedPrototypes.map((item) => {
+            const badge = getBadgeKind(item);
+            return (
               <tr key={item.id}>
-                <td className="pp-table__name">{item.name}</td>
+                <td className="pp-table__name">
+                  <span className="pp-table__name-text">{item.name}</span>
+                  {badge && (
+                    <span className={`pp-badge pp-badge--${badge}`}>
+                      {badge === 'new' ? '新增' : '更新'}
+                    </span>
+                  )}
+                </td>
                 <td className="pp-table__summary">
                   <ol>
                     {item.summary.map((point) => (
@@ -849,7 +877,8 @@ export default function PublishedPrototypesPage() {
                   <CopyButton text={item.url} />
                 </td>
               </tr>
-            ))}
+            );
+          })}
           </tbody>
         </table>
       </div>

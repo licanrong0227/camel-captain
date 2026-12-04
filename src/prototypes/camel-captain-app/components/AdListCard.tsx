@@ -67,7 +67,7 @@ export function AdListCard({
   } else if (view === 'plan') {
     const plan = row as PlanRow;
     title = plan.planName;
-    sub = `${plan.groupName} · ${plan.storeName}`;
+    sub = `广告组：${plan.groupName || '-'} · 店铺：${plan.storeName}`;
     tags = (
       <>
         <Tag>{AD_TYPE_LABEL[plan.adType]}</Tag>

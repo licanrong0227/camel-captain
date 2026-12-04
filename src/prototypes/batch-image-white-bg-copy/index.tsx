@@ -12,12 +12,13 @@ import bag4 from './assets/bag-4.jpg';
 import bag5 from './assets/bag-5.jpg';
 import { AnnotationViewer, type AnnotationSourceDocument } from '@axhub/annotation';
 import annotationSourceDocument from './annotation-source.json';
+import { TaskManagerDialog } from '../task-manager-dialog';
 
-type NavKey = 'whiteBg' | 'translate' | 'addWatermark' | 'watermark' | 'resize';
+type NavKey = 'whiteBg' | 'translate' | 'addWatermark' | 'watermark' | 'resize' | 'sharpen';
 type SourceKey = 'main' | 'offSite' | 'spec' | 'detail';
 type WatermarkType = 'text' | 'store' | 'image';
 type WatermarkAngle = 'horizontal' | 'left' | 'right';
-type IconBackground = 'white' | 'transparent';
+type IconBackground = 'white' | 'transparent' | 'original';
 
 interface ImageItem {
   id: string;
@@ -59,6 +60,7 @@ const NAV_ITEMS: { key: NavKey; label: string }[] = [
   { key: 'addWatermark', label: '加水印、图标' },
   { key: 'watermark', label: '去水印' },
   { key: 'resize', label: '裁剪缩放' },
+  { key: 'sharpen', label: '修复清晰度' },
 ];
 
 const SOURCE_META: { key: SourceKey; label: string }[] = [
@@ -192,6 +194,12 @@ const ZoomIcon: React.FC = () => (
     <line x1="16.5" y1="16.5" x2="21" y2="21" />
     <line x1="11" y1="8" x2="11" y2="14" />
     <line x1="8" y1="11" x2="14" y2="11" />
+  </svg>
+);
+
+const PlusIcon: React.FC = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+    <path d="M12 5v14M5 12h14" />
   </svg>
 );
 
@@ -453,7 +461,16 @@ const WatermarkPreview: React.FC<{
 
 const delay = (ms: number) => new Promise<void>((resolve) => { window.setTimeout(resolve, ms); });
 
-const BatchImageWhiteBg: React.FC = () => {
+const BACKGROUND_TASK_KEY = 'erp-batch-image-background-task';
+// 演示用：后台任务 30 秒后视为完成，避免演示时长期拦截入口
+const BACKGROUND_TASK_DEMO_MS = 30 * 1000;
+
+interface BatchImageWhiteBgProps {
+  embedded?: boolean;
+  onClose?: () => void;
+}
+
+const BatchImageWhiteBg: React.FC<BatchImageWhiteBgProps> = ({ embedded = false, onClose }) => {
   const [groups, setGroups] = useState<Record<SourceKey, GroupState>>(createGroups);
   const [activeAnchor, setActiveAnchor] = useState<SourceKey>('main');
   const [activeNav, setActiveNav] = useState<NavKey>('whiteBg');
@@ -463,14 +480,22 @@ const BatchImageWhiteBg: React.FC = () => {
   const [closed, setClosed] = useState(false);
   const [backgrounded, setBackgrounded] = useState(false);
   const [promptOpen, setPromptOpen] = useState(false);
+  const [modeOpen, setModeOpen] = useState(false);
+  const [processMode, setProcessMode] = useState<'inline' | 'background'>('inline');
+  const [submittedOpen, setSubmittedOpen] = useState(false);
+  const [taskManagerOpen, setTaskManagerOpen] = useState(false);
   const [versionOpen, setVersionOpen] = useState(false);
   const [translateOpen, setTranslateOpen] = useState(false);
   const [translateMode, setTranslateMode] = useState<'full' | 'detect'>('full');
   const [previewSrc, setPreviewSrc] = useState<string | null>(null);
   const [iconPickerOpen, setIconPickerOpen] = useState(false);
+  const [iconTab, setIconTab] = useState<'builtin' | 'custom'>('builtin');
   const [iconCategory, setIconCategory] = useState(BUILTIN_ICONS[0]?.key ?? '');
   const [iconDraft, setIconDraft] = useState('');
   const [iconBgDraft, setIconBgDraft] = useState<IconBackground>('white');
+  const [customIcons, setCustomIcons] = useState<{ id: string; src: string }[]>([]);
+  const iconFileRef = useRef<HTMLInputElement | null>(null);
+  const iconUploadSeqRef = useRef(0);
   const [toast, setToast] = useState('');
   const [dragId, setDragId] = useState<string | null>(null);
 
@@ -685,6 +710,41 @@ const BatchImageWhiteBg: React.FC = () => {
         return;
       }
     }
+    setModeOpen(true);
+  };
+
+  const markBackgroundTask = () => {
+    try {
+      localStorage.setItem(
+        BACKGROUND_TASK_KEY,
+        JSON.stringify({
+          count: collectEntries().length,
+          submittedAt: Date.now(),
+          expiresAt: Date.now() + BACKGROUND_TASK_DEMO_MS,
+        }),
+      );
+    } catch {
+      // 演示环境不支持 localStorage 时忽略
+    }
+  };
+
+  const submitBackground = () => {
+    markBackgroundTask();
+    setBackgrounded(true);
+    setClosed(true);
+    setSubmittedOpen(true);
+  };
+
+  const runSelected = (nav: NavKey) => {
+    if (processMode === 'background') {
+      submitBackground();
+      return;
+    }
+    void runProcess(collectEntries(), nav);
+  };
+
+  const confirmProcessMode = () => {
+    setModeOpen(false);
     if (activeNav === 'watermark') {
       setVersionOpen(true);
       return;
@@ -693,7 +753,7 @@ const BatchImageWhiteBg: React.FC = () => {
       setTranslateOpen(true);
       return;
     }
-    void runProcess(entries, activeNav);
+    runSelected(activeNav);
   };
 
   const stopProcess = () => {
@@ -707,13 +767,22 @@ const BatchImageWhiteBg: React.FC = () => {
 
   const sendToBackground = () => {
     if (!processing) return;
+    markBackgroundTask();
     setBackgrounded(true);
+    if (embedded) {
+      onClose?.();
+      return;
+    }
     setClosed(true);
     showToast('已转后台处理');
   };
 
   const closeDialog = () => {
     setPromptOpen(false);
+    if (embedded) {
+      onClose?.();
+      return;
+    }
     setClosed(true);
   };
 
@@ -727,19 +796,52 @@ const BatchImageWhiteBg: React.FC = () => {
 
   const confirmSave = () => {
     if (!hasProcessed || processing) return;
+    if (embedded) {
+      closeDialog();
+      return;
+    }
     showToast('图片处理成功');
     closeDialog();
   };
 
   const saveAndExit = () => {
     setPromptOpen(false);
+    if (embedded) {
+      onClose?.();
+      return;
+    }
     showToast('图片处理成功');
     setClosed(true);
   };
 
   const exitWithoutSave = () => {
     setPromptOpen(false);
+    if (embedded) {
+      onClose?.();
+      return;
+    }
     setClosed(true);
+  };
+
+  const openTaskManager = () => {
+    setSubmittedOpen(false);
+    setTaskManagerOpen(true);
+  };
+
+  const closeSubmitted = () => {
+    if (embedded) {
+      onClose?.();
+      return;
+    }
+    setSubmittedOpen(false);
+  };
+
+  const backToEditProduct = () => {
+    if (embedded) {
+      onClose?.();
+      return;
+    }
+    window.location.href = '/prototypes/edit-product-dialog-v2';
   };
 
   const reopen = () => {
@@ -755,6 +857,10 @@ const BatchImageWhiteBg: React.FC = () => {
     setProcessingIds([]);
     setStopping(false);
     setPromptOpen(false);
+    setModeOpen(false);
+    setSubmittedOpen(false);
+    setTaskManagerOpen(false);
+    setProcessMode('inline');
     setVersionOpen(false);
     setTranslateOpen(false);
     setTranslateMode('full');
@@ -787,26 +893,55 @@ const BatchImageWhiteBg: React.FC = () => {
 
   const chooseVersion = (version: 'pro' | 'normal') => {
     setVersionOpen(false);
-    void runProcess(collectEntries(), 'watermark');
+    runSelected('watermark');
   };
 
   const openIconPicker = () => {
     const matched = BUILTIN_ICONS.find((cat) => cat.items.some((item) => item.src === wm.imageUrl));
-    setIconCategory(matched ? matched.key : BUILTIN_ICONS[0]?.key ?? '');
-    setIconDraft(matched ? wm.imageUrl : '');
-    setIconBgDraft(wm.iconBg);
+    if (matched) {
+      setIconTab('builtin');
+      setIconCategory(matched.key);
+      setIconDraft(wm.imageUrl);
+    } else {
+      setIconTab(wm.imageUrl ? 'custom' : 'builtin');
+      setIconCategory(BUILTIN_ICONS[0]?.key ?? '');
+      setIconDraft(wm.imageUrl);
+    }
+    setIconBgDraft(wm.iconBg === 'transparent' ? 'transparent' : 'white');
     setIconPickerOpen(true);
+  };
+
+  const switchIconTab = (next: 'builtin' | 'custom') => {
+    setIconTab(next);
+    setIconDraft('');
+  };
+
+  const handleIconFiles = (files: FileList | null) => {
+    if (!files) return;
+    Array.from(files).forEach((file) => {
+      if (!file.type.startsWith('image/')) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        iconUploadSeqRef.current += 1;
+        setCustomIcons((prev) => [...prev, { id: `custom-${iconUploadSeqRef.current}`, src: String(reader.result) }]);
+      };
+      reader.readAsDataURL(file);
+    });
   };
 
   const confirmBuiltinIcon = () => {
     if (!iconDraft) return;
-    setWm((prev) => ({ ...prev, imageUrl: iconDraft, iconBg: iconBgDraft }));
+    setWm((prev) => ({
+      ...prev,
+      imageUrl: iconDraft,
+      iconBg: iconTab === 'custom' ? 'original' : iconBgDraft,
+    }));
     setIconPickerOpen(false);
   };
 
   const confirmTranslate = () => {
     setTranslateOpen(false);
-    void runProcess(collectEntries(), 'translate');
+    runSelected('translate');
   };
 
   const previewText =
@@ -816,9 +951,11 @@ const BatchImageWhiteBg: React.FC = () => {
     <>
       <div className="biw-overlay">
         {closed ? (
-          <button type="button" className="biw-reopen" onClick={reopen}>
-            {backgrounded && processing ? '批量美图正在后台处理，点击查看' : '重新打开「批量美图」'}
-          </button>
+          embedded ? null : (
+            <button type="button" className="biw-reopen" onClick={reopen}>
+              {backgrounded && processing ? '批量美图正在后台处理，点击查看' : '重新打开「批量美图」'}
+            </button>
+          )
         ) : (
           <div className="biw-dialog biw-dialog--batch" role="dialog" aria-modal="true" aria-label="批量美图">
             <div className="biw-dialog__header">
@@ -1271,6 +1408,83 @@ const BatchImageWhiteBg: React.FC = () => {
           </div>
         )}
 
+        {modeOpen && (
+          <div className="biw-layer biw-layer--prompt">
+            <div className="biw-dialog biw-dialog--prompt" role="dialog" aria-modal="true" aria-label="选择处理方式">
+              <div className="biw-dialog__header">
+                <span className="biw-dialog__title">选择处理方式</span>
+                <button type="button" className="biw-dialog__close" aria-label="关闭" onClick={() => setModeOpen(false)}>
+                  <CloseIcon />
+                </button>
+              </div>
+              <div className="biw-mode-body">
+                <div className="biw-version-tip">
+                  <InfoIcon />
+                  已选 {totalSelected} 张图片，请选择处理方式
+                </div>
+                <label className={`biw-choice${processMode === 'inline' ? ' is-checked' : ''}`}>
+                  <input
+                    type="radio"
+                    name="process-mode"
+                    checked={processMode === 'inline'}
+                    onChange={() => setProcessMode('inline')}
+                  />
+                  <span className="biw-choice-dot" />
+                  <span className="biw-choice-content">
+                    <span className="biw-choice-title">在当前弹窗处理</span>
+                    <span className="biw-choice-desc">处理期间需要停留在当前弹窗，处理完成后确认保存，处理中可随时停止。</span>
+                  </span>
+                </label>
+                <label className={`biw-choice${processMode === 'background' ? ' is-checked' : ''}`}>
+                  <input
+                    type="radio"
+                    name="process-mode"
+                    checked={processMode === 'background'}
+                    onChange={() => setProcessMode('background')}
+                  />
+                  <span className="biw-choice-dot" />
+                  <span className="biw-choice-content">
+                    <span className="biw-choice-title">提交后台处理</span>
+                    <span className="biw-choice-desc">提交后系统会先保存并提交所有图片，<strong className="biw-choice-desc-strong">任务提交后不可停止</strong>，可以关闭弹窗继续编辑商品，在任务管理器中查看处理进度。</span>
+                  </span>
+                </label>
+              </div>
+              <div className="biw-prompt-footer">
+                <button type="button" className="biw-btn biw-btn--cancel" onClick={() => setModeOpen(false)}>
+                  取消
+                </button>
+                <button type="button" className="biw-btn biw-btn--confirm" onClick={confirmProcessMode}>
+                  开始处理
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {submittedOpen && (
+          <div className="biw-layer biw-layer--prompt">
+            <div className="biw-dialog biw-dialog--prompt" role="dialog" aria-modal="true" aria-label="处理任务已提交">
+              <div className="biw-dialog__header">
+                <span className="biw-dialog__title">处理任务已提交</span>
+                <button type="button" className="biw-dialog__close" aria-label="关闭" onClick={closeSubmitted}>
+                  <CloseIcon />
+                </button>
+              </div>
+              <div className="biw-prompt-body">
+                处理任务已提交成功，系统会自动处理并保存，可以在任务管理器中查看处理进度。
+              </div>
+              <div className="biw-prompt-footer">
+                <button type="button" className="biw-btn biw-btn--cancel" onClick={openTaskManager}>
+                  打开任务管理器
+                </button>
+                <button type="button" className="biw-btn biw-btn--confirm" onClick={backToEditProduct}>
+                  继续编辑商品
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {versionOpen && (
           <div className="biw-layer biw-layer--prompt">
             <div className="biw-dialog biw-dialog--version" role="dialog" aria-modal="true" aria-label="去水印">
@@ -1366,30 +1580,62 @@ const BatchImageWhiteBg: React.FC = () => {
 
         {iconPickerOpen && (
           <div className="biw-layer biw-layer--prompt">
-            <div className="biw-dialog biw-dialog--icon-picker" role="dialog" aria-modal="true" aria-label="内置图标">
+            <div className="biw-dialog biw-dialog--icon-picker" role="dialog" aria-modal="true" aria-label="图标">
               <div className="biw-dialog__header">
-                <span className="biw-dialog__title">内置图标</span>
+                <span className="biw-dialog__title">图标</span>
                 <button type="button" className="biw-dialog__close" aria-label="关闭" onClick={() => setIconPickerOpen(false)}>
                   <CloseIcon />
                 </button>
               </div>
+              <div className="biw-icon-tabs" role="tablist">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={iconTab === 'builtin'}
+                  className={`biw-icon-tab${iconTab === 'builtin' ? ' is-active' : ''}`}
+                  onClick={() => switchIconTab('builtin')}
+                >
+                  内置图标
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={iconTab === 'custom'}
+                  className={`biw-icon-tab${iconTab === 'custom' ? ' is-active' : ''}`}
+                  onClick={() => switchIconTab('custom')}
+                >
+                  自定义图标
+                </button>
+              </div>
               <div className="biw-icon-picker">
-                <div className="biw-icon-picker__cats">
-                  {BUILTIN_ICONS.map((cat) => (
-                    <button
-                      key={cat.key}
-                      type="button"
-                      className={`biw-icon-picker__cat${cat.key === builtinCategory?.key ? ' is-active' : ''}`}
-                      title={`${cat.zh}（${cat.en}）`}
-                      onClick={() => setIconCategory(cat.key)}
-                    >
-                      <span className="biw-icon-picker__cat-zh">{cat.zh}</span>
-                      <span className="biw-icon-picker__cat-en">{cat.en}</span>
-                    </button>
-                  ))}
-                </div>
+                {iconTab === 'builtin' && (
+                  <div className="biw-icon-picker__cats">
+                    {BUILTIN_ICONS.map((cat) => (
+                      <button
+                        key={cat.key}
+                        type="button"
+                        className={`biw-icon-picker__cat${cat.key === builtinCategory?.key ? ' is-active' : ''}`}
+                        title={`${cat.zh}（${cat.en}）`}
+                        onClick={() => setIconCategory(cat.key)}
+                      >
+                        <span className="biw-icon-picker__cat-zh">{cat.zh}</span>
+                        <span className="biw-icon-picker__cat-en">{cat.en}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <div className="biw-icon-picker__grid">
-                  {builtinCategory?.items.map((icon) => (
+                  {iconTab === 'custom' && (
+                    <button
+                      type="button"
+                      className="biw-icon-picker__upload"
+                      onClick={() => iconFileRef.current?.click()}
+                    >
+                      <PlusIcon />
+                      <span>上传图标</span>
+                    </button>
+                  )}
+                  {(iconTab === 'custom' ? customIcons : builtinCategory?.items ?? []).map((icon) => (
                     <button
                       key={icon.id}
                       type="button"
@@ -1406,30 +1652,43 @@ const BatchImageWhiteBg: React.FC = () => {
                   ))}
                 </div>
               </div>
-              <div className="biw-icon-picker__footer">
-                <div className="biw-icon-picker__bg">
-                  <span className="biw-icon-picker__bg-label">图标背景</span>
-                  <div className="biw-radio-group">
-                    <label className="biw-radio">
-                      <input
-                        type="radio"
-                        checked={iconBgDraft === 'white'}
-                        onChange={() => setIconBgDraft('white')}
-                      />
-                      <span className="biw-radio-dot" />
-                      <span>白色</span>
-                    </label>
-                    <label className="biw-radio">
-                      <input
-                        type="radio"
-                        checked={iconBgDraft === 'transparent'}
-                        onChange={() => setIconBgDraft('transparent')}
-                      />
-                      <span className="biw-radio-dot" />
-                      <span>透明</span>
-                    </label>
+              <input
+                ref={iconFileRef}
+                type="file"
+                accept="image/*"
+                multiple
+                style={{ display: 'none' }}
+                onChange={(e) => {
+                  handleIconFiles(e.target.files);
+                  e.target.value = '';
+                }}
+              />
+              <div className={`biw-icon-picker__footer${iconTab === 'custom' ? ' biw-icon-picker__footer--end' : ''}`}>
+                {iconTab === 'builtin' && (
+                  <div className="biw-icon-picker__bg">
+                    <span className="biw-icon-picker__bg-label">图标背景</span>
+                    <div className="biw-radio-group">
+                      <label className="biw-radio">
+                        <input
+                          type="radio"
+                          checked={iconBgDraft === 'white'}
+                          onChange={() => setIconBgDraft('white')}
+                        />
+                        <span className="biw-radio-dot" />
+                        <span>白色</span>
+                      </label>
+                      <label className="biw-radio">
+                        <input
+                          type="radio"
+                          checked={iconBgDraft === 'transparent'}
+                          onChange={() => setIconBgDraft('transparent')}
+                        />
+                        <span className="biw-radio-dot" />
+                        <span>透明</span>
+                      </label>
+                    </div>
                   </div>
-                </div>
+                )}
                 <div className="biw-icon-picker__actions">
                   <button type="button" className="biw-btn biw-btn--cancel" onClick={() => setIconPickerOpen(false)}>
                     取消
@@ -1448,6 +1707,17 @@ const BatchImageWhiteBg: React.FC = () => {
           </div>
         )}
 
+        {taskManagerOpen && (
+          <TaskManagerDialog
+            embedded
+            initialTab="batch-image"
+            onClose={() => {
+              setTaskManagerOpen(false);
+              if (embedded) onClose?.();
+            }}
+          />
+        )}
+
         {previewSrc && (
           <div className="biw-preview" onClick={() => setPreviewSrc(null)}>
             <img src={previewSrc} alt="图片预览" />
@@ -1457,29 +1727,31 @@ const BatchImageWhiteBg: React.FC = () => {
         {toast && <div className="biw-toast">{toast}</div>}
       </div>
 
-      <AnnotationViewer
-        source={annotationSourceDocument as unknown as AnnotationSourceDocument}
-        options={{
-          currentPageId: (() => {
-            const hashPageId = new URLSearchParams(window.location.hash.replace(/^#/, '')).get('page');
-            const searchPageId = new URLSearchParams(window.location.search.replace(/^\?/, '')).get('page');
-            const pageId = hashPageId || searchPageId;
-            return typeof pageId === 'string' && /^[a-z0-9-]+$/u.test(pageId)
-              ? pageId
-              : 'batch-image-white-bg';
-          })(),
-          onDirectoryRoute: (node) => {
-            if (typeof node.route === 'string' && /^[a-z0-9-]+$/u.test(node.route)) {
-              window.location.hash = `page=${node.route}`;
-            }
-          },
-          toolbarEdge: 'right',
-          showToolbar: true,
-          showThemeToggle: true,
-          showColorFilter: true,
-          emptyWhenNoData: true,
-        }}
-      />
+      {!embedded && (
+        <AnnotationViewer
+          source={annotationSourceDocument as unknown as AnnotationSourceDocument}
+          options={{
+            currentPageId: (() => {
+              const hashPageId = new URLSearchParams(window.location.hash.replace(/^#/, '')).get('page');
+              const searchPageId = new URLSearchParams(window.location.search.replace(/^\?/, '')).get('page');
+              const pageId = hashPageId || searchPageId;
+              return typeof pageId === 'string' && /^[a-z0-9-]+$/u.test(pageId)
+                ? pageId
+                : 'batch-image-white-bg';
+            })(),
+            onDirectoryRoute: (node) => {
+              if (typeof node.route === 'string' && /^[a-z0-9-]+$/u.test(node.route)) {
+                window.location.hash = `page=${node.route}`;
+              }
+            },
+            toolbarEdge: 'right',
+            showToolbar: true,
+            showThemeToggle: true,
+            showColorFilter: true,
+            emptyWhenNoData: true,
+          }}
+        />
+      )}
     </>
   );
 };

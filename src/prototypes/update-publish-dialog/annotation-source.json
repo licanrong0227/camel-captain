@@ -1,6 +1,14 @@
 {
   "documentVersion": 1,
   "format": "axhub-annotation-source",
+  "presentation": {
+    "layerSelectors": [
+      ".up-dialog",
+      ".up-upl-modal",
+      ".up-wm-modal",
+      ".up-wm-preview"
+    ]
+  },
   "data": {
     "version": 2,
     "prototypeName": "update-publish-dialog",
@@ -119,12 +127,12 @@
           "path": []
         },
         "aiPrompt": "根据主图策略的标注，说明默认选中项与更换逻辑。",
-        "annotationText": "默认选中「随机打乱」，此时不出现上传区。选「备选首图」才会展示图片队列。主图策略只决定每轮换用哪张首图，不会改动标题内容，两者在同一次重试里各自生效。",
+        "annotationText": "默认选中「随机打乱」，此时不出现上传区。选「备选首图」才会展示图片队列。主图策略只决定每轮换用哪张首图，不会改动标题内容，两者在同一次重试里各自生效。选「随机首图拼图」会展开拼图模板、取图说明和 SKU 图不足时的处理配置。",
         "hasMarkdown": false,
         "color": "#0F9D66",
         "images": [],
         "createdAt": 1760486400000,
-        "updatedAt": 1760486400000
+        "updatedAt": 1795850887012
       },
       {
         "id": "backup-images",
@@ -199,15 +207,75 @@
           "path": []
         },
         "aiPrompt": "根据固定首图+随机文字水印的标注，说明它作为第四个主图方式的规则、可见配置与校验。",
-        "annotationText": "与随机打乱、取SKU图替换首图、备选首图并列的第四个主图方式，选中后才展开水印配置，切到其它方式会收起但已填内容保留。水印类型有文字水印和店铺名称水印（图片水印、图标已隐藏）：选店铺名称水印时文字固定为「店铺名称」且不能编辑。位置和角度不可手选，始终随机；预览固定按左上角、水平方向展示，配置底部注明「每次刊登时，水印位置和角度会随机调整」，不再提供平铺。文字水印没填文字时点「确定」会被拦下。",
+        "annotationText": "与随机打乱、取SKU图替换首图、备选首图并列的第四个主图方式，选中后才展开水印配置，切到其它方式会收起但已填内容保留。水印类型有文字水印和店铺名称水印（图片水印、图标已隐藏）：选店铺名称水印时文字固定为「店铺名称」且不能编辑，输入框下方提示「每次刊登时，根据店铺名称自动获取」。位置显示「随机」、角度显示「横向」，均为静态不可选；配置底部说明「每次刊登时，水印位置会随机调整，角度保持横向」，不再提供平铺。预览固定按左上角展示。文字水印没填文字时点「确定」会被拦下。",
         "hasMarkdown": false,
         "color": "#F5222D",
         "images": [],
         "createdAt": 1795141766960,
         "updatedAt": 1795167238174
+      },
+      {
+        "id": "image-collage",
+        "index": 12,
+        "title": "随机首图拼图",
+        "pageId": "update-publish-dialog",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"image-collage\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=image-collage",
+          "path": []
+        },
+        "aiPrompt": "根据随机首图拼图的标注，说明取图方式、适用限制，以及 SKU 图不足时的处理与备选策略。",
+        "annotationText": "点选后从商品 SKU 图中随机取图，套用所选模板拼成一张新首图；每刊登一次（含循环重试）重新随机生成，同一商品每次刊登的拼图首图不同。\n系统按 SKU 图原图居中放置进格子；若商品主体不是居中拍摄或图片含其他图案，拼图时可能被截断导致效果差，建议开启 AI 优化。AI 优化默认关闭，开启后拼图前先优化图片；鼠标悬停在开关行上直接提示「每处理1张图片消耗xx算力」。\nSKU 图数量少于格子数量时：随机重复取图＝已有 SKU 图反复随机补满；无图格子生成空白图＝不满的格子留空；该商品不生成拼图首图＝该商品跳过拼图，按下方备选策略（随机打乱 / 取SKU图替换首图 / 固定首图+随机文字水印）处理，SKU 图足够的商品仍正常拼图。\n模板取自主图拼图中 4、7 张包类模板与 11、14、16、19、20、23 张六个推荐模板。",
+        "hasMarkdown": false,
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1795850887012,
+        "updatedAt": 1795850887012
+      },
+      {
+        "id": "watermark-position-rule",
+        "index": 13,
+        "title": "水印位置「随机」的含义",
+        "pageId": "update-publish-dialog",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"watermark-position-row\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=watermark-position-row",
+          "path": []
+        },
+        "aiPrompt": "根据水印位置行的标注，说明「随机」不是选项枚举取值，而是每次刊登生成一个随机位置。",
+        "annotationText": "这里的「随机」不是在原有选项中随机取一个值，而是每次刊登生成一个随机位置，随机位置距离图片边界至少 10px；水印角度固定为横向。",
+        "hasMarkdown": false,
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1796200000000,
+        "updatedAt": 1796200000000
+      },
+      {
+        "id": "watermark-template-rule",
+        "index": 14,
+        "title": "水印模板的保存与读取规则",
+        "pageId": "update-publish-dialog",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"watermark-template-row\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=watermark-template-row",
+          "path": []
+        },
+        "aiPrompt": "根据水印模板行的标注，说明保存模板时位置与角度的固定值，以及读取模板时不覆盖当前页面位置与角度规则。",
+        "annotationText": "保存水印模板时，水印位置按「左上角」保存，水印角度按「横向」保存。读取水印模板时，水印位置和水印角度不采用模板中保存的值，仍按这里的规则执行：位置随机、角度横向。",
+        "hasMarkdown": false,
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1796200000001,
+        "updatedAt": 1796200000001
       }
     ],
-    "updatedAt": 1795167238174
+    "updatedAt": 1795850887012
   },
   "markdownMap": {},
   "assetMap": {},

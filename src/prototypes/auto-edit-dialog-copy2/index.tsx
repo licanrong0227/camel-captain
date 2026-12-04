@@ -3,6 +3,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnnotationViewer } from '@axhub/annotation';
 import type { AnnotationSourceDocument } from '@axhub/annotation';
 import annotationSourceDocument from './annotation-source.json';
@@ -288,7 +289,7 @@ const menuItems: MenuItem[] = [
   { id: 'stock', label: '备货信息', count: 1, icon: <MenuBox /> },
   { id: 'custom', label: '定制商品', count: 1, icon: <MenuDoc /> },
   { id: 'pack', label: '包装物流', count: 1, icon: <MenuPkg /> },
-  { id: 'image', label: '图片视频', count: 8, icon: <MenuImg /> },
+  { id: 'image', label: '图片视频', count: 10, icon: <MenuImg /> },
   { id: 'trans', label: '翻译', count: 1, icon: <MenuTrans />, done: true },
   { id: 'source', label: '货源信息', count: 1, icon: <MenuLink /> },
 ];
@@ -301,10 +302,149 @@ const serviceTplRows = [
   { id: 'svc-3', name: 'clothes' },
 ];
 const sizeTplRows = [
-  { id: 'size-1', name: 'klyto' },
-  { id: 'size-2', name: 'sneakerhub8' },
-  { id: 'size-3', name: 'clothes' },
+  { id: 'size-1', name: 'klyto', category: '箱包及箱包辅料 < 时装包 < 单肩包' },
+  { id: 'size-2', name: 'sneakerhub8', category: '鞋靴 < 运动鞋 < 跑步鞋' },
+  { id: 'size-3', name: 'clothes', category: '女装 < 上装 < T恤' },
 ];
+
+// ===== 服务/尺码模板：快速填充 =====
+type FillMode = 'nth' | 'random';
+type FillMissing = 'random' | 'skip' | 'first' | 'last';
+type FillConfig = { mode: FillMode; nth: string; missing: FillMissing };
+type SvcFillConfig = FillConfig & { fields: string[] };
+
+const sizeTplOptions = ['标准尺码表', '女装尺码表', '鞋类尺码表', '箱包尺码表'];
+const serviceTplOptions: Record<string, string[]> = {
+  运费模板: ['标准运费模板', '包邮模板', '欧美专线运费', '偏远地区加价'],
+  售后模板: ['7天无理由', '15天退换', '无忧售后'],
+  线上分组: ['线上默认分组', '新品分组', '清仓分组'],
+};
+const fillMissingOptions: { id: FillMissing; label: string }[] = [
+  { id: 'random', label: '随机选一项' },
+  { id: 'skip', label: '不选' },
+  { id: 'first', label: '选第一项' },
+  { id: 'last', label: '选最后一项' },
+];
+
+function pickFillValue(options: string[], cfg: FillConfig) {
+  if (!options.length) return '';
+  if (cfg.mode === 'random') return options[Math.floor(Math.random() * options.length)];
+  const n = Number(cfg.nth);
+  if (!n || n < 1) return '';
+  if (n <= options.length) return options[n - 1];
+  switch (cfg.missing) {
+    case 'random':
+      return options[Math.floor(Math.random() * options.length)];
+    case 'first':
+      return options[0];
+    case 'last':
+      return options[options.length - 1];
+    default:
+      return '';
+  }
+}
+
+function TemplateFillPanel({ cfg, fieldOptions, hint, submitDisabled, pos, panelRef, onChange, onToggleField, onApply, onClear, onClose }: {
+  cfg: FillConfig & { fields?: string[] };
+  fieldOptions?: string[];
+  hint?: string;
+  submitDisabled?: boolean;
+  pos: { left: number; top: number };
+  panelRef?: React.RefObject<HTMLDivElement>;
+  onChange: (patch: Partial<FillConfig & { fields?: string[] }>) => void;
+  onToggleField?: (field: string) => void;
+  onApply: () => void;
+  onClear: () => void;
+  onClose: () => void;
+}) {
+  return createPortal(
+    <div className="ae-fill-panel" ref={panelRef} style={{ left: pos.left, top: pos.top }}>
+      {fieldOptions && (
+        <div className="ae-fill-row">
+          <div className="ae-fill-label">要填充的模板</div>
+          <div className="ae-fill-opts">
+            {fieldOptions.map((field) => {
+              const picked = (cfg.fields ?? []).includes(field);
+              return (
+                <button
+                  key={field}
+                  type="button"
+                  className={`ae-fill-opt${picked ? ' is-active' : ''}`}
+                  onClick={() => {
+                    if (onToggleField) {
+                      onToggleField(field);
+                      return;
+                    }
+                    const current = cfg.fields ?? [];
+                    onChange({ fields: picked ? current.filter((f) => f !== field) : [...current, field] });
+                  }}
+                >
+                  <span className="ae-fill-check" aria-hidden="true" />
+                  {field}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      <div className="ae-fill-row">
+        <div className="ae-fill-label">填充方式</div>
+        <div className="ae-fill-opts">
+          <button type="button" className={`ae-fill-opt${cfg.mode === 'nth' ? ' is-active' : ''}`} onClick={() => onChange({ mode: 'nth' })}>
+            <span className="ae-fill-radio" aria-hidden="true" />
+            指定第 n 项
+          </button>
+          <button type="button" className={`ae-fill-opt${cfg.mode === 'random' ? ' is-active' : ''}`} onClick={() => onChange({ mode: 'random' })}>
+            <span className="ae-fill-radio" aria-hidden="true" />
+            随机填充
+          </button>
+        </div>
+      </div>
+      {cfg.mode === 'nth' && (
+        <>
+          <div className="ae-fill-row">
+            <div className="ae-fill-label">第几项</div>
+            <div className="ae-fill-nth">
+              <span>第</span>
+              <input
+                className="ae-fill-input"
+                type="number"
+                min={1}
+                value={cfg.nth}
+                placeholder="如 2"
+                onChange={(e) => onChange({ nth: e.target.value.replace(/[^\d]/g, '') })}
+              />
+              <span>项</span>
+            </div>
+          </div>
+          <div className="ae-fill-row">
+            <div className="ae-fill-label">第 n 项不存在时</div>
+            <div className="ae-fill-opts">
+              {fillMissingOptions.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={`ae-fill-opt${cfg.missing === opt.id ? ' is-active' : ''}`}
+                  onClick={() => onChange({ missing: opt.id })}
+                >
+                  <span className="ae-fill-radio" aria-hidden="true" />
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+      <div className={`ae-fill-hint${hint ? '' : ' is-empty'}`}>{hint || ''}</div>
+      <div className="ae-fill-foot">
+        <button type="button" className="ae-fill-clear" onClick={onClear}>一键清空</button>
+        <button type="button" className="ae-fill-cancel" onClick={onClose}>取消</button>
+        <button type="button" className="ae-fill-submit" disabled={submitDisabled} onClick={onApply}>快速填充</button>
+      </div>
+    </div>,
+    document.body,
+  );
+}
 
 // ===== 商品价格 =====
 type PriceMode = 'unit' | 'formula' | 'auto_seller' | 'reverse_current' | 'custom' | 'pricing_strategy';
@@ -575,6 +715,7 @@ const categoryLeafPaths: string[][] = (() => {
 const keywordModes = ['AI生成关键词', '覆盖关键词', '替换关键词', '新增关键词'];
 const featureModes = ['AI生成短描', '免费生成短描', '覆盖短描', '替换短描', '新增短描'];
 const MAX_KEYWORD_TEXTS = 3;
+const MAX_FEATURE_TEXTS = 5;
 const COVER_FEATURE_MODE = '覆盖短描';
 const REPLACE_FEATURE_MODE = '替换短描';
 const APPEND_FEATURE_MODE = '新增短描';
@@ -718,8 +859,10 @@ const detailAppendModes = ['自定义文本', '随机字符', '主货号', '店�
 const detailImageScopes = ['主图', 'SKU图', '自定义图片'];
 const MAX_FIND_ROWS = 5;
 
-// ===== 图片操作栏目（转白底 / 去水印 / 加水印）=====
+// ===== 图片操作栏目（裁剪缩放 / 转白底 / 去水印 / 加水印）=====
 const imageOps: { id: string; label: string; tip?: string }[] = [
+  { id: 'resize', label: '裁剪缩放' },
+  { id: 'repair-clarity', label: '修复清晰度', tip: '每处理1张图片消耗xx算力' },
   { id: 'white-bg', label: '转白底', tip: '每处理1张图片消耗xx算力' },
   { id: 'remove-watermark', label: '去水印', tip: '每处理1张图片消耗xx算力' },
   { id: 'add-watermark', label: '加水印' },
@@ -727,6 +870,11 @@ const imageOps: { id: string; label: string; tip?: string }[] = [
 ];
 
 const imageScopes = ['主图', '推广图', 'SKU图', '详情图'];
+const resizePresets: { id: string; label: string }[] = [
+  { id: '1000', label: '1000*1000' },
+  { id: '800', label: '800*800' },
+  { id: 'custom', label: '自定义' },
+];
 const removeWmVersions = ['普通版', 'pro版'];
 // 翻译方式沿用「批量美图」的两种口径
 const imageTranslateModes = [
@@ -1265,7 +1413,7 @@ function WatermarkCard({ config, onConfigChange, templateId, onPickTemplate }: {
 }
 
 // ===== Row component =====
-function FormRow({ label, labelTip, checked, onCheck, children, last, disabled, flush, bodyClass, annotationId, labelTop }: {
+function FormRow({ label, labelTip, checked, onCheck, children, last, disabled, flush, bodyClass, rowClass, annotationId, labelTop }: {
   label: string;
   labelTip?: string;
   checked?: boolean;
@@ -1275,12 +1423,13 @@ function FormRow({ label, labelTip, checked, onCheck, children, last, disabled, 
   disabled?: boolean;
   flush?: boolean;
   bodyClass?: string;
+  rowClass?: string;
   annotationId?: string;
   labelTop?: boolean;
 }) {
   return (
     <div
-      className={`ae-row${last ? ' ae-row-last' : ''}${disabled ? ' is-disabled' : ''}${flush ? ' is-flush' : ''}${labelTip ? ' has-label-tip' : ''}${labelTop ? ' has-label-top' : ''}`}
+      className={`ae-row${last ? ' ae-row-last' : ''}${disabled ? ' is-disabled' : ''}${flush ? ' is-flush' : ''}${labelTip ? ' has-label-tip' : ''}${labelTop ? ' has-label-top' : ''}${rowClass ? ' ' + rowClass : ''}`}
     >
       <div className="ae-row-label" data-annotation-id={annotationId}>
         <label className="ae-checkbox">
@@ -1654,6 +1803,34 @@ export default function AutoEditDialog() {
     const timer = window.setTimeout(() => setToast(''), 2000);
     return () => window.clearTimeout(timer);
   }, [toast]);
+
+  // 标注运行时默认落在弹窗遮罩下面，这里把标注层提到最上层，保证标注点可见
+  useEffect(() => {
+    let stopped = false;
+    let timer: number | undefined;
+    const apply = () => {
+      const host = document.getElementById('__axhub_annotation_host__');
+      const root = host?.shadowRoot;
+      if (!root) return false;
+      if (root.querySelector('style[data-annotation-zfix]')) return true;
+      const style = document.createElement('style');
+      style.setAttribute('data-annotation-zfix', '');
+      style.textContent = '#__axhub_annotation_overlay__ { z-index: 2147483647 !important; }';
+      root.appendChild(style);
+      return true;
+    };
+    if (!apply()) {
+      timer = window.setInterval(() => {
+        if (stopped || apply()) {
+          if (timer) window.clearInterval(timer);
+        }
+      }, 200);
+    }
+    return () => {
+      stopped = true;
+      if (timer) window.clearInterval(timer);
+    };
+  }, []);
   const [sampleAtPos3, setSampleAtPos3] = useState(true);
   const [appendSample, setAppendSample] = useState(true);
   const pasteTargetRef = useRef<{ kind: 'append' } | null>(null);
@@ -1663,6 +1840,8 @@ export default function AutoEditDialog() {
   const [imageOpScopes, setImageOpScopes] = useState<Record<string, string[]>>({});
   const [removeWmVersion, setRemoveWmVersion] = useState('普通版');
   const [imageTranslateMode, setImageTranslateMode] = useState('full');
+  const [imageResize, setImageResize] = useState({ preset: '800', width: 800, height: 800 });
+  const [resizeMenuOpen, setResizeMenuOpen] = useState(false);
 
   const toggleImageOpRow = (id: string) =>
     setImageOpChecked((prev) => {
@@ -1818,6 +1997,132 @@ export default function AutoEditDialog() {
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [catDialogKind]);
+
+  // ===== 服务/尺码模板：快速填充 =====
+  const [sizeTplValues, setSizeTplValues] = useState<Record<string, string>>({});
+  const [svcTplValues, setSvcTplValues] = useState<Record<string, string>>({});
+  const [sizeFillOpen, setSizeFillOpen] = useState(false);
+  const [svcFillOpen, setSvcFillOpen] = useState(false);
+  const [sizeFillCfg, setSizeFillCfg] = useState<FillConfig>({ mode: 'nth', nth: '1', missing: 'random' });
+  const [svcFillCfg, setSvcFillCfg] = useState<SvcFillConfig>({ fields: ['运费模板'], mode: 'nth', nth: '1', missing: 'random' });
+  const [sizeFillPos, setSizeFillPos] = useState({ left: 0, top: 0 });
+  const [svcFillPos, setSvcFillPos] = useState({ left: 0, top: 0 });
+  const sizeFillRef = useRef<HTMLDivElement>(null);
+  const svcFillRef = useRef<HTMLDivElement>(null);
+  const sizePanelRef = useRef<HTMLDivElement>(null);
+  const svcPanelRef = useRef<HTMLDivElement>(null);
+
+  const anchorPos = (el: HTMLElement | null, panelEl?: HTMLElement | null) => {
+    const rect = el?.getBoundingClientRect();
+    if (!rect) return { left: 0, top: 0 };
+    const h = panelEl?.offsetHeight ?? 320;
+    const spaceBelow = window.innerHeight - rect.bottom - 8;
+    const top = spaceBelow >= h
+      ? rect.bottom + 8
+      : Math.max(8, Math.min(rect.top - h - 8, window.innerHeight - h - 8));
+    return { left: Math.max(8, Math.min(rect.left, window.innerWidth - 370)), top };
+  };
+
+  const toggleSizeFill = () => {
+    if (sizeFillOpen) {
+      setSizeFillOpen(false);
+      return;
+    }
+    setSizeFillPos(anchorPos(sizeFillRef.current));
+    setSvcFillOpen(false);
+    setSizeFillOpen(true);
+  };
+
+  const toggleSvcFill = () => {
+    if (svcFillOpen) {
+      setSvcFillOpen(false);
+      return;
+    }
+    setSvcFillPos(anchorPos(svcFillRef.current));
+    setSizeFillOpen(false);
+    setSvcFillOpen(true);
+  };
+
+  const applySizeFill = () => {
+    const next: Record<string, string> = {};
+    sizeTplRows.forEach((row) => {
+      const value = pickFillValue(sizeTplOptions, sizeFillCfg);
+      if (value) next[row.id] = value;
+    });
+    setSizeTplValues(next);
+    setServiceChecked((prev) => ({ ...prev, size: true }));
+    setSizeFillOpen(false);
+    setToast('已填充尺码模板');
+  };
+
+  const toggleSvcField = (field: string) => {
+    setSvcFillCfg((prev) => {
+      const has = prev.fields.includes(field);
+      return { ...prev, fields: has ? prev.fields.filter((f) => f !== field) : [...prev.fields, field] };
+    });
+  };
+
+  const applySvcFill = () => {
+    const fields = svcFillCfg.fields;
+    if (!fields.length) return;
+    const next = { ...svcTplValues };
+    serviceTplRows.forEach((row) => {
+      fields.forEach((field) => {
+        const key = `${row.id}|${field}`;
+        const value = pickFillValue(serviceTplOptions[field] ?? [], svcFillCfg);
+        if (value) next[key] = value;
+        else delete next[key];
+      });
+    });
+    setSvcTplValues(next);
+    setServiceChecked((prev) => ({ ...prev, tpl: true }));
+    setSvcFillOpen(false);
+    setToast(`已填充${fields.join('、')}`);
+  };
+
+  useEffect(() => {
+    if (!sizeFillOpen && !svcFillOpen) return;
+    const onDown = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (
+        sizeFillRef.current?.contains(target) ||
+        svcFillRef.current?.contains(target) ||
+        sizePanelRef.current?.contains(target) ||
+        svcPanelRef.current?.contains(target)
+      ) return;
+      setSizeFillOpen(false);
+      setSvcFillOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setSizeFillOpen(false);
+        setSvcFillOpen(false);
+      }
+    };
+    const reposition = () => {
+      if (sizeFillOpen) setSizeFillPos(anchorPos(sizeFillRef.current, sizePanelRef.current));
+      if (svcFillOpen) setSvcFillPos(anchorPos(svcFillRef.current, svcPanelRef.current));
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('scroll', reposition, true);
+    window.addEventListener('resize', reposition);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('scroll', reposition, true);
+      window.removeEventListener('resize', reposition);
+    };
+  }, [sizeFillOpen, svcFillOpen]);
+
+  useEffect(() => {
+    const el = sizeFillOpen ? sizePanelRef.current : svcFillOpen ? svcPanelRef.current : null;
+    const h = el?.offsetHeight;
+    if (!h) return;
+    const maxTop = Math.max(8, window.innerHeight - h - 8);
+    if (sizeFillOpen) setSizeFillPos((p) => (p.top > maxTop ? { ...p, top: maxTop } : p));
+    if (svcFillOpen) setSvcFillPos((p) => (p.top > maxTop ? { ...p, top: maxTop } : p));
+  }, [sizeFillOpen, svcFillOpen]);
 
   // ===== SKU信息 =====
   const [skuChecked, setSkuChecked] = useState<Record<string, boolean>>({});
@@ -2198,9 +2503,11 @@ export default function AutoEditDialog() {
     }
   };
 
-  const addFeatureText = () => setFeatureTexts((prev) => [...prev, '']);
+  const addFeatureText = () =>
+    setFeatureTexts((prev) => (prev.length >= MAX_FEATURE_TEXTS ? prev : [...prev, '']));
 
-  const addCoverFeatureText = () => setCoverFeatureTexts((prev) => [...prev, '']);
+  const addCoverFeatureText = () =>
+    setCoverFeatureTexts((prev) => (prev.length >= MAX_FEATURE_TEXTS ? prev : [...prev, '']));
 
   const removeCoverFeatureText = (index: number) =>
     setCoverFeatureTexts((prev) => prev.filter((_, i) => i !== index));
@@ -2209,7 +2516,9 @@ export default function AutoEditDialog() {
     setCoverFeatureTexts((prev) => prev.map((v, i) => (i === index ? value : v)));
 
   const addReplaceFeatureRow = () =>
-    setReplaceFeatureRows((prev) => [...prev, { find: '', replace: '' }]);
+    setReplaceFeatureRows((prev) =>
+      prev.length >= MAX_FEATURE_TEXTS ? prev : [...prev, { find: '', replace: '' }],
+    );
 
   const removeReplaceFeatureRow = (index: number) =>
     setReplaceFeatureRows((prev) => prev.filter((_, i) => i !== index));
@@ -2972,9 +3281,11 @@ export default function AutoEditDialog() {
                       </button>
                     </div>
                   ))}
-                  <button className="ae-text-add" type="button" onClick={addCoverFeatureText}>
-                    <PlusIcon /> 增加短描
-                  </button>
+                  {coverFeatureTexts.length < MAX_FEATURE_TEXTS && (
+                    <button className="ae-text-add" type="button" onClick={addCoverFeatureText}>
+                      <PlusIcon /> 增加短描
+                    </button>
+                  )}
                 </div>
               )}
               {featureMode === REPLACE_FEATURE_MODE && (
@@ -3015,9 +3326,11 @@ export default function AutoEditDialog() {
                       </button>
                     </div>
                   ))}
-                  <button className="ae-text-add" type="button" onClick={addReplaceFeatureRow}>
-                    <PlusIcon /> 替换短描
-                  </button>
+                  {replaceFeatureRows.length < MAX_FEATURE_TEXTS && (
+                    <button className="ae-text-add" type="button" onClick={addReplaceFeatureRow}>
+                      <PlusIcon /> 替换短描
+                    </button>
+                  )}
                 </div>
               )}
               {featureMode === APPEND_FEATURE_MODE && (
@@ -3047,9 +3360,11 @@ export default function AutoEditDialog() {
                       )}
                     </div>
                   ))}
-                  <button className="ae-text-add" type="button" onClick={addFeatureText}>
-                    <PlusIcon /> 添加短描
-                  </button>
+                  {featureTexts.length < MAX_FEATURE_TEXTS && (
+                    <button className="ae-text-add" type="button" onClick={addFeatureText}>
+                      <PlusIcon /> 添加短描
+                    </button>
+                  )}
                 </div>
               )}
             </FormRow>
@@ -3106,7 +3421,7 @@ export default function AutoEditDialog() {
                 </div>
               </div>
               <div className="ae-weight-tier" data-annotation-id="basic-weight-tier-config">
-                <div className="ae-weight-tier-head">
+                <div className="ae-weight-tier-side">
                   <label className="ae-checkbox" data-annotation-id="basic-weight-tier-toggle">
                     <input
                       type="checkbox"
@@ -3120,6 +3435,8 @@ export default function AutoEditDialog() {
                     <span className="ae-checkbox-mask" />
                     <span className="ae-weight-tier-title">阶梯重量</span>
                   </label>
+                </div>
+                <div className="ae-weight-tier-body">
                   {weightTierChecked && (
                     <div className="ae-radio-group ae-weight-tier-mode">
                       <label className="ae-radio">
@@ -3150,8 +3467,7 @@ export default function AutoEditDialog() {
                       </label>
                     </div>
                   )}
-                </div>
-                {weightTierChecked && weightTierEnabled && (
+                  {weightTierChecked && weightTierEnabled && (
                   <>
                     <div className="ae-weight-tier-row">
                       <span className="ae-weight-tier-label">
@@ -3204,6 +3520,7 @@ export default function AutoEditDialog() {
                     ) : null}
                   </>
                 )}
+                </div>
               </div>
             </FormRow>
 
@@ -3671,6 +3988,7 @@ export default function AutoEditDialog() {
                   labelTip={op.tip}
                   checked={on}
                   onCheck={() => toggleImageOpRow(op.id)}
+                  rowClass={op.id === 'resize' ? 'ae-row--open-menu' : undefined}
                   annotationId={isLastOp ? 'image-op-pipeline' : `image-${op.id}-row`}
                 >
                   <div className="ae-scope-group">
@@ -3686,6 +4004,92 @@ export default function AutoEditDialog() {
                       </label>
                     ))}
                   </div>
+
+                  {op.id === 'resize' && scopes.length > 0 && (
+                    <div className="ae-resize-card">
+                      <div className="ae-resize-row">
+                        <span className="ae-resize-label">大小</span>
+                        <div
+                          className="ae-dropdown ae-resize-dropdown"
+                          onClick={() => setResizeMenuOpen((v) => !v)}
+                        >
+                          <span className="ae-dropdown-value">
+                            {resizePresets.find((preset) => preset.id === imageResize.preset)?.label ?? '自定义'}
+                          </span>
+                          <ChevronDown />
+                          {resizeMenuOpen && (
+                            <div className="ae-resize-menu" onClick={(e) => e.stopPropagation()}>
+                              {resizePresets.map((preset) => (
+                                <div
+                                  key={preset.id}
+                                  className={`ae-resize-menu-item${imageResize.preset === preset.id ? ' is-active' : ''}`}
+                                  onClick={() => {
+                                    setResizeMenuOpen(false);
+                                    if (preset.id === 'custom') {
+                                      setImageResize((prev) => ({ ...prev, preset: preset.id }));
+                                    } else {
+                                      const size = Number(preset.id);
+                                      setImageResize({ preset: preset.id, width: size, height: size });
+                                    }
+                                  }}
+                                >
+                                  {preset.label}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <div className="ae-resize-row">
+                        <span className="ae-resize-label">宽度</span>
+                        <input
+                          className="ae-resize-input"
+                          type="number"
+                          min={1}
+                          max={5000}
+                          value={imageResize.width}
+                          onChange={(e) => {
+                            const width = Number(e.target.value);
+                            setImageResize((prev) => ({
+                              ...prev,
+                              width,
+                              preset:
+                                width === 1000 && prev.height === 1000
+                                  ? '1000'
+                                  : width === 800 && prev.height === 800
+                                    ? '800'
+                                    : 'custom',
+                            }));
+                          }}
+                        />
+                        <span className="ae-resize-unit">px</span>
+                      </div>
+                      <div className="ae-resize-row">
+                        <span className="ae-resize-label">高度</span>
+                        <input
+                          className="ae-resize-input"
+                          type="number"
+                          min={1}
+                          max={5000}
+                          value={imageResize.height}
+                          onChange={(e) => {
+                            const height = Number(e.target.value);
+                            setImageResize((prev) => ({
+                              ...prev,
+                              height,
+                              preset:
+                                height === 1000 && prev.width === 1000
+                                  ? '1000'
+                                  : height === 800 && prev.width === 800
+                                    ? '800'
+                                    : 'custom',
+                            }));
+                          }}
+                        />
+                        <span className="ae-resize-unit">px</span>
+                      </div>
+                    </div>
+                  )}
 
                   {op.id === 'remove-watermark' && scopes.length > 0 && (
                     <div className="ae-rmw-version">
@@ -4075,6 +4479,38 @@ export default function AutoEditDialog() {
               </FormRow>
 
               <FormRow label="服务模板" checked={!!serviceChecked.tpl} onCheck={() => toggleServiceRow('tpl')} bodyClass="ae-svc-body" annotationId="service-tpl-row">
+                <div className="ae-fill-bar">
+                  <div className="ae-fill-wrap" ref={svcFillRef}>
+                    <button className={`ae-fill-trigger${svcFillOpen ? ' is-open' : ''}`} type="button" onClick={toggleSvcFill}>
+                      快速填充
+                      <ChevronDown size={12} />
+                    </button>
+                    {svcFillOpen && (
+                      <TemplateFillPanel
+                        cfg={svcFillCfg}
+                        pos={svcFillPos}
+                        panelRef={svcPanelRef}
+                        fieldOptions={serviceFields}
+                        onToggleField={toggleSvcField}
+                        onChange={(patch) => setSvcFillCfg((prev) => ({ ...prev, ...patch }))}
+                        onApply={applySvcFill}
+                        onClear={() => {
+                          setSvcTplValues({});
+                          setToast('已清空服务模板');
+                        }}
+                        onClose={() => setSvcFillOpen(false)}
+                        submitDisabled={svcFillCfg.fields.length === 0 || (svcFillCfg.mode === 'nth' && Number(svcFillCfg.nth) < 1)}
+                        hint={
+                          svcFillCfg.fields.length === 0
+                            ? '请先选择要填充的模板'
+                            : svcFillCfg.mode === 'nth' && Number(svcFillCfg.nth) < 1
+                              ? '请输入第几项'
+                              : ''
+                        }
+                      />
+                    )}
+                  </div>
+                </div>
                 <div className="ae-svc-list">
                   {serviceTplRows.map((row) => (
                     <div className="ae-svc-item" key={row.id}>
@@ -4083,7 +4519,9 @@ export default function AutoEditDialog() {
                         <div className="ae-svc-field" key={field}>
                           <span className="ae-svc-label">{field}</span>
                           <div className="ae-svc-select">
-                            <span>{`请选择${field}`}</span>
+                            <span className={svcTplValues[`${row.id}|${field}`] ? 'ae-svc-selected' : ''}>
+                              {svcTplValues[`${row.id}|${field}`] || `请选择${field}`}
+                            </span>
                             <ChevronDown />
                           </div>
                         </div>
@@ -4095,18 +4533,46 @@ export default function AutoEditDialog() {
               </FormRow>
 
               <FormRow label="尺码模板" checked={!!serviceChecked.size} onCheck={() => toggleServiceRow('size')} last bodyClass="ae-svc-body" annotationId="service-size-row">
-                <div className="ae-svc-list">
+                <div className="ae-svc-list" data-annotation-id="service-size-list-body">
+                  <div className="ae-size-sync-all">
+                    <div className="ae-fill-wrap" ref={sizeFillRef}>
+                      <button className={`ae-fill-trigger${sizeFillOpen ? ' is-open' : ''}`} type="button" onClick={toggleSizeFill}>
+                        快速填充
+                        <ChevronDown size={12} />
+                      </button>
+                      {sizeFillOpen && (
+                        <TemplateFillPanel
+                          cfg={sizeFillCfg}
+                          pos={sizeFillPos}
+                          panelRef={sizePanelRef}
+                          onChange={(patch) => setSizeFillCfg((prev) => ({ ...prev, ...patch }))}
+                          onApply={applySizeFill}
+                          onClear={() => {
+                            setSizeTplValues({});
+                            setToast('已清空尺码模板');
+                          }}
+                          onClose={() => setSizeFillOpen(false)}
+                          submitDisabled={sizeFillCfg.mode === 'nth' && Number(sizeFillCfg.nth) < 1}
+                          hint={sizeFillCfg.mode === 'nth' && Number(sizeFillCfg.nth) < 1 ? '请输入第几项' : ''}
+                        />
+                      )}
+                    </div>
+                    <button className="ae-sync-btn" type="button" onClick={() => setToast('已同步全部尺码模板')}>一键同步所有</button>
+                  </div>
                   {sizeTplRows.map((row) => (
-                    <div className="ae-svc-item" key={row.id}>
-                      <span className="ae-svc-name" title={row.name}>{row.name}</span>
-                      <div className="ae-svc-field ae-svc-field--size">
+                    <div className="ae-svc-item ae-svc-item--size-list" key={row.id}>
+                      <span className="ae-svc-name ae-size-store-name" title={row.name}>{row.name}</span>
+                      <span className="ae-size-category" title={row.category}>{row.category}</span>
+                      <div className="ae-svc-field ae-svc-field--size-list">
                         <span className="ae-svc-label">尺码模板</span>
                         <div className="ae-svc-select">
-                          <span>请选择尺码模板</span>
+                          <span className={sizeTplValues[row.id] ? 'ae-svc-selected' : ''}>
+                            {sizeTplValues[row.id] || '请选择尺码模板'}
+                          </span>
                           <ChevronDown />
                         </div>
                       </div>
-                      <button className="ae-sync-btn" type="button" onClick={() => openCatDialog('size')}>同步</button>
+                      <button className="ae-sync-btn" type="button" onClick={() => setToast('同步尺码模板成功')}>同步</button>
                     </div>
                   ))}
                 </div>

@@ -48,6 +48,13 @@ const VIEW_SEARCH_PLACEHOLDER: Record<AdViewKey, string> = {
   word: '搜索成单词',
 };
 
+const VIEW_ANNOTATION_IDS: Record<AdViewKey, string> = {
+  store: 'hd-sd-ad-view-store',
+  item: 'hd-sd-ad-view-item',
+  plan: 'hd-sd-ad-view-plan',
+  word: 'hd-sd-ad-view-word',
+};
+
 interface AdStoreRow {
   storeId: number;
   storeName: string;
@@ -222,46 +229,6 @@ export function AdMultiViewTable({
     return map;
   }, [view, pageRows, adRows, from, to, trendMetric, exclusionEnabled, configs]);
 
-  const storeTotals = useMemo(() => {
-    const acc = storeRows.reduce(
-      (sum, row) => ({ adCost: sum.adCost + row.adCost, adGmv: sum.adGmv + row.adGmv, storeGmv: sum.storeGmv + row.storeGmv }),
-      { adCost: 0, adGmv: 0, storeGmv: 0 },
-    );
-    return {
-      ...acc,
-      adRatio: acc.storeGmv > 0 ? acc.adGmv / acc.storeGmv : null,
-      roas: acc.adCost > 0 ? acc.adGmv / acc.adCost : null,
-    };
-  }, [storeRows]);
-
-  const wordTotals = useMemo(() => {
-    const orderIds = new Set<string>();
-    const itemCodes = new Set<string>();
-    let gmv = 0;
-    const list = view === 'word' ? (rows as WordRow[]) : [];
-    list.forEach((row) => {
-      gmv += row.gmv;
-      row.orders.forEach((order) => {
-        orderIds.add(order.orderNo);
-        order.items.forEach((item) => itemCodes.add(item.code));
-      });
-    });
-    return { orderCount: orderIds.size, gmv, itemCount: itemCodes.size };
-  }, [view, rows]);
-
-  const itemTotals = useMemo(() => {
-    const list = view === 'item' ? (rows as ItemRow[]) : [];
-    const acc = list.reduce(
-      (sum, row) => ({ cost: sum.cost + row.cost, gmv: sum.gmv + row.gmv, productGmv: sum.productGmv + row.productGmv }),
-      { cost: 0, gmv: 0, productGmv: 0 },
-    );
-    return {
-      ...acc,
-      adRatio: acc.productGmv > 0 ? acc.gmv / acc.productGmv : null,
-      roas: acc.cost > 0 ? acc.gmv / acc.cost : null,
-    };
-  }, [view, rows]);
-
   const itemTrends = useMemo(() => {
     const map = new Map<string, number[]>();
     if (view !== 'item') return map;
@@ -302,15 +269,6 @@ export function AdMultiViewTable({
     return map;
   }, [view, pageRows, activeAdRows, from, to, trendMetric]);
 
-  const planTotals = useMemo(() => {
-    const list = view === 'plan' ? (rows as PlanRow[]) : [];
-    const acc = list.reduce(
-      (sum, row) => ({ cost: sum.cost + row.cost, gmv: sum.gmv + row.gmv, orders: sum.orders + row.orders, click: sum.click + row.click }),
-      { cost: 0, gmv: 0, orders: 0, click: 0 },
-    );
-    return { ...acc, roas: acc.cost > 0 ? acc.gmv / acc.cost : null };
-  }, [view, rows]);
-
   const wordTrends = useMemo(() => {
     const map = new Map<string, number[]>();
     if (view !== 'word') return map;
@@ -348,7 +306,7 @@ export function AdMultiViewTable({
       <div className="hd-l2-card-head">
         <div className="hd-table-tabs">
           {VIEWS.map((item) => (
-            <button type="button" key={item.key} className={`hd-table-tab${view === item.key ? ' is-active' : ''}`} onClick={() => switchView(item.key)}>
+            <button type="button" key={item.key} className={`hd-table-tab${view === item.key ? ' is-active' : ''}`} data-annotation-id={VIEW_ANNOTATION_IDS[item.key]} onClick={() => switchView(item.key)}>
               {item.label}
               <span className="hd-table-tab-count">{counts[item.key]}</span>
             </button>
@@ -424,17 +382,6 @@ export function AdMultiViewTable({
                 </tr>
               ))}
             </tbody>
-            <tfoot>
-              <tr>
-                <td>合计 {storeRows.length} 家店</td>
-                <td />
-                <td className="is-num">{fmtMoney(storeTotals.adCost)}</td>
-                <td className="is-num">{fmtMoney(storeTotals.adGmv)}</td>
-                <td className="is-num">{fmtMoney(storeTotals.storeGmv)}</td>
-                <td className="is-num">{fmtPct(storeTotals.adRatio, 1)}</td>
-                <td className="is-num">{fmtRoas(storeTotals.roas)}</td>
-              </tr>
-            </tfoot>
           </table>
         </div>
       ) : view === 'word' ? (
@@ -482,17 +429,6 @@ export function AdMultiViewTable({
                 </tr>
               ))}
             </tbody>
-            <tfoot>
-              <tr>
-                <td>合计 {(rows as WordRow[]).length} 个成单词</td>
-                <td />
-                <td className="is-num">{fmtMoney(wordTotals.gmv)}</td>
-                <td className="is-num">{fmtInt(wordTotals.orderCount)}</td>
-                <td className="is-num">{fmtInt(wordTotals.itemCount)}</td>
-                <td />
-                <td />
-              </tr>
-            </tfoot>
           </table>
         </div>
       ) : view === 'item' ? (
@@ -545,17 +481,6 @@ export function AdMultiViewTable({
                 </tr>
               ))}
             </tbody>
-            <tfoot>
-              <tr>
-                <td>合计 {(rows as ItemRow[]).length} 个商品</td>
-                <td />
-                <td className="is-num">{fmtMoney(itemTotals.cost)}</td>
-                <td className="is-num">{fmtMoney(itemTotals.gmv)}</td>
-                <td className="is-num">{fmtMoney(itemTotals.productGmv)}</td>
-                <td className="is-num">{fmtPct(itemTotals.adRatio, 1)}</td>
-                <td className="is-num">{fmtRoas(itemTotals.roas)}</td>
-              </tr>
-            </tfoot>
           </table>
         </div>
       ) : (
@@ -590,7 +515,7 @@ export function AdMultiViewTable({
                         <span className="hd-chip">{AD_TYPE_LABEL[row.adType]}</span>
                         <strong>{row.planName || '全店自动'}</strong>
                       </span>
-                      <em>{[row.groupName, row.storeName].filter(Boolean).join(' · ')}</em>
+                      <em>{`广告组：${row.groupName || '-'} · 店铺：${row.storeName}`}</em>
                     </span>
                   </td>
                   <td>
@@ -606,17 +531,6 @@ export function AdMultiViewTable({
                 </tr>
               ))}
             </tbody>
-            <tfoot>
-              <tr>
-                <td>合计 {(rows as PlanRow[]).length} 个计划/广告组</td>
-                <td />
-                <td className="is-num">{fmtMoney(planTotals.cost)}</td>
-                <td className="is-num">{fmtMoney(planTotals.gmv)}</td>
-                <td className="is-num">{fmtInt(planTotals.orders)}</td>
-                <td className="is-num">{fmtInt(planTotals.click)}</td>
-                <td className="is-num">{fmtRoas(planTotals.roas)}</td>
-              </tr>
-            </tfoot>
           </table>
         </div>
       )}

@@ -44,7 +44,7 @@ const DEFAULT_CONFIGS: ExclusionConfig[] = AD_STORES.map((store) => ({
   storeId: store.id,
   excludeLabelIds: store.id === 155 ? [] : ['lbl-supplement'],
   manualOrderNos: [],
-  manualAmount: 0,
+  manualDeductions: [],
 }));
 
 export default function CamelCaptainApp() {
@@ -52,18 +52,14 @@ export default function CamelCaptainApp() {
   const [dialogRequest, setDialogRequest] = useState<DialogRequest>({ dialog: '', token: 0 });
   const dialogToken = useRef(0);
   const dialogPageRef = useRef('');
-  const [lastSync, setLastSync] = useState('2026-10-31 09:12');
-  const [syncing, setSyncing] = useState(false);
   const [configs, setConfigs] = useState<ExclusionConfig[]>(DEFAULT_CONFIGS);
-  const [exclusionEnabled, setExclusionEnabled] = useState(true);
+  const [exclusionEnabled, setExclusionEnabled] = useState(false);
   const [adMetric, setAdMetric] = useState<AdTrendView>('cost');
   const [adBoardTab, setAdBoardTab] = useState('deal');
   const [toast, setToast] = useState('');
-  const syncTimer = useRef<number | null>(null);
   const toastTimer = useRef<number | null>(null);
 
   useEffect(() => () => {
-    if (syncTimer.current) window.clearTimeout(syncTimer.current);
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
   }, []);
 
@@ -102,15 +98,6 @@ export default function CamelCaptainApp() {
     clearAuth();
     setDialogRequest({ dialog: '', token: 0 });
     setPage('login');
-  };
-
-  const handleSync = () => {
-    if (syncing) return;
-    setSyncing(true);
-    syncTimer.current = window.setTimeout(() => {
-      setSyncing(false);
-      setLastSync('刚刚');
-    }, 900);
   };
 
   const showTab = TAB_PAGES.includes(page as TabKey);
@@ -165,9 +152,6 @@ export default function CamelCaptainApp() {
               setConfigs(next);
               showToast('剔除设置已保存');
             }}
-            lastSync={lastSync}
-            syncing={syncing}
-            onSync={handleSync}
             onOpenAd={(metric) => {
               setAdMetric(metric);
               setAdBoardTab('ad');
@@ -188,9 +172,6 @@ export default function CamelCaptainApp() {
               setConfigs(next);
               showToast('剔除设置已保存');
             }}
-            lastSync={lastSync}
-            syncing={syncing}
-            onSync={handleSync}
           />
         ) : null}
 

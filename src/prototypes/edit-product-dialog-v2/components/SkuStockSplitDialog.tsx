@@ -175,7 +175,7 @@ export default function SkuStockSplitDialog({
               <div className="ss-grid ss-grid--row" style={{ gridTemplateColumns: columns }} key={row.row}>
                 <span className="ss-spec">
                   <span className="ss-spec__name">
-                    {row.color} / {row.option}
+                    {[row.color, row.option].filter(Boolean).join(' / ') || '-'}
                   </span>
                   <span className={row.saleStatus === 1 ? 'ss-tag' : 'ss-tag is-off'}>
                     {row.saleStatus === 1 ? '可售' : '不可售'}

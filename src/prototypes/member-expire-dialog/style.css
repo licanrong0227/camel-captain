@@ -1,0 +1,570 @@
+/* ============ 会员到期提醒弹窗（设计基底：camel-captain-erp） ============ */
+
+:root {
+  --med-brand: #ff7d29;
+  --med-brand-hover: #ff9148;
+  --med-brand-active: #d25909;
+  --med-brand-bg: #ffefe5;
+  --med-text: #1d2129;
+  --med-text-2: #4e5969;
+  --med-text-3: #86909c;
+  --med-border: #e5e6eb;
+  --med-border-dark: #c0c5cf;
+  --med-divider: #ebeef5;
+  --med-fill: #f7f8fa;
+  --med-danger: #f44837;
+  --med-warning: #ffa628;
+  --med-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", Helvetica, Arial, sans-serif;
+}
+
+.med-page {
+  position: fixed;
+  inset: 0;
+  font-family: var(--med-font);
+  color: var(--med-text);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+.med-page *,
+.med-page *::before,
+.med-page *::after {
+  box-sizing: border-box;
+}
+
+/* ===== 背景页：顶部导航 ===== */
+.med-backdrop {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: #f0f1f5;
+  overflow: hidden;
+}
+
+.med-navbar {
+  flex: 0 0 50px;
+  height: 50px;
+  display: flex;
+  align-items: center;
+  background: #fff;
+  box-shadow: 3px 4px 4px rgba(0, 21, 41, 0.08);
+}
+
+.med-logo-area {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.med-logo {
+  display: block;
+  width: 150px;
+  height: 50px;
+  object-fit: contain;
+}
+
+.med-nav-divider {
+  padding: 0 10px;
+  font-size: 16px;
+  line-height: 50px;
+  color: #bbb;
+  user-select: none;
+}
+
+.med-nav {
+  display: flex;
+  align-items: center;
+  height: 50px;
+  min-width: 0;
+}
+
+.med-nav-item {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  margin: 9px 4px;
+  padding: 0 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 32px;
+  color: #111;
+  white-space: nowrap;
+}
+
+.med-nav-item.is-active {
+  background: var(--med-brand-bg);
+  color: var(--med-brand);
+  font-weight: 500;
+}
+
+.med-tools {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: 50px;
+  margin-left: auto;
+  padding-right: 16px;
+  color: var(--med-brand);
+}
+
+.med-tool {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 50px;
+  min-width: 38px;
+  padding: 0 8px;
+  font-size: 18px;
+}
+
+.med-tool--task {
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.med-bell-dot {
+  position: absolute;
+  top: 10px;
+  right: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: #f44837;
+  color: #fff;
+  font-size: 10px;
+  line-height: 16px;
+  font-weight: 500;
+}
+
+.med-vip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  margin: 0 8px;
+  padding: 2px 8px;
+  border: 1px solid #fa8c16;
+  border-radius: 10px;
+  background: #fff;
+  color: #fa8c16;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.med-avatar-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 50px;
+  margin-right: 12px;
+  padding: 0 8px;
+}
+
+.med-avatar {
+  display: block;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.med-avatar-caret {
+  position: absolute;
+  top: 50%;
+  right: -4px;
+  transform: translateY(-50%);
+  color: #5a5e66;
+}
+
+/* ===== 背景页：内容骨架 ===== */
+.med-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px 20px;
+  min-height: 0;
+}
+
+.med-crumb {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--med-text-3);
+}
+
+.med-card-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.med-skeleton-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.med-skeleton-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 18px 20px;
+  border-radius: 8px;
+  background: #fff;
+  min-height: 0;
+}
+
+.med-skeleton-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.med-skeleton-chart {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  min-height: 120px;
+  padding-top: 8px;
+}
+
+.med-skeleton-bar {
+  flex: 1;
+  border-radius: 4px 4px 0 0;
+  background: #f2f3f5;
+}
+
+.med-skeleton-line {
+  display: block;
+  height: 12px;
+  border-radius: 3px;
+  background: #f2f3f5;
+}
+
+.med-skeleton-line--label {
+  width: 56%;
+  height: 12px;
+}
+
+.med-skeleton-line--value {
+  width: 76%;
+  height: 22px;
+}
+
+.med-skeleton-line--hint {
+  width: 44%;
+  height: 10px;
+}
+
+.med-skeleton-line--title {
+  width: 160px;
+  height: 16px;
+}
+
+.med-skeleton-pill {
+  width: 120px;
+  height: 26px;
+  border-radius: 4px;
+  background: #f2f3f5;
+}
+
+/* ===== 遮罩与弹窗 ===== */
+.med-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.6);
+  overflow-y: auto;
+}
+
+.med-dialog {
+  display: flex;
+  flex-direction: column;
+  width: 440px;
+  max-width: 100%;
+  margin: auto;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.16);
+  animation: med-dialog-in 0.18s ease-out;
+}
+
+@keyframes med-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.med-head {
+  position: relative;
+  flex: none;
+  padding: 20px 30px 0;
+}
+
+.med-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+  color: var(--med-text);
+}
+
+.med-close {
+  position: absolute;
+  top: 22px;
+  right: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--med-text-3);
+  cursor: pointer;
+}
+
+.med-close:hover {
+  color: var(--med-brand);
+}
+
+.med-close svg {
+  width: 16px;
+  height: 16px;
+}
+
+.med-body {
+  flex: 1;
+  padding: 20px 30px 0;
+}
+
+/* 引导区 */
+.med-lead {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.med-lead-icon {
+  display: inline-flex;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  color: var(--med-warning);
+}
+
+.med-lead.is-urgent .med-lead-icon {
+  color: var(--med-danger);
+}
+
+.med-lead-icon svg {
+  width: 36px;
+  height: 36px;
+}
+
+.med-lead-text {
+  min-width: 0;
+  padding-top: 1px;
+}
+
+.med-lead-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 22px;
+  color: var(--med-text);
+}
+
+.med-lead-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--med-text-3);
+}
+
+/* 信息块 */
+.med-info {
+  margin: 18px 0 0;
+  padding: 2px 16px;
+  border-radius: 4px;
+  background: var(--med-fill);
+}
+
+.med-info-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.med-info-row + .med-info-row {
+  border-top: 1px solid var(--med-divider);
+}
+
+.med-info-row dt {
+  margin: 0;
+  color: var(--med-text-3);
+}
+
+.med-info-row dd {
+  margin: 0;
+  color: var(--med-text);
+}
+
+.med-info-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.med-info-remain {
+  font-weight: 500;
+  color: var(--med-brand);
+}
+
+.med-info-remain.is-urgent {
+  font-weight: 600;
+  color: var(--med-danger);
+}
+
+/* 底部按钮 */
+.med-foot {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
+  padding: 24px 30px 30px;
+}
+
+.med-btn {
+  height: 42px;
+  padding: 0 24px;
+  border: 1px solid var(--med-border);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--med-text);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s, background-color 0.2s;
+}
+
+.med-btn:hover {
+  border-color: var(--med-border-dark);
+}
+
+.med-btn--primary {
+  border-color: var(--med-brand);
+  background: var(--med-brand);
+  color: #fff;
+}
+
+.med-btn--primary:hover {
+  border-color: var(--med-brand-hover);
+  background: var(--med-brand-hover);
+  color: #fff;
+}
+
+.med-btn--primary:active {
+  border-color: var(--med-brand-active);
+  background: var(--med-brand-active);
+}
+
+/* ===== 关闭后的重开入口 ===== */
+.med-reopen {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 10;
+  transform: translate(-50%, -50%);
+  height: 42px;
+  padding: 0 24px;
+  border: 1px solid var(--med-brand);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--med-brand);
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.med-reopen:hover {
+  background: var(--med-brand-bg);
+}
+
+/* ===== 演示用状态切换 ===== */
+.med-demo {
+  position: absolute;
+  left: 50%;
+  bottom: 20px;
+  z-index: 120;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px 4px 12px;
+  border-radius: 16px;
+  background: rgba(29, 33, 41, 0.82);
+  color: #fff;
+  transform: translateX(-50%);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+}
+
+.med-demo-label {
+  margin-right: 6px;
+  font-size: 12px;
+  line-height: 24px;
+  color: rgba(255, 255, 255, 0.72);
+  white-space: nowrap;
+}
+
+.med-demo-item {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 24px;
+  cursor: pointer;
+}
+
+.med-demo-item:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.med-demo-item.is-active {
+  background: var(--med-brand);
+  color: #fff;
+  font-weight: 500;
+}

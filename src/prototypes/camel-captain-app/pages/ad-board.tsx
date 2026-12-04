@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Calendar, Check, ChevronDown, Maximize2, RefreshCw, Search, Settings2 } from 'lucide-react';
+import { Calendar, Check, ChevronDown, Maximize2, Search, Settings2 } from 'lucide-react';
 import {
   accOfProd,
   buildAdKpis,
@@ -18,9 +18,9 @@ import {
   sortByNumber,
   AD_STORE_IDS,
 } from '../data/aggregate';
-import { getDataset, AD_DETAIL_FROM, REPORT_TO, eachDay } from '../data/generate';
+import { getDataset, AD_DETAIL_FROM, REPORT_TO, addDays, eachDay } from '../data/generate';
 import { STORES } from '../data/catalog';
-import { STORE_TABS, STORE_METRIC_MAP, type MetricKey } from '../data/metrics';
+import { OB_RATE_METRIC, STORE_TABS, STORE_METRIC_MAP, type MetricKey } from '../data/metrics';
 import { AD_TYPE_LABEL, AD_TYPE_OPTIONS, COUNTRIES, type AdKpiCard } from '../data/types';
 import {
   AD_KPI_KEYS,
@@ -47,6 +47,7 @@ import { KpiCard } from '../components/KpiCard';
 import { MetricConfigSheet } from '../components/MetricConfigSheet';
 import { Segmented } from '../components/Segmented';
 import { Sheet } from '../components/Sheet';
+import { StoreSyncPending } from '../components/StoreSync';
 import { StoreFilterSheet } from '../components/StoreFilterSheet';
 import { Chart } from '../components/Chart';
 import { LandscapeChart } from '../components/LandscapeChart';
@@ -58,8 +59,6 @@ const DATE_PRESETS = [
   { key: '1', label: '近1天', days: 1 },
   { key: '7', label: '近7天', days: 7 },
   { key: '30', label: '近30天', days: 30 },
-  { key: '60', label: '近60天', days: 60 },
-  { key: '90', label: '近90天', days: 90 },
 ];
 
 const VIEWS: Array<{ key: AdViewKey; label: string }> = [
@@ -137,9 +136,6 @@ export function AdBoardPage({
   onToggleExclusion,
   configs,
   onSaveConfigs,
-  lastSync,
-  syncing,
-  onSync,
 }: {
   dialogRequest: DialogRequest;
   initialMetric: AdTrendView;
@@ -148,9 +144,6 @@ export function AdBoardPage({
   onToggleExclusion: () => void;
   configs: ExclusionConfig[];
   onSaveConfigs: (next: ExclusionConfig[]) => void;
-  lastSync: string;
-  syncing: boolean;
-  onSync: () => void;
 }) {
   const initial = presetRange(30);
   const [storeIds, setStoreIds] = useState<number[]>([]);
@@ -174,10 +167,14 @@ export function AdBoardPage({
   const [storeOpen, setStoreOpen] = useState(false);
   const [dateOpen, setDateOpen] = useState(false);
   const [datePicker, setDatePicker] = useState<'from' | 'to' | null>(null);
+  const [storeSyncing, setStoreSyncing] = useState(true);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setStoreSyncing(false), 2600);
+    return () => window.clearTimeout(timer);
+  }, []);
   const [metricOpen, setMetricOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
   const [exclusionOpen, setExclusionOpen] = useState(false);
-  const [caliberOpen, setCaliberOpen] = useState(false);
   const [storeTrendTarget, setStoreTrendTarget] = useState<{ storeId: number; storeName: string } | null>(null);
   const [storeTrendLandscape, setStoreTrendLandscape] = useState(false);
   const [storeTrendTab, setStoreTrendTab] = useState('deal');
@@ -362,7 +359,6 @@ export function AdBoardPage({
     setMetricOpen(false);
     setSortOpen(false);
     setExclusionOpen(false);
-    setCaliberOpen(false);
     setCountryOpen(false);
     setCompareSortOpen(false);
     setStoreTrendTarget(null);
@@ -392,7 +388,7 @@ export function AdBoardPage({
         setSortOpen(true);
         break;
       case 'caliber':
-        setCaliberOpen(true);
+        setDateOpen(true);
         break;
       case 'exclusion':
         setExclusionOpen(true);
@@ -464,61 +460,6 @@ export function AdBoardPage({
   }, [view, baseRows, sortKey, sortDir]);
 
   const visibleRows = sortedRows.slice(0, visibleCount);
-
-  const viewTotals = useMemo<Array<{ label: string; value: string }>>(() => {
-    if (!sortedRows.length) return [];
-    if (view === 'store') {
-      const list = sortedRows as AdStoreRow[];
-      const adCost = list.reduce((sum, row) => sum + row.adCost, 0);
-      const adGmv = list.reduce((sum, row) => sum + row.adGmv, 0);
-      const storeGmv = list.reduce((sum, row) => sum + row.storeGmv, 0);
-      return [
-        { label: '广告消耗', value: fmtMoney(adCost) },
-        { label: '广告 GMV', value: fmtMoney(adGmv) },
-        { label: '整店 GMV', value: fmtMoney(storeGmv) },
-        { label: '广告 GMV 占比', value: fmtPct(storeGmv > 0 ? adGmv / storeGmv : null) },
-        { label: '投产比', value: fmtRoas(adCost > 0 ? adGmv / adCost : null) },
-      ];
-    }
-    if (view === 'item') {
-      const list = sortedRows as ItemRow[];
-      const cost = list.reduce((sum, row) => sum + row.cost, 0);
-      const gmv = list.reduce((sum, row) => sum + row.gmv, 0);
-      const productGmv = list.reduce((sum, row) => sum + row.productGmv, 0);
-      return [
-        { label: '广告消耗', value: fmtMoney(cost) },
-        { label: '广告 GMV', value: fmtMoney(gmv) },
-        { label: '商品 GMV', value: fmtMoney(productGmv) },
-        { label: '广告 GMV 占比', value: fmtPct(productGmv > 0 ? gmv / productGmv : null) },
-        { label: '投产比', value: fmtRoas(cost > 0 ? gmv / cost : null) },
-      ];
-    }
-    if (view === 'plan') {
-      const list = sortedRows as PlanRow[];
-      const cost = list.reduce((sum, row) => sum + row.cost, 0);
-      const gmv = list.reduce((sum, row) => sum + row.gmv, 0);
-      const orders = list.reduce((sum, row) => sum + row.orders, 0);
-      const click = list.reduce((sum, row) => sum + row.click, 0);
-      return [
-        { label: '广告消耗', value: fmtMoney(cost) },
-        { label: '广告 GMV', value: fmtMoney(gmv) },
-        { label: '广告订单数', value: fmtInt(orders) },
-        { label: '点击量', value: fmtInt(click) },
-        { label: '投产比', value: fmtRoas(cost > 0 ? gmv / cost : null) },
-      ];
-    }
-    const list = sortedRows as WordRow[];
-    const gmv = list.reduce((sum, row) => sum + row.gmv, 0);
-    const orderCount = list.reduce((sum, row) => sum + row.orderCount, 0);
-    const itemCount = list.reduce((sum, row) => sum + row.itemCount, 0);
-    const lastDate = list.reduce((latest, row) => (row.lastDate > latest ? row.lastDate : latest), '');
-    return [
-      { label: '成单 GMV', value: fmtMoney(gmv) },
-      { label: '订单数', value: fmtInt(orderCount) },
-      { label: '涉及商品数', value: fmtInt(itemCount) },
-      { label: '最近成单日', value: lastDate ? lastDate.slice(5).replace('-', '/') : '-' },
-    ];
-  }, [sortedRows, view]);
 
   const filterKey = `${view}|${viewFilter.adType}|${viewFilter.keyword}|${storeIds.join(',')}|${from}|${to}|${exclusionEnabled}`;
   useEffect(() => {
@@ -692,10 +633,9 @@ export function AdBoardPage({
         <div>
           <h1 className="cc-page-title">店铺看板</h1>
         </div>
-        <button type="button" className="cc-sync" disabled={syncing} onClick={onSync}>
-          <RefreshCw size={12} className={syncing ? 'is-spinning' : ''} />
-          <span>{syncing ? '同步中…' : lastSync === '刚刚' ? '刚刚同步' : `最近同步 ${lastSync}`}</span>
-        </button>
+        <span className="cc-sync">
+          {storeSyncing ? <StoreSyncPending /> : `统计期限截至${addDays(REPORT_TO, -1)}`}
+        </span>
       </header>
 
       <div className="cc-scroll" ref={scrollRef}>
@@ -704,29 +644,22 @@ export function AdBoardPage({
             店铺 <strong>{storeIds.length ? storeIds.length : '全部'}</strong>
             <ChevronDown size={13} />
           </button>
-          <button type="button" className="cc-filter-chip" onClick={() => setDateOpen(true)}>
-            {dateLabel}
+          <button
+            type="button"
+            className={`cc-filter-chip${country !== 'TOTAL' ? ' is-active' : ''}`}
+            onClick={() => setCountryOpen(true)}
+          >
+            {COUNTRIES.find((item) => item.id === country)?.name ?? '全部国家'}
             <ChevronDown size={13} />
           </button>
-          {isAdTab ? (
-            <button
-              type="button"
-              className={`cc-filter-chip${exclusionEnabled ? ' is-active' : ''}`}
-              onClick={() => setCaliberOpen(true)}
-            >
-              {exclusionEnabled ? '剔除数据' : '原始数据'}
-              <ChevronDown size={13} />
-            </button>
-          ) : (
-            <button
-              type="button"
-              className={`cc-filter-chip${country !== 'TOTAL' ? ' is-active' : ''}`}
-              onClick={() => setCountryOpen(true)}
-            >
-              {COUNTRIES.find((item) => item.id === country)?.name ?? '全部国家'}
-              <ChevronDown size={13} />
-            </button>
-          )}
+          <button
+            type="button"
+            className={`cc-filter-chip${exclusionEnabled ? ' is-active' : ''}`}
+            onClick={() => setDateOpen(true)}
+          >
+            {dateLabel} · {exclusionEnabled ? '剔除数据' : '原始数据'}
+            <ChevronDown size={13} />
+          </button>
         </div>
 
         <div className="cc-board-tabs-band">
@@ -872,23 +805,6 @@ export function AdBoardPage({
             </button>
           ) : null}
 
-          {viewTotals.length ? (
-            <div className="cc-cmp-total">
-              <div className="cc-cmp-head">
-                <span className="cc-cmp-total-label">合计</span>
-                <span className="cc-section-hint">共 {sortedRows.length} 条 · 按当前筛选</span>
-              </div>
-              <div className="cc-cmp-grid">
-                {viewTotals.map((item) => (
-                  <div className="cc-cmp-metric" key={item.label}>
-                    <span>{item.label}</span>
-                    <strong>{item.value}</strong>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : null}
-
           {sortedRows.length > 0 ? <div className="cc-list-end">已经到底了</div> : null}
         </section>
         </>
@@ -953,7 +869,7 @@ export function AdBoardPage({
             <div className="cc-section-head">
               <span className="cc-section-title">店铺对比</span>
               <div className="cc-cmp-head-actions">
-                <span className="cc-section-hint">共 {storeCompareRows.length} 家 · 合计按已选范围</span>
+                <span className="cc-section-hint">共 {storeCompareRows.length} 家</span>
                 <button type="button" className="cc-sort-btn" onClick={() => setCompareSortOpen(true)}>
                   {compareSortLabel} {compareSortDir === 'desc' ? '↓' : '↑'}
                 </button>
@@ -994,6 +910,12 @@ export function AdBoardPage({
                         <strong>{fmtMetric(metric.format, row.summary[metric.key])}</strong>
                       </div>
                     ))}
+                    {boardTab === 'deal' ? (
+                      <div className="cc-cmp-metric" key={OB_RATE_METRIC.key}>
+                        <span>{OB_RATE_METRIC.label}</span>
+                        <strong>{fmtMetric(OB_RATE_METRIC.format, row.summary[OB_RATE_METRIC.key])}</strong>
+                      </div>
+                    ) : null}
                   </div>
                 </article>
               ))}
@@ -1013,21 +935,6 @@ export function AdBoardPage({
               </button>
             ) : null}
 
-            {storeCompareRows.length ? (
-              <div className="cc-cmp-total">
-                <div className="cc-cmp-head">
-                  <span className="cc-cmp-total-label">合计</span>
-                </div>
-                <div className="cc-cmp-grid">
-                  {storeTab.metrics.map((metric) => (
-                    <div className={`cc-cmp-metric${storeMetricKey === metric.key ? ' is-key' : ''}`} key={metric.key}>
-                      <span>{metric.label}</span>
-                      <strong>{fmtMetric(metric.format, boardSnapshot.summary[metric.key])}</strong>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ) : null}
             {storeCompareRows.length > 0 && compareVisible >= storeCompareRows.length ? (
               <div className="cc-list-end">已经到底了</div>
             ) : null}
@@ -1136,8 +1043,8 @@ export function AdBoardPage({
 
       <Sheet
         open={dateOpen}
-        title="时间"
-        height={620}
+        title="时间与口径"
+        height={640}
         onClose={() => setDateOpen(false)}
         footer={
           <div className="cc-sheet-actions">
@@ -1159,18 +1066,24 @@ export function AdBoardPage({
             </button>
           ))}
         </div>
-        <div className="cc-date-range">
-          <button type="button" className="cc-date-field" onClick={() => setDatePicker('from')}>
-            <span>{customFrom.replace(/-/g, '/')}</span>
-            <Calendar size={15} />
-          </button>
-          <span>至</span>
-          <button type="button" className="cc-date-field" onClick={() => setDatePicker('to')}>
-            <span>{customTo.replace(/-/g, '/')}</span>
-            <Calendar size={15} />
-          </button>
-        </div>
-        {rangeError ? <div className="cc-field-error">{rangeError}</div> : null}
+        <div className="cc-form-label">GMV 口径</div>
+        <Segmented
+          value={exclusionEnabled ? 'exclude' : 'raw'}
+          options={[{ key: 'raw', label: '原始数据' }, { key: 'exclude', label: '剔除数据' }]}
+          onChange={(next) => {
+            if ((next === 'exclude') !== exclusionEnabled) onToggleExclusion();
+          }}
+        />
+        <button
+          type="button"
+          className="cc-text-link cc-inline-link"
+          onClick={() => {
+            setDateOpen(false);
+            setExclusionOpen(true);
+          }}
+        >
+          剔除设置
+        </button>
         <p className="cc-note">广告明细保留 {AD_DETAIL_FROM.replace(/-/g, '/')} 之后的数据，单次查询最长 90 天。</p>
       </Sheet>
 
@@ -1291,34 +1204,6 @@ export function AdBoardPage({
             </button>
           ))}
         </div>
-      </Sheet>
-
-      <Sheet
-        open={caliberOpen}
-        title="数据口径"
-        height={420}
-        onClose={() => setCaliberOpen(false)}
-        footer={<button type="button" className="cc-btn cc-btn--primary" onClick={() => setCaliberOpen(false)}>完成</button>}
-      >
-        <div className="cc-form-label">GMV 口径</div>
-        <Segmented
-          value={exclusionEnabled ? 'exclude' : 'raw'}
-          options={[{ key: 'exclude', label: '剔除数据' }, { key: 'raw', label: '原始数据' }]}
-          onChange={(next) => {
-            if ((next === 'exclude') !== exclusionEnabled) onToggleExclusion();
-          }}
-        />
-        <p className="cc-note">剔除后只影响 GMV 金额类指标，广告消耗、广告 GMV、投产比不变。</p>
-        <button
-          type="button"
-          className="cc-text-link cc-inline-link"
-          onClick={() => {
-            setCaliberOpen(false);
-            setExclusionOpen(true);
-          }}
-        >
-          剔除设置
-        </button>
       </Sheet>
 
       <ExclusionSheet open={exclusionOpen} configs={configs} onSave={onSaveConfigs} onClose={() => setExclusionOpen(false)} />

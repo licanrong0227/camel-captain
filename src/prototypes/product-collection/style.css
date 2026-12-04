@@ -1079,6 +1079,12 @@
   color: var(--pc-text-secondary);
 }
 
+.pc-tag.is-blocked {
+  border-color: #ffd4b8;
+  background: #fff3ea;
+  color: #ff781f;
+}
+
 /* ===== 复选框 ===== */
 .pc-col-check {
   display: flex;
@@ -1748,6 +1754,117 @@
 .pc-dup-settings-link:hover {
   color: #d25909;
   text-decoration: underline;
+}
+
+/* ===== 采集被拦截弹窗 ===== */
+.pc-blk-dialog {
+  width: 520px;
+}
+
+.pc-blk-body {
+  padding: 6px 28px 0;
+}
+
+.pc-blk-alert {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #ffd4b8;
+  border-radius: 4px;
+  background: #fff7f2;
+  font-size: 13px;
+  line-height: 20px;
+  color: #a4400a;
+}
+
+.pc-blk-alert-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ff781f;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  color: #fff;
+}
+
+.pc-blk-list {
+  max-height: 132px;
+  margin-top: 12px;
+  padding: 8px 10px;
+  overflow: auto;
+  border-radius: 4px;
+  background: #f7f8fa;
+}
+
+.pc-blk-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 26px;
+  font-size: 12px;
+  color: #4e5969;
+}
+
+.pc-blk-icon {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+
+.pc-blk-source {
+  flex: 0 0 auto;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 3px;
+  background: #fff1e6;
+  font-size: 11px;
+  line-height: 18px;
+  color: #ff781f;
+}
+
+.pc-blk-link {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pc-blk-next {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 4px;
+  background: #f7f9fc;
+}
+
+.pc-blk-next-label {
+  flex: 0 0 auto;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 3px;
+  background: #e8f3ff;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--pc-blue);
+}
+
+.pc-blk-next p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 22px;
+  color: #303133;
+}
+
+.pc-blk-foot {
+  padding: 24px 28px 24px;
 }
 
 /* ===== 联系我们 ===== */

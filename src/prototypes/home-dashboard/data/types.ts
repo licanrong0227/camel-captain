@@ -219,6 +219,8 @@ export type PunishmentSource = '平台处罚' | '品牌投诉' | '其他第三�
 /** 处罚记录：punish.list.get 为主表，brand.list.get 的 thirdType 落成来源 */
 export interface PunishmentRecord {
   punishId: string;
+  storeId: number;
+  storeName: string;
   source: PunishmentSource;
   punishTypeName: string;
   punishReason: string;
@@ -228,11 +230,16 @@ export interface PunishmentRecord {
   punishStatusName: string;
 }
 
+export interface ManualDeduction {
+  date: string;
+  amount: number;
+}
+
 export interface ExclusionConfig {
   storeId: number;
   excludeLabelIds: string[];
   manualOrderNos: string[];
-  manualAmount: number;
+  manualDeductions: ManualDeduction[];
 }
 
 export interface ExclusionResult {
