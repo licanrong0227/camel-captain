@@ -4,6 +4,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import './style.css';
+import ComputeDetailDialog from '../personal-center-page/ComputeDetailDialog';
 import product1 from './assets/product-1.jpg';
 import product2 from './assets/product-2.jpg';
 import product3 from './assets/product-3.jpg';
@@ -354,6 +355,20 @@ const RIGHTS_GROUPS: RightsGroup[] = [
       { type: 'usage', name: '地址邮编验证', used: 0, total: 0 },
     ],
   },
+  /*
+  // 专用额度：暂不展示，后续可能恢复
+  {
+    title: '专用额度',
+    items: [
+      { type: 'usage', name: '专用店铺', used: 12, total: 20 },
+      { type: 'usage', name: '专用算力', used: 8600, total: 20000 },
+      { type: 'usage', name: '专用商品', used: 860, total: 3000 },
+      { type: 'usage', name: '专用订单', used: 120, total: 800 },
+      { type: 'usage', name: '专用定时刊登', used: 42, total: 500 },
+      { type: 'usage', name: '专用循环刊登', used: 18, total: 300 },
+    ],
+  },
+  */
 ];
 
 const HISTORY_ROWS = [
@@ -1071,6 +1086,7 @@ export default function MemberCenter() {
   const [exchange, setExchange] = useState<Coupon[]>(INITIAL_EXCHANGE);
   const [toast, setToast] = useState('');
   const [confirmCoupon, setConfirmCoupon] = useState<Coupon | null>(null);
+  const [computeDetailOpen, setComputeDetailOpen] = useState(false);
   const [expireDetail, setExpireDetail] = useState<{ name: string; batches: Array<{ date: string; time?: string; amount: number }> } | null>(null);
   const [page, setPage] = useState<'profile' | 'member' | 'distribution'>('profile');
   const [profileTab, setProfileTab] = useState<'basic' | 'password'>('basic');
@@ -1431,7 +1447,7 @@ export default function MemberCenter() {
   };
 
   const openComputeDetail = () => {
-    window.open('/prototypes/personal-center-page', '_blank');
+    setComputeDetailOpen(true);
   };
 
   const pickAvatar = () => {
@@ -2945,6 +2961,10 @@ export default function MemberCenter() {
             </div>
           </div>
         </div>
+      ) : null}
+
+      {computeDetailOpen ? (
+        <ComputeDetailDialog onClose={() => setComputeDetailOpen(false)} />
       ) : null}
 
       {toast ? <div className="mcx-toast">{toast}</div> : null}

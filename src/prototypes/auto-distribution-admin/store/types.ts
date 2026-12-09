@@ -1,5 +1,4 @@
 export type ReviewStatus = 'pending' | 'approved' | 'rejected';
-export type ReviewType = 'create' | 'change';
 export type MemberType = '金牌会员' | '铜牌会员' | '免费会员';
 
 export interface RegisteredTenant {
@@ -16,27 +15,15 @@ export interface RegisteredTenant {
     computeTotal: number;
 }
 
-export interface PendingChange {
-    shops: number;
-    compute: number;
-    remark: string;
-    submittedAt: string;
-}
-
 export interface DistTenant {
     id: string;
     tenantId: string;
-    shops: number;
-    compute: number;
-    usedShops: number;
-    usedCompute: number;
     status: ReviewStatus;
     enabled: boolean;
     remark: string;
     createdAt: string;
     approvedAt?: string;
     pendingReviewId?: string;
-    pendingChange?: PendingChange;
 }
 
 export type ApproverStatus = 'pending' | 'approved' | 'rejected' | 'waiting';
@@ -52,11 +39,6 @@ export interface ReviewRequest {
     id: string;
     recordId: string;
     tenantId: string;
-    type: ReviewType;
-    previousShops: number;
-    previousCompute: number;
-    proposedShops: number;
-    proposedCompute: number;
     status: ReviewStatus;
     applicant: string;
     submittedAt: string;
@@ -137,13 +119,16 @@ export interface FissionItem {
     queued?: boolean;
     retrying?: boolean;
     finishTick?: number;
-    claimed: boolean;
-    merchantId?: string;
-    merchantName?: string;
-    claimedAt?: string;
     published: boolean;
     storeName?: string;
     publishedAt?: string;
+    publisherId?: string;
+    publisherName?: string;
+    publishing?: boolean;
+    publishingAt?: string;
+    publishFailed?: boolean;
+    publishFailReason?: string;
+    publishFailedAt?: string;
     onlineUrl?: string;
 }
 
@@ -156,6 +141,7 @@ export interface FissionConfig {
     count: number;
     autoOnComplete: boolean;
     autoOnLowWaterline: boolean;
+    autoOnPublishFailed: boolean;
     autoTitle: boolean;
     keyword: {
         enabled: boolean;
@@ -184,6 +170,7 @@ export interface FissionConfig {
             enabled: boolean;
             scope: 'all' | 'first';
             features: string[];
+            skuCollage?: boolean;
         };
         sku: {
             enabled: boolean;
@@ -211,6 +198,7 @@ export interface DistState {
     activeBatchId: string | null;
     autoCollect: boolean;
     waterline: number;
+    listingLimit: number;
     fissionConfig: FissionConfig;
     tick: number;
     toast: ToastState | null;

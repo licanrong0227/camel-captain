@@ -3,6 +3,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import './style.css';
 
 import bag1 from './assets/bag-1.jpg';
@@ -480,8 +481,8 @@ const BatchImageWhiteBg: React.FC<BatchImageWhiteBgProps> = ({ embedded = false,
   const [closed, setClosed] = useState(false);
   const [backgrounded, setBackgrounded] = useState(false);
   const [promptOpen, setPromptOpen] = useState(false);
-  const [modeOpen, setModeOpen] = useState(false);
-  const [processMode, setProcessMode] = useState<'inline' | 'background'>('inline');
+  const [stopConfirmOpen, setStopConfirmOpen] = useState(false);
+
   const [submittedOpen, setSubmittedOpen] = useState(false);
   const [taskManagerOpen, setTaskManagerOpen] = useState(false);
   const [versionOpen, setVersionOpen] = useState(false);
@@ -641,6 +642,15 @@ const BatchImageWhiteBg: React.FC<BatchImageWhiteBgProps> = ({ embedded = false,
     return () => window.cancelAnimationFrame(frame);
   }, [activeNav]);
 
+  useEffect(() => {
+    if (!stopConfirmOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setStopConfirmOpen(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [stopConfirmOpen]);
+
   const runProcess = async (entries: ProcessEntry[], nav: NavKey) => {
     if (!entries.length) return;
     abortRef.current = false;
@@ -687,30 +697,40 @@ const BatchImageWhiteBg: React.FC<BatchImageWhiteBgProps> = ({ embedded = false,
     }
   };
 
-  const startProcess = () => {
-    if (processing) return;
-    const entries = collectEntries();
-    if (!entries.length) {
+  const validateProcessInputs = () => {
+    if (!collectEntries().length) {
       showToast('请选择要处理的图片');
-      return;
+      return false;
     }
-    if (activeNav === 'resize') {
-      if (!resize.width || !resize.height) {
-        showToast('请输入宽度和高度');
-        return;
-      }
+    if (activeNav === 'resize' && (!resize.width || !resize.height)) {
+      showToast('请输入宽度和高度');
+      return false;
     }
     if (activeNav === 'addWatermark') {
       if (wm.type === 'text' && !wm.text.trim()) {
         showToast('请输入水印文字');
-        return;
+        return false;
       }
       if (wm.type === 'image' && !wm.imageUrl) {
         showToast('请先上传水印图片');
-        return;
+        return false;
       }
     }
-    setModeOpen(true);
+    return true;
+  };
+
+  const startProcess = () => {
+    if (processing) return;
+    if (!validateProcessInputs()) return;
+    if (activeNav === 'watermark') {
+      setVersionOpen(true);
+      return;
+    }
+    if (activeNav === 'translate') {
+      setTranslateOpen(true);
+      return;
+    }
+    void runProcess(collectEntries(), activeNav);
   };
 
   const markBackgroundTask = () => {
@@ -728,39 +748,16 @@ const BatchImageWhiteBg: React.FC<BatchImageWhiteBgProps> = ({ embedded = false,
     }
   };
 
-  const submitBackground = () => {
-    markBackgroundTask();
-    setBackgrounded(true);
-    setClosed(true);
-    setSubmittedOpen(true);
-  };
-
-  const runSelected = (nav: NavKey) => {
-    if (processMode === 'background') {
-      submitBackground();
-      return;
-    }
-    void runProcess(collectEntries(), nav);
-  };
-
-  const confirmProcessMode = () => {
-    setModeOpen(false);
-    if (activeNav === 'watermark') {
-      setVersionOpen(true);
-      return;
-    }
-    if (activeNav === 'translate') {
-      setTranslateOpen(true);
-      return;
-    }
-    runSelected(activeNav);
-  };
-
   const stopProcess = () => {
     if (stopping) {
       showToast('停止处理中，请等待当前任务处理完成');
       return;
     }
+    setStopConfirmOpen(true);
+  };
+
+  const confirmStop = () => {
+    setStopConfirmOpen(false);
     abortRef.current = true;
     setStopping(true);
   };
@@ -857,10 +854,9 @@ const BatchImageWhiteBg: React.FC<BatchImageWhiteBgProps> = ({ embedded = false,
     setProcessingIds([]);
     setStopping(false);
     setPromptOpen(false);
-    setModeOpen(false);
+    setStopConfirmOpen(false);
     setSubmittedOpen(false);
     setTaskManagerOpen(false);
-    setProcessMode('inline');
     setVersionOpen(false);
     setTranslateOpen(false);
     setTranslateMode('full');
@@ -893,7 +889,7 @@ const BatchImageWhiteBg: React.FC<BatchImageWhiteBgProps> = ({ embedded = false,
 
   const chooseVersion = (version: 'pro' | 'normal') => {
     setVersionOpen(false);
-    runSelected('watermark');
+    void runProcess(collectEntries(), 'watermark');
   };
 
   const openIconPicker = () => {
@@ -941,7 +937,7 @@ const BatchImageWhiteBg: React.FC<BatchImageWhiteBgProps> = ({ embedded = false,
 
   const confirmTranslate = () => {
     setTranslateOpen(false);
-    runSelected('translate');
+    void runProcess(collectEntries(), 'translate');
   };
 
   const previewText =
@@ -1408,59 +1404,6 @@ const BatchImageWhiteBg: React.FC<BatchImageWhiteBgProps> = ({ embedded = false,
           </div>
         )}
 
-        {modeOpen && (
-          <div className="biw-layer biw-layer--prompt">
-            <div className="biw-dialog biw-dialog--prompt" role="dialog" aria-modal="true" aria-label="选择处理方式">
-              <div className="biw-dialog__header">
-                <span className="biw-dialog__title">选择处理方式</span>
-                <button type="button" className="biw-dialog__close" aria-label="关闭" onClick={() => setModeOpen(false)}>
-                  <CloseIcon />
-                </button>
-              </div>
-              <div className="biw-mode-body">
-                <div className="biw-version-tip">
-                  <InfoIcon />
-                  已选 {totalSelected} 张图片，请选择处理方式
-                </div>
-                <label className={`biw-choice${processMode === 'inline' ? ' is-checked' : ''}`}>
-                  <input
-                    type="radio"
-                    name="process-mode"
-                    checked={processMode === 'inline'}
-                    onChange={() => setProcessMode('inline')}
-                  />
-                  <span className="biw-choice-dot" />
-                  <span className="biw-choice-content">
-                    <span className="biw-choice-title">在当前弹窗处理</span>
-                    <span className="biw-choice-desc">处理期间需要停留在当前弹窗，处理完成后确认保存，处理中可随时停止。</span>
-                  </span>
-                </label>
-                <label className={`biw-choice${processMode === 'background' ? ' is-checked' : ''}`}>
-                  <input
-                    type="radio"
-                    name="process-mode"
-                    checked={processMode === 'background'}
-                    onChange={() => setProcessMode('background')}
-                  />
-                  <span className="biw-choice-dot" />
-                  <span className="biw-choice-content">
-                    <span className="biw-choice-title">提交后台处理</span>
-                    <span className="biw-choice-desc">提交后系统会先保存并提交所有图片，<strong className="biw-choice-desc-strong">任务提交后不可停止</strong>，可以关闭弹窗继续编辑商品，在任务管理器中查看处理进度。</span>
-                  </span>
-                </label>
-              </div>
-              <div className="biw-prompt-footer">
-                <button type="button" className="biw-btn biw-btn--cancel" onClick={() => setModeOpen(false)}>
-                  取消
-                </button>
-                <button type="button" className="biw-btn biw-btn--confirm" onClick={confirmProcessMode}>
-                  开始处理
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
         {submittedOpen && (
           <div className="biw-layer biw-layer--prompt">
             <div className="biw-dialog biw-dialog--prompt" role="dialog" aria-modal="true" aria-label="处理任务已提交">
@@ -1723,6 +1666,33 @@ const BatchImageWhiteBg: React.FC<BatchImageWhiteBgProps> = ({ embedded = false,
             <img src={previewSrc} alt="图片预览" />
           </div>
         )}
+
+        {stopConfirmOpen &&
+          createPortal(
+            <div className="tm-confirm-overlay" onClick={() => setStopConfirmOpen(false)}>
+              <div
+                className="tm-confirm"
+                role="dialog"
+                aria-modal="true"
+                aria-label="终止任务确认"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <div className="tm-confirm__title">终止任务</div>
+                <div className="tm-confirm__body">
+                  终止后，还未开始处理的数据将停止处理，正在处理的数据会继续处理，直到处理完成。
+                </div>
+                <div className="tm-confirm__footer">
+                  <button type="button" className="tm-confirm__btn" onClick={() => setStopConfirmOpen(false)}>
+                    取消
+                  </button>
+                  <button type="button" className="tm-confirm__btn is-primary" onClick={confirmStop}>
+                    确定终止
+                  </button>
+                </div>
+              </div>
+            </div>,
+            document.body,
+          )}
 
         {toast && <div className="biw-toast">{toast}</div>}
       </div>

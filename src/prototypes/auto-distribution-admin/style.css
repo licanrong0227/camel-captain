@@ -17,8 +17,8 @@
 }
 
 .ada-page {
-    position: fixed;
-    inset: 0;
+    position: relative;
+    height: 100vh;
     display: flex;
     flex-direction: column;
     background: var(--ada-bg);
@@ -314,6 +314,12 @@
     font-weight: 600;
 }
 
+.ada-head-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
 .ada-muted {
     color: var(--ada-secondary);
     font-size: 12px;
@@ -379,6 +385,135 @@
     height: 32px;
 }
 
+/* ===== 类目级联筛选 ===== */
+.ada-cascader-trigger {
+    display: inline-flex;
+    height: 32px;
+    align-items: center;
+    gap: 6px;
+    padding: 0 11px;
+    border: 1px solid var(--ada-border);
+    border-radius: 4px;
+    background: #fff;
+    color: var(--ada-text);
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.2s;
+}
+
+.ada-cascader-trigger:hover {
+    border-color: #c6e2ff;
+}
+
+.ada-cascader-value {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ada-cascader-clear {
+    color: #b1b3b8;
+    font-size: 13px;
+    line-height: 1;
+    padding: 0 2px;
+}
+
+.ada-cascader-clear:hover {
+    color: #909399;
+}
+
+.ada-cascader-panel {
+    position: fixed;
+    z-index: 2200;
+    padding: 4px 0;
+    border: 1px solid #e4e7ed;
+    border-radius: 4px;
+    background: #fff;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.12);
+}
+
+.ada-cascader-all {
+    display: block;
+    width: 100%;
+    height: 30px;
+    padding: 0 12px;
+    border: 0;
+    background: none;
+    color: var(--ada-text);
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.ada-cascader-all:hover {
+    background: #f5f7fa;
+}
+
+.ada-cascader-all.is-selected {
+    color: var(--ada-primary);
+    font-weight: 500;
+}
+
+.ada-cascader-columns {
+    display: flex;
+    border-top: 1px solid #f0f2f5;
+}
+
+.ada-cascader-column {
+    width: 160px;
+    max-height: 240px;
+    padding: 4px 0;
+    overflow-y: auto;
+    border-right: 1px solid #f0f2f5;
+}
+
+.ada-cascader-column:last-child {
+    border-right: 0;
+}
+
+.ada-cascader-option {
+    display: flex;
+    width: 100%;
+    height: 30px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 0 12px;
+    border: 0;
+    background: none;
+    color: var(--ada-text);
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.ada-cascader-option > span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ada-cascader-option:hover,
+.ada-cascader-option.is-active {
+    background: #f5f7fa;
+}
+
+.ada-cascader-option.is-active {
+    color: var(--ada-primary);
+}
+
+.ada-cascader-option.is-selected {
+    color: var(--ada-primary);
+    font-weight: 500;
+}
+
+.ada-cascader-arrow {
+    flex: none;
+    color: #c0c4cc;
+}
+
 /* ===== 表单控件 ===== */
 .ada-input,
 .ada-select,
@@ -409,6 +544,87 @@
 .ada-select:focus,
 .ada-textarea:focus {
     border-color: var(--ada-primary);
+}
+
+.ada-input[type='number']::-webkit-outer-spin-button,
+.ada-input[type='number']::-webkit-inner-spin-button {
+    margin: 0;
+    -webkit-appearance: none;
+}
+
+.ada-input[type='number'] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+
+.ada-input-adjust {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.ada-input-adjust .ada-input {
+    flex: 1;
+    min-width: 0;
+}
+
+.ada-adjust-btn {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--ada-border);
+    border-radius: 4px;
+    background: #f5f7fa;
+    color: var(--ada-text);
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.ada-adjust-btn:hover {
+    border-color: var(--ada-primary);
+    color: var(--ada-primary);
+}
+
+.ada-adjust-popover {
+    position: fixed;
+    z-index: 2100;
+    width: 292px;
+    padding: 10px 12px;
+    border: 1px solid var(--ada-border-light);
+    border-radius: 6px;
+    background: #fff;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+}
+
+.ada-adjust-popover-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ada-secondary);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.ada-adjust-popover-row .ada-input {
+    flex: 1;
+    min-width: 0;
+}
+
+.ada-adjust-popover-error {
+    margin-top: 6px;
+    color: var(--ada-danger);
+    font-size: 12px;
+}
+
+.ada-adjust-popover-arrow {
+    position: absolute;
+    bottom: -5px;
+    width: 8px;
+    height: 8px;
+    background: #fff;
+    border-right: 1px solid var(--ada-border-light);
+    border-bottom: 1px solid var(--ada-border-light);
+    transform: translateX(-50%) rotate(45deg);
 }
 
 .ada-input::placeholder,
@@ -443,6 +659,19 @@
 .ada-field-label {
     color: var(--ada-text);
     font-size: 13px;
+}
+
+.ada-field-label-split {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.ada-field-used {
+    color: var(--ada-secondary);
+    font-size: 12px;
+    white-space: nowrap;
 }
 
 .ada-required {
@@ -481,6 +710,15 @@
     line-height: 1.7;
 }
 
+.ada-hint-box.is-highlight {
+    background: #fff7e6;
+    color: #d46b08;
+}
+
+.ada-link-note {
+    margin-bottom: 8px;
+}
+
 .ada-hint-box + .ada-inline-actions,
 .ada-hint-box + .ada-btn {
     margin-top: 12px;
@@ -505,6 +743,7 @@
 }
 
 .ada-consume-dialog > .ada-tabs,
+.ada-consume-dialog > .ada-quota-grid,
 .ada-consume-dialog > .ada-consume-summary,
 .ada-consume-dialog > .ada-filter,
 .ada-consume-dialog > .ada-pagination {
@@ -550,8 +789,30 @@
     font-weight: 600;
 }
 
+.ada-consume-dialog > .ada-quota-grid {
+    margin-bottom: 14px;
+}
+
+.ada-quota-card.is-active {
+    border-color: var(--ada-primary);
+    background: #fff;
+    box-shadow: 0 0 0 1px var(--ada-primary) inset;
+}
+
 .ada-danger-text {
     color: var(--ada-danger);
+}
+
+.ada-success-text {
+    color: var(--ada-success);
+}
+
+.ada-table td.ada-danger-text {
+    color: var(--ada-danger);
+}
+
+.ada-table td.ada-success-text {
+    color: var(--ada-success);
 }
 
 .ada-tenant-summary {
@@ -870,6 +1131,39 @@
     flex: none;
     font-size: 12px;
     line-height: 1;
+}
+
+.ada-quota-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.ada-quota-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid var(--ada-border-light);
+    border-radius: 6px;
+    background: #fafafa;
+}
+
+.ada-quota-card.is-clickable {
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+}
+
+.ada-quota-card.is-clickable:hover,
+.ada-quota-card.is-clickable:focus-visible {
+    border-color: var(--ada-primary);
+    background: #fff;
+    outline: none;
+}
+
+.ada-quota-card .ada-usage-head > strong {
+    color: var(--ada-title);
+    font-size: 13px;
 }
 
 .ada-progress {
@@ -1671,6 +1965,20 @@
     margin-bottom: 0;
 }
 
+.ada-diff-arrow {
+    margin-left: 6px;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.ada-diff-arrow.is-up {
+    color: var(--ada-success);
+}
+
+.ada-diff-arrow.is-down {
+    color: var(--ada-danger);
+}
+
 .ada-review-info {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2291,6 +2599,7 @@
     font-weight: 400;
     line-height: 1.6;
     text-align: left;
+    white-space: pre-line;
     white-space: pre-line;
     pointer-events: none;
 }

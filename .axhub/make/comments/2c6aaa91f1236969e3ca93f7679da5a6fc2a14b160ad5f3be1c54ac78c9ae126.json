@@ -6,6 +6,54 @@
     "targetPath": "prototypes/my-order-batch-declare",
     "filePath": ".axhub/make/comments/2c6aaa91f1236969e3ca93f7679da5a6fc2a14b160ad5f3be1c54ac78c9ae126.json"
   },
-  "comments": [],
+  "comments": [
+    {
+      "elementKey": "div_19",
+      "label": "div[data-testid=\"axhub-annotation-1fp2o4g\"]",
+      "locator": {
+        "selectors": [
+          "[data-testid=\"axhub-annotation-1fp2o4g\"]",
+          ".mobd-toolbar",
+          "body > div > div > div > section > div:nth-of-type(1) > div:nth-of-type(1)",
+          "[data-testid=\"axhub-annotation-xr6m6u\"] section > div:nth-of-type(1) > div:nth-of-type(1)"
+        ],
+        "fingerprint": "div|class=mobd-toolbar|text=批量删除查看重复订单导入Pid码刷新Pid码保存申报信息后，如果",
+        "path": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ]
+      },
+      "marker": {
+        "clientX": 580,
+        "clientY": 143,
+        "documentX": 580,
+        "documentY": 143,
+        "xPercent": 30.334728033472803,
+        "y": 143,
+        "isFixed": true,
+        "offsetX": 497.5,
+        "offsetY": 17,
+        "dirtySince": 1796715294334
+      },
+      "id": "09b8bd06-d085-4532-82ee-cdad77a29727",
+      "state": "idle",
+      "comment": "刷新pid",
+      "pageScope": "/prototypes/my-order-batch-declare",
+      "provider": null,
+      "requestId": null,
+      "sessionId": null,
+      "updatedAt": null,
+      "message": null,
+      "code": null,
+      "author": null,
+      "readOnly": false
+    }
+  ],
   "images": []
 }

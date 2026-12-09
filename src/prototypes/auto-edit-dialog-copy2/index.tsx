@@ -289,7 +289,7 @@ const menuItems: MenuItem[] = [
   { id: 'stock', label: '备货信息', count: 1, icon: <MenuBox /> },
   { id: 'custom', label: '定制商品', count: 1, icon: <MenuDoc /> },
   { id: 'pack', label: '包装物流', count: 1, icon: <MenuPkg /> },
-  { id: 'image', label: '图片视频', count: 10, icon: <MenuImg /> },
+  { id: 'image', label: '图片视频', count: 11, icon: <MenuImg /> },
   { id: 'trans', label: '翻译', count: 1, icon: <MenuTrans />, done: true },
   { id: 'source', label: '货源信息', count: 1, icon: <MenuLink /> },
 ];
@@ -1755,6 +1755,7 @@ export default function AutoEditDialog() {
   const [promoChecked, setPromoChecked] = useState(false);
   const [promoMode, setPromoMode] = useState('');
   const [removeSkuChecked, setRemoveSkuChecked] = useState(false);
+  const [removeInvalidChecked, setRemoveInvalidChecked] = useState(true);
   // 视频：上传 / 生成 / 删除；生成视频时下方展开配置卡片
   const [videoMode, setVideoMode] = useState<VideoMode | ''>('');
   const [videoExistMode, setVideoExistMode] = useState('');
@@ -3762,6 +3763,11 @@ export default function AutoEditDialog() {
             {/* 移除sku图片 */}
             <FormRow label="移除sku图片" checked={removeSkuChecked} onCheck={() => setRemoveSkuChecked((v) => !v)}>
               <span className="ae-hint">系统自动替换无需操作，请直接点击确认</span>
+            </FormRow>
+
+            {/* 移除无效图片 */}
+            <FormRow label="移除无效图片" checked={removeInvalidChecked} onCheck={() => setRemoveInvalidChecked((v) => !v)}>
+              <span className="ae-hint">勾选并确定后，所有无法正常请求的图片都将被删除</span>
             </FormRow>
 
             {/* 视频 */}

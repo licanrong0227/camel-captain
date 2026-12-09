@@ -145,6 +145,33 @@ export function buildCategoryPath(category?: string) {
     return categoryPathMap[category || ''] || `其他 > ${category || '商品'}`;
 }
 
+export interface CategoryOption {
+    label: string;
+    children?: CategoryOption[];
+}
+
+function buildCategoryOptions(): CategoryOption[] {
+    const root: CategoryOption[] = [];
+    Object.values(categoryPathMap).forEach((path) => {
+        const parts = path.split(' > ');
+        let level = root;
+        parts.forEach((label, index) => {
+            let node = level.find((item) => item.label === label);
+            if (!node) {
+                node = { label };
+                level.push(node);
+            }
+            if (index < parts.length - 1) {
+                if (!node.children) node.children = [];
+                level = node.children;
+            }
+        });
+    });
+    return root;
+}
+
+export const categoryOptions: CategoryOption[] = buildCategoryOptions();
+
 export function buildCollectedDetail(item: CollectionItem): CollectedDetailData {
     const hash = hashText(item.link);
     const baseHue = item.imageHue ?? hash % 360;

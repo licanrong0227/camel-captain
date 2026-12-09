@@ -83,6 +83,12 @@ function RuleSummary({ config }: { config: FissionConfig }) {
                         主图：{config.image.main.scope === 'all' ? '全部主图' : '仅首图'}（
                         {featuresText(config.image.main.features)}）
                     </span>
+                    {config.image.main.scope === 'first' && (
+                        <span>
+                            规格图随机拼图：
+                            {config.image.main.skuCollage ?? true ? '开启' : '关闭'}
+                        </span>
+                    )}
                     <span>
                         SKU图：
                         {config.image.sku.enabled ? featuresText(config.image.sku.features) : '未开启'}
@@ -378,6 +384,29 @@ function RuleEditor({
                             })
                         }
                     />
+                    {config.image.main.scope === 'first' && (
+                        <div className="ada-toggle-row">
+                            <div className="ada-toggle-row-main">
+                                <div className="ada-toggle-row-title">规格图随机拼图</div>
+                                <div className="ada-toggle-row-desc">
+                                    根据规格数量从拼图模板中选择一个合适的模板。
+                                </div>
+                            </div>
+                            <div className="ada-config-switch-row">
+                                <Switch
+                                    checked={config.image.main.skuCollage ?? true}
+                                    onChange={(value) =>
+                                        update({
+                                            image: {
+                                                ...config.image,
+                                                main: { ...config.image.main, skuCollage: value },
+                                            },
+                                        })
+                                    }
+                                />
+                            </div>
+                        </div>
+                    )}
                 </div>
 
                 <div className="ada-fission-image-row">

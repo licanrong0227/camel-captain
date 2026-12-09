@@ -2,15 +2,57 @@
  * @name 我的订单 - 批处理申报信息
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import './style.css';
 import { AnnotationViewer, type AnnotationSourceDocument } from '@axhub/annotation';
 import annotationSourceDocument from './annotation-source.json';
 import { buildXlsx, downloadBlob, readTableFile } from './xlsx';
+import { HsCodeDialog } from './hs-code-picker';
+import type { HsCode } from './hs-codes';
+import bag1 from './assets/bag-1.jpg';
+import bag2 from './assets/bag-2.jpg';
+import bag3 from './assets/bag-3.jpg';
+import bag4 from './assets/bag-4.jpg';
+import bag5 from './assets/bag-5.jpg';
+import shoe from './assets/product-shoe.jpg';
+import tee from './assets/goods-tee.jpg';
+import goodsBag from './assets/goods-bag.jpg';
+
+type FeatureKey = 'spec' | 'metal' | 'food' | 'full-battery' | 'battery' | 'water';
+
+const FEATURE_OPTIONS: { label: string; value: FeatureKey }[] = [
+  { label: '特货', value: 'spec' },
+  { label: '金属', value: 'metal' },
+  { label: '食物', value: 'food' },
+  { label: '纯电池', value: 'full-battery' },
+  { label: '带电池', value: 'battery' },
+  { label: '液体', value: 'water' },
+];
+
+const FEATURE_LABELS: Record<FeatureKey, string> = FEATURE_OPTIONS.reduce(
+  (acc, item) => ({ ...acc, [item.value]: item.label }),
+  {} as Record<FeatureKey, string>,
+);
+
+const REFRESH_PID_TIP =
+  '保存申报信息后，如果您修改了商品信息或渠道配置中的Pid码，请刷新Pid码并重新保存。按系统规则刷新按Pid码配置中的规则生成，仅开启系统生成时可选。';
+
+type RefreshSource = 'channel' | 'product' | 'system';
+
+const REFRESH_SOURCE_LABELS: Record<RefreshSource, string> = {
+  channel: '渠道',
+  product: '商品',
+  system: '系统规则',
+};
+
+// 系统生成是否开启由 Pid 码配置决定，原型演示态为已开启
+const SYSTEM_GENERATE_ENABLED = true;
 
 type DeclareRow = {
-  seq: number;
+  key: string;
   orderNo: string;
+  channel: string;
   skuId: string;
   productName: string;
   spec: string;
@@ -25,6 +67,11 @@ type DeclareRow = {
   length: string;
   width: string;
   height: string;
+  customCode: string;
+  material: string;
+  use: string;
+  feature: FeatureKey[];
+  img: string;
 };
 
 const PID_TEMPLATE_HEADERS = [
@@ -36,13 +83,11 @@ const PID_TEMPLATE_HEADERS = [
   '商家产品识别码（mPid）',
 ];
 
-const REFRESH_PID_TIP =
-  '保存申报信息后，如果您修改了商品信息或渠道配置中的Pid码，请刷新Pid码并重新保存';
-
 const ROWS: DeclareRow[] = [
   {
-    seq: 1,
+    key: 'r1',
     orderNo: '323171910636',
+    channel: 'DHL',
     skuId: '100235821',
     productName:
       "2026 Top Designer Bag New Classic Croc-Embossed Handbag Lightweight Luxury Simple Shoulder and Crossbody Bag Fashionable Women's Chain Small Square Bag 10A",
@@ -58,10 +103,16 @@ const ROWS: DeclareRow[] = [
     length: '0',
     width: '0',
     height: '0',
+    customCode: '4202210090',
+    material: '真皮',
+    use: '日常使用',
+    feature: ['metal'],
+    img: bag1,
   },
   {
-    seq: 2,
+    key: 'r2',
     orderNo: '323174336292',
+    channel: 'DHLink',
     skuId: '100235822',
     productName:
       'Designer Mens Tracksuits tech fleece Men Hoodies pant sports Pants Jogger suits zipper Thick sportswear sportsuit mens coats winter coat techfleece Man Joggers',
@@ -77,10 +128,16 @@ const ROWS: DeclareRow[] = [
     length: '0',
     width: '0',
     height: '0',
+    customCode: '6110200090',
+    material: '棉',
+    use: '保暖',
+    feature: ['water'],
+    img: tee,
   },
   {
-    seq: 3,
+    key: 'r3',
     orderNo: '323180909559',
+    channel: '',
     skuId: '100235823',
     productName: 'Mens Black Patent Leather Loafers With Triangle Logo Durable And Chunky Sole',
     spec: 'Men-US 7 - EU 40- Foot Length 9.8",China,1black',
@@ -88,25 +145,31 @@ const ROWS: DeclareRow[] = [
     nameCn: '正装鞋',
     qty: '1',
     unitValue: '48.16',
-    nspid: '',
-    spid: '',
+    nspid: 'NS20261003',
+    spid: '6901234567890',
     mpid: 'MP20261003',
     unitWeight: '1.00',
     length: '0',
     width: '0',
     height: '0',
+    customCode: '6403990090',
+    material: '牛皮',
+    use: '日常穿着',
+    feature: [],
+    img: shoe,
   },
   {
-    seq: 4,
-    orderNo: '323188000622',
-    skuId: '100235821',
+    key: 'r4',
+    orderNo: '323171910636',
+    channel: 'DHL',
+    skuId: '100235824',
     productName:
-      "2026 Top Designer Bag New Classic Croc-Embossed Handbag Lightweight Luxury Simple Shoulder and Crossbody Bag Fashionable Women's Chain Small Square Bag 10A",
-    spec: '4#,China,20*11*5cm',
+      '2026 New Small Square Bag Classic Print Shoulder Crossbody Bag Women Chain Bag High Quality Leather Handbag 5A',
+    spec: '5#,China,22*12*6cm',
     nameEn: 'Shoulder Bags',
     nameCn: '单肩包',
     qty: '1',
-    unitValue: '40.00',
+    unitValue: '42.00',
     nspid: '',
     spid: '',
     mpid: '',
@@ -114,10 +177,16 @@ const ROWS: DeclareRow[] = [
     length: '0',
     width: '0',
     height: '0',
+    customCode: '4202210090',
+    material: '真皮',
+    use: '日常使用',
+    feature: ['metal', 'spec'],
+    img: bag4,
   },
   {
-    seq: 5,
+    key: 'r5',
     orderNo: '323196982374',
+    channel: 'DHL',
     skuId: '100235825',
     productName:
       "Men's Print Clogs Slip-on Footbed Mules popular couple's winter closed-toe cork-soled slippers women's Korean-style fashionable outdoor half-slippers",
@@ -133,10 +202,16 @@ const ROWS: DeclareRow[] = [
     length: '0',
     width: '0',
     height: '0',
+    customCode: '6402992900',
+    material: 'EVA',
+    use: '日常穿着',
+    feature: ['battery'],
+    img: shoe,
   },
   {
-    seq: 6,
+    key: 'r6',
     orderNo: '323204879082',
+    channel: 'DHLink',
     skuId: '100235826',
     productName:
       'Womens Black Leather Penny Loafers Gold Metal Buckle Slip On For Office Casual Daily Wear',
@@ -152,10 +227,16 @@ const ROWS: DeclareRow[] = [
     length: '0',
     width: '0',
     height: '0',
+    customCode: '6403990090',
+    material: '牛皮',
+    use: '日常穿着',
+    feature: [],
+    img: shoe,
   },
   {
-    seq: 7,
+    key: 'r7',
     orderNo: '323214218162',
+    channel: '',
     skuId: '100235827',
     productName:
       'CUUS DUUS White Patent Leather Platform Combat Boots Detachable Triangle Metal Logo Pocket Side Zip Lace Up Lug Sole Women Fashion Ankle Boots',
@@ -164,17 +245,23 @@ const ROWS: DeclareRow[] = [
     nameCn: '靴子',
     qty: '1',
     unitValue: '36.50',
-    nspid: '',
-    spid: '',
-    mpid: '',
+    nspid: 'NS20261007',
+    spid: '6909876543210',
+    mpid: 'MP20261007',
     unitWeight: '1.00',
     length: '0',
     width: '0',
     height: '0',
+    customCode: '6403911190',
+    material: '真皮',
+    use: '日常穿着',
+    feature: ['full-battery'],
+    img: shoe,
   },
   {
-    seq: 8,
+    key: 'r8',
     orderNo: '323217591484',
+    channel: 'DHL',
     skuId: '100235828',
     productName:
       '2025 Vintage Pink Mini Bag for Women: Retro Shoulder Bag, Small Crossbody Handbag, Cute Underarm Purse, Elegant Evening Clutch',
@@ -190,10 +277,16 @@ const ROWS: DeclareRow[] = [
     length: '0',
     width: '0',
     height: '0',
+    customCode: '4202210090',
+    material: 'PU',
+    use: '日常使用',
+    feature: [],
+    img: bag2,
   },
   {
-    seq: 9,
+    key: 'r9',
     orderNo: '323218453719',
+    channel: 'DHLink',
     skuId: '100235829',
     productName:
       '5A Mens Jeans 2025 - Black Straight Fit Denim Pants - Retro Casual Streetwear Joggers',
@@ -209,10 +302,16 @@ const ROWS: DeclareRow[] = [
     length: '0',
     width: '0',
     height: '0',
+    customCode: '6203420090',
+    material: '牛仔布',
+    use: '日常穿着',
+    feature: ['water'],
+    img: tee,
   },
   {
-    seq: 10,
+    key: 'r10',
     orderNo: '323226396029',
+    channel: 'DHL',
     skuId: '100235830',
     productName:
       '2026 Designer Leather Crossbody Bags for Women - Oversized Gold Logo Chain Strap, Multi-Color Rectangular Style for Daily, Leisure, and Date Use',
@@ -228,8 +327,40 @@ const ROWS: DeclareRow[] = [
     length: '0',
     width: '0',
     height: '0',
+    customCode: '4202220090',
+    material: 'PU',
+    use: '日常使用',
+    feature: ['spec', 'metal'],
+    img: goodsBag,
   },
 ];
+
+const EN_TO_CN = new Map<string, string>();
+const CN_TO_EN = new Map<string, string>();
+ROWS.forEach((row) => {
+  if (row.nameEn && row.nameCn) {
+    if (!EN_TO_CN.has(row.nameEn)) EN_TO_CN.set(row.nameEn, row.nameCn);
+    if (!CN_TO_EN.has(row.nameCn)) CN_TO_EN.set(row.nameCn, row.nameEn);
+  }
+});
+
+type ToastItem = { id: number; type: 'success' | 'warning'; text: string };
+
+type TextPromptConfig = {
+  kind?: 'text';
+  title: string;
+  placeholder: string;
+  pattern: RegExp;
+  errorText: string;
+  query?: { onQuery: () => void };
+  onConfirm: (value: string) => void;
+};
+
+type PromptConfig = TextPromptConfig | {
+  kind: 'feature';
+  title: string;
+  onConfirm: (value: FeatureKey[]) => void;
+};
 
 function IconClose() {
   return (
@@ -278,7 +409,7 @@ function IconCaret() {
 
 function IconEdit() {
   return (
-    <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true">
+    <svg viewBox="0 0 14 14" width="12" height="12" aria-hidden="true">
       <path
         d="M11.4 1.9a1.4 1.4 0 0 1 2 2L4.8 12.4l-3 .8.8-3z"
         fill="none"
@@ -300,6 +431,34 @@ function IconInfo() {
   );
 }
 
+function IconTranslate() {
+  return (
+    <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+      <text x="0" y="12" fontSize="11" fontWeight="600" fill="currentColor">
+        文
+      </text>
+      <text x="9" y="13" fontSize="8" fontWeight="700" fill="currentColor">
+        A
+      </text>
+    </svg>
+  );
+}
+
+function IconCheck({ size = 12 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 12 12" width={size} height={size} aria-hidden="true">
+      <path
+        d="M2.2 6.2 4.8 8.8l5-5.4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 function IconUpload() {
   return (
     <svg className="mobd-upload__icon" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
@@ -315,23 +474,139 @@ function IconUpload() {
   );
 }
 
-function Checkbox() {
-  return <span className="mobd-checkbox" aria-hidden="true" />;
+function Hint({ text, children }: { text: string; children: React.ReactNode }) {
+  const [rect, setRect] = useState<DOMRect | null>(null);
+  const below = rect ? rect.top < 70 : false;
+
+  useEffect(() => {
+    if (!rect) return;
+    const close = () => setRect(null);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => {
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [rect]);
+
+  return (
+    <span
+      className="mobd-hint"
+      onMouseEnter={(event) => setRect(event.currentTarget.getBoundingClientRect())}
+      onMouseLeave={() => setRect(null)}
+    >
+      {children}
+      {rect
+        ? createPortal(
+            <span
+              className={`mobd-floating-tip mobd-portal${below ? ' mobd-floating-tip--below' : ''}`}
+              style={{
+                left: Math.min(Math.max(rect.left + rect.width / 2, 150), window.innerWidth - 150),
+                top: below ? rect.bottom + 8 : rect.top - 8,
+              }}
+              role="tooltip"
+            >
+              {text}
+            </span>,
+            document.body,
+          )
+        : null}
+    </span>
+  );
 }
 
-function TextCell({ value }: { value: string }) {
-  return <input className="mobd-input" type="text" value={value} readOnly tabIndex={-1} />;
+function Checkbox({
+  checked,
+  indeterminate,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  indeterminate?: boolean;
+  onChange: () => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={indeterminate ? 'mixed' : checked}
+      aria-label={label}
+      className={`mobd-checkbox${checked ? ' is-checked' : ''}${indeterminate ? ' is-indeterminate' : ''}`}
+      onClick={onChange}
+    >
+      {checked ? <IconCheck /> : indeterminate ? <span className="mobd-checkbox__dash" /> : null}
+    </button>
+  );
 }
 
-function NumberCell({ value }: { value: string }) {
+function TextCell({
+  value,
+  onChange,
+  placeholder = '请输入',
+  search,
+  onSearch,
+  annotationId,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  search?: boolean;
+  onSearch?: () => void;
+  annotationId?: string;
+}) {
+  const input = (
+    <input
+      className={`mobd-input${search ? ' mobd-input--suffix' : ''}`}
+      type="text"
+      value={value}
+      placeholder={placeholder}
+      onChange={(event) => onChange(event.target.value)}
+      data-annotation-id={annotationId}
+    />
+  );
+  if (!search) return input;
+  return (
+    <span className="mobd-input-wrapper">
+      {input}
+      <span
+        className="mobd-input__suffix mobd-input__suffix--action"
+        role="button"
+        aria-label="查询海关编码"
+        onClick={onSearch}
+      >
+        <IconSearch />
+      </span>
+    </span>
+  );
+}
+
+function NumberCell({
+  value,
+  precision = 0,
+  onChange,
+}: {
+  value: string;
+  precision?: number;
+  onChange: (value: string) => void;
+}) {
+  const bump = (delta: number) => {
+    const next = Math.max(0, (Number(value) || 0) + delta);
+    onChange(precision > 0 ? next.toFixed(precision) : String(next));
+  };
   return (
     <span className="mobd-input-number">
-      <input className="mobd-input mobd-input-number__inner" type="text" defaultValue={value} readOnly tabIndex={-1} />
+      <input
+        className="mobd-input mobd-input-number__inner"
+        type="text"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
       <span className="mobd-input-number__controls">
-        <span className="mobd-input-number__increase">
+        <span className="mobd-input-number__increase" role="button" aria-label="增加" onClick={() => bump(1)}>
           <IconChevron up />
         </span>
-        <span className="mobd-input-number__decrease">
+        <span className="mobd-input-number__decrease" role="button" aria-label="减少" onClick={() => bump(-1)}>
           <IconChevron />
         </span>
       </span>
@@ -339,264 +614,247 @@ function NumberCell({ value }: { value: string }) {
   );
 }
 
-function DeclareRowCells({ row }: { row: DeclareRow }) {
+function FeatureSelect({
+  value,
+  onChange,
+}: {
+  value: FeatureKey[];
+  onChange: (value: FeatureKey[]) => void;
+}) {
+  const controlRef = useRef<HTMLSpanElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [rect, setRect] = useState<{ left: number; top: number; bottom: number; width: number } | null>(null);
+
+  useEffect(() => {
+    if (!rect) return;
+    const reposition = () => {
+      const el = controlRef.current;
+      if (!el) return;
+      const next = el.getBoundingClientRect();
+      if (next.bottom < 0 || next.top > window.innerHeight) {
+        setRect(null);
+        return;
+      }
+      setRect({ left: next.left, top: next.top, bottom: next.bottom, width: next.width });
+    };
+    const onDown = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (panelRef.current?.contains(target)) return;
+      if (controlRef.current?.contains(target)) return;
+      setRect(null);
+    };
+    window.addEventListener('scroll', reposition, true);
+    window.addEventListener('resize', reposition);
+    document.addEventListener('mousedown', onDown);
+    return () => {
+      window.removeEventListener('scroll', reposition, true);
+      window.removeEventListener('resize', reposition);
+      document.removeEventListener('mousedown', onDown);
+    };
+  }, [rect]);
+
+  const toggle = () => {
+    if (rect) {
+      setRect(null);
+      return;
+    }
+    const el = controlRef.current;
+    if (!el) return;
+    const next = el.getBoundingClientRect();
+    setRect({ left: next.left, top: next.top, bottom: next.bottom, width: next.width });
+  };
+
+  const toggleValue = (item: FeatureKey) => {
+    onChange(value.includes(item) ? value.filter((v) => v !== item) : [...value, item]);
+  };
+
   return (
     <>
-      <td className="mobd-td mobd-td--center mobd-td--selection">
-        <div className="mobd-cell">
-          <Checkbox />
-        </div>
-      </td>
-      <td className="mobd-td mobd-td--center">
-        <div className="mobd-cell">{row.seq}</div>
-      </td>
-      <td className="mobd-td">
-        <div className="mobd-cell mobd-cell--num">{row.orderNo}</div>
-      </td>
-      <td className="mobd-td">
-        <div className="mobd-cell mobd-cell--product">
-          <span className="mobd-thumb" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="20" height="20">
-              <path
-                d="M6.5 10a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM3 18.6c1.2-2.9 3.4-4.6 6-4.6 1.3 0 2.5.4 3.5 1.1L9 19.5H3v-.9zm15.9-6.1L21 16.6v3h-6.6l1.8-4.4c1.1.2 2.1.7 2.7 1.2zM15.5 10a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"
-                fill="currentColor"
-              />
-            </svg>
-          </span>
-          <span className="mobd-product-name">{row.productName}</span>
-        </div>
-      </td>
-      <td className="mobd-td">
-        <div className="mobd-cell mobd-cell--ellipsis" title={row.spec}>
-          {row.spec}
-        </div>
-      </td>
-      <td className="mobd-td">
-        <div className="mobd-cell">
-          <TextCell value={row.nameEn} />
-        </div>
-      </td>
-      <td className="mobd-td">
-        <div className="mobd-cell">
-          <TextCell value={row.nameCn} />
-        </div>
-      </td>
-      <td className="mobd-td">
-        <div className="mobd-cell">
-          <NumberCell value={row.qty} />
-        </div>
-      </td>
-      <td className="mobd-td">
-        <div className="mobd-cell">
-          <NumberCell value={row.unitValue} />
-        </div>
-      </td>
-      <td className="mobd-td">
-        <div className="mobd-cell">
-          <TextCell value={row.nspid} />
-        </div>
-      </td>
-      <td className="mobd-td">
-        <div className="mobd-cell">
-          <TextCell value={row.spid} />
-        </div>
-      </td>
-      <td className="mobd-td">
-        <div className="mobd-cell">
-          <input
-            className="mobd-input"
-            type="text"
-            value={row.mpid}
-            placeholder="请输入"
-            readOnly
-            tabIndex={-1}
-            data-annotation-id={row.seq === 1 ? 'declare-mpid-disabled' : undefined}
-          />
-        </div>
-      </td>
-      <td className="mobd-td">
-        <div className="mobd-cell">
-          <NumberCell value={row.unitWeight} />
-        </div>
-      </td>
-      <td className="mobd-td">
-        <div className="mobd-cell">
-          <NumberCell value={row.length} />
-        </div>
-      </td>
-      <td className="mobd-td">
-        <div className="mobd-cell">
-          <NumberCell value={row.width} />
-        </div>
-      </td>
-      <td className="mobd-td">
-        <div className="mobd-cell">
-          <NumberCell value={row.height} />
-        </div>
-      </td>
-      <td className="mobd-td">
-        <div className="mobd-cell">
-          <span className="mobd-input-wrapper">
-            <input className="mobd-input mobd-input--suffix" type="text" placeholder="请输入" readOnly tabIndex={-1} />
-            <span className="mobd-input__suffix">
-              <IconSearch />
-            </span>
-          </span>
-        </div>
-      </td>
-      <td className="mobd-td">
-        <div className="mobd-cell">
-          <input className="mobd-input" type="text" placeholder="请输入" readOnly tabIndex={-1} />
-        </div>
-      </td>
-      <td className="mobd-td">
-        <div className="mobd-cell">
-          <input className="mobd-input" type="text" placeholder="请输入" readOnly tabIndex={-1} />
-        </div>
-      </td>
-      <td className="mobd-td">
-        <div className="mobd-cell">
-          <span className="mobd-input-wrapper">
-            <input className="mobd-input mobd-input--suffix" type="text" placeholder="请选择" readOnly tabIndex={-1} />
-            <span className="mobd-input__suffix">
-              <IconCaret />
-            </span>
-          </span>
-        </div>
-      </td>
+      <span
+        ref={controlRef}
+        className={`mobd-multi-select${rect ? ' is-open' : ''}`}
+        role="combobox"
+        aria-expanded={Boolean(rect)}
+        aria-label="特征"
+        tabIndex={0}
+        onClick={toggle}
+      >
+        <span className="mobd-multi-select__values">
+          {value.length ? (
+            <>
+              {value.slice(0, 2).map((item) => (
+                <span className="mobd-tag" key={item}>
+                  {FEATURE_LABELS[item]}
+                  <span
+                    className="mobd-tag__close"
+                    role="button"
+                    aria-label={`移除${FEATURE_LABELS[item]}`}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onChange(value.filter((v) => v !== item));
+                    }}
+                  >
+                    ×
+                  </span>
+                </span>
+              ))}
+              {value.length > 2 ? <span className="mobd-tag">+{value.length - 2}</span> : null}
+            </>
+          ) : (
+            <span className="mobd-multi-select__placeholder">请选择</span>
+          )}
+        </span>
+        <span className="mobd-select-caret">
+          <IconCaret />
+        </span>
+      </span>
+      {rect
+        ? createPortal(
+            <div
+              ref={panelRef}
+              className="mobd-select-panel mobd-portal"
+              style={{
+                left: rect.left,
+                top: rect.bottom + 4,
+                width: Math.max(rect.width, 170),
+              }}
+            >
+              {FEATURE_OPTIONS.map((option) => {
+                const active = value.includes(option.value);
+                return (
+                  <div
+                    key={option.value}
+                    className={`mobd-select-option${active ? ' is-selected' : ''}`}
+                    onClick={() => toggleValue(option.value)}
+                  >
+                    <span>{option.label}</span>
+                    {active ? <IconCheck /> : null}
+                  </div>
+                );
+              })}
+            </div>,
+            document.body,
+          )
+        : null}
     </>
   );
 }
 
-function DeclareTable({ rows }: { rows: DeclareRow[] }) {
+function RefreshPidControl({
+  refreshing,
+  onRefresh,
+}: {
+  refreshing: boolean;
+  onRefresh: (source: RefreshSource) => void;
+}) {
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [rect, setRect] = useState<{ left: number; top: number; bottom: number; width: number } | null>(null);
+
+  useEffect(() => {
+    if (!rect) return;
+    const reposition = () => {
+      const el = buttonRef.current;
+      if (!el) return;
+      const next = el.getBoundingClientRect();
+      if (next.bottom < 0 || next.top > window.innerHeight) {
+        setRect(null);
+        return;
+      }
+      setRect({ left: next.left, top: next.top, bottom: next.bottom, width: next.width });
+    };
+    const onDown = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (panelRef.current?.contains(target)) return;
+      if (buttonRef.current?.contains(target)) return;
+      setRect(null);
+    };
+    window.addEventListener('scroll', reposition, true);
+    window.addEventListener('resize', reposition);
+    document.addEventListener('mousedown', onDown);
+    return () => {
+      window.removeEventListener('scroll', reposition, true);
+      window.removeEventListener('resize', reposition);
+      document.removeEventListener('mousedown', onDown);
+    };
+  }, [rect]);
+
+  const toggle = () => {
+    if (rect) {
+      setRect(null);
+      return;
+    }
+    const el = buttonRef.current;
+    if (!el) return;
+    const next = el.getBoundingClientRect();
+    setRect({ left: next.left, top: next.top, bottom: next.bottom, width: next.width });
+  };
+
+  const options: { value: RefreshSource; label: string; disabled: boolean }[] = [
+    { value: 'product', label: '按商品刷新', disabled: false },
+    { value: 'channel', label: '按渠道刷新', disabled: false },
+    { value: 'system', label: '按系统规则刷新', disabled: !SYSTEM_GENERATE_ENABLED },
+  ];
+
   return (
-    <div className="mobd-table-frame">
-      <div className="mobd-table-scroll">
-        <table className="mobd-table">
-          <colgroup>
-            <col style={{ width: 45 }} />
-            <col style={{ width: 60 }} />
-            <col style={{ width: 140 }} />
-            <col style={{ width: 220 }} />
-            <col style={{ width: 140 }} />
-            <col style={{ width: 160 }} />
-            <col style={{ width: 160 }} />
-            <col style={{ width: 130 }} />
-            <col style={{ width: 140 }} />
-            <col style={{ width: 180 }} />
-            <col style={{ width: 180 }} />
-            <col style={{ width: 180 }} />
-            <col style={{ width: 140 }} />
-            <col style={{ width: 120 }} />
-            <col style={{ width: 120 }} />
-            <col style={{ width: 120 }} />
-            <col style={{ width: 130 }} />
-            <col style={{ width: 120 }} />
-            <col style={{ width: 120 }} />
-            <col style={{ width: 180 }} />
-          </colgroup>
-          <thead>
-            <tr>
-              <th className="mobd-th mobd-th--center mobd-th--selection">
-                <div className="mobd-cell">
-                  <Checkbox />
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        className="mobd-btn mobd-btn--outline mobd-refresh"
+        data-annotation-id="declare-refresh-pid"
+        aria-haspopup="menu"
+        aria-expanded={Boolean(rect)}
+        disabled={refreshing}
+        onClick={toggle}
+      >
+        {refreshing ? <span className="mobd-spinner" aria-hidden="true" /> : null}
+        <span className="mobd-refresh__label">{refreshing ? '刷新中' : '刷新Pid码'}</span>
+        <span className="mobd-refresh__caret" aria-hidden="true">
+          <IconCaret />
+        </span>
+        <span className="mobd-refresh__help" aria-hidden="true">
+          <IconInfo />
+        </span>
+      </button>
+      {rect ? null : (
+        <span className="mobd-tooltip" role="tooltip">
+          {REFRESH_PID_TIP}
+        </span>
+      )}
+      {rect
+        ? createPortal(
+            <div
+              ref={panelRef}
+              className="mobd-select-panel mobd-portal"
+              role="menu"
+              style={{
+                left: rect.left,
+                top: rect.bottom + 4,
+                width: Math.max(rect.width, 152),
+              }}
+            >
+              {options.map((option) => (
+                <div
+                  key={option.value}
+                  className={`mobd-select-option${option.disabled ? ' is-disabled' : ''}`}
+                  role="menuitem"
+                  aria-disabled={option.disabled}
+                  onClick={() => {
+                    if (option.disabled) return;
+                    setRect(null);
+                    onRefresh(option.value);
+                  }}
+                >
+                  <span>{option.label}</span>
+                  {option.disabled ? <span className="mobd-option-tag">未开启</span> : null}
                 </div>
-              </th>
-              <th className="mobd-th mobd-th--center">
-                <div className="mobd-cell">序号</div>
-              </th>
-              <th className="mobd-th">
-                <div className="mobd-cell">平台订单号</div>
-              </th>
-              <th className="mobd-th">
-                <div className="mobd-cell">产品信息</div>
-              </th>
-              <th className="mobd-th">
-                <div className="mobd-cell">规格</div>
-              </th>
-              <th className="mobd-th mobd-th--editable">
-                <div className="mobd-cell">
-                  <span className="mobd-batch-header">
-                    英文名
-                    <span className="mobd-translate-icon">文A</span>
-                  </span>
-                </div>
-              </th>
-              <th className="mobd-th mobd-th--editable">
-                <div className="mobd-cell">
-                  <span className="mobd-batch-header">
-                    中文名
-                    <span className="mobd-translate-icon">文A</span>
-                  </span>
-                </div>
-              </th>
-              <th className="mobd-th mobd-th--editable">
-                <div className="mobd-cell">
-                  <span className="mobd-batch-header">
-                    数量
-                    <IconEdit />
-                  </span>
-                </div>
-              </th>
-              <th className="mobd-th mobd-th--editable">
-                <div className="mobd-cell">
-                  <span className="mobd-batch-header">
-                    单位价值USD
-                    <IconEdit />
-                  </span>
-                </div>
-              </th>
-              <th className="mobd-th mobd-th--editable" data-annotation-id="declare-col-nspid">
-                <div className="mobd-cell">
-                  <span className="mobd-batch-header">制造商产品识别码（nsPid）</span>
-                </div>
-              </th>
-              <th className="mobd-th mobd-th--editable" data-annotation-id="declare-col-spid">
-                <div className="mobd-cell">
-                  <span className="mobd-batch-header">国际标准商品编码（sPid）</span>
-                </div>
-              </th>
-              <th className="mobd-th mobd-th--editable" data-annotation-id="declare-col-mpid">
-                <div className="mobd-cell">
-                  <span className="mobd-batch-header">商家产品识别码（mPid）</span>
-                </div>
-              </th>
-              <th className="mobd-th">
-                <div className="mobd-cell">单位重量kg</div>
-              </th>
-              <th className="mobd-th">
-                <div className="mobd-cell">长(CM)</div>
-              </th>
-              <th className="mobd-th">
-                <div className="mobd-cell">宽(CM)</div>
-              </th>
-              <th className="mobd-th">
-                <div className="mobd-cell">高(CM)</div>
-              </th>
-              <th className="mobd-th">
-                <div className="mobd-cell">海关编码</div>
-              </th>
-              <th className="mobd-th">
-                <div className="mobd-cell">材质</div>
-              </th>
-              <th className="mobd-th">
-                <div className="mobd-cell">用途</div>
-              </th>
-              <th className="mobd-th">
-                <div className="mobd-cell">特征</div>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.seq} className="mobd-tr">
-                <DeclareRowCells row={row} />
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+              ))}
+            </div>,
+            document.body,
+          )
+        : null}
+    </>
   );
 }
 
@@ -797,11 +1055,30 @@ function applyPidTable(rows: DeclareRow[], table: string[][]) {
 
   return { rows: next, updated };
 }
+
 export default function MyOrderBatchDeclare() {
   const [rows, setRows] = useState<DeclareRow[]>(ROWS);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [showDuplicatesOnly, setShowDuplicatesOnly] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [channelPrompt, setChannelPrompt] = useState<{ count: number } | null>(null);
+  const [translating, setTranslating] = useState<'en' | 'zh' | null>(null);
+  const [prompt, setPrompt] = useState<PromptConfig | null>(null);
+  const [promptValue, setPromptValue] = useState('');
+  const [promptError, setPromptError] = useState('');
+  const [promptFeature, setPromptFeature] = useState<FeatureKey[]>([]);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [hsDialog, setHsDialog] = useState<{
+    open: boolean;
+    keyword: string;
+    mode: 'row' | 'batch';
+    rowKey?: string;
+  }>({ open: false, keyword: '', mode: 'row' });
+  const promptInputRef = useRef<HTMLInputElement>(null);
   const refreshTimer = useRef<number | null>(null);
+  const toastSeed = useRef(0);
 
   useEffect(
     () => () => {
@@ -809,6 +1086,165 @@ export default function MyOrderBatchDeclare() {
     },
     [],
   );
+
+  useEffect(() => {
+    if (prompt) promptInputRef.current?.focus();
+  }, [prompt]);
+
+  const pushToast = (type: ToastItem['type'], text: string) => {
+    toastSeed.current += 1;
+    const id = toastSeed.current;
+    setToasts((current) => [...current, { id, type, text }]);
+    window.setTimeout(() => {
+      setToasts((current) => current.filter((item) => item.id !== id));
+    }, 2200);
+  };
+
+  const displayRows = useMemo(() => {
+    if (!showDuplicatesOnly) return rows;
+    const counts = new Map<string, number>();
+    rows.forEach((row) => counts.set(row.orderNo, (counts.get(row.orderNo) || 0) + 1));
+    return rows.filter((row) => row.orderNo && (counts.get(row.orderNo) || 0) >= 2);
+  }, [rows, showDuplicatesOnly]);
+
+  const visibleKeys = displayRows.map((row) => row.key);
+  const allSelected = visibleKeys.length > 0 && visibleKeys.every((key) => selected.has(key));
+  const someSelected = visibleKeys.some((key) => selected.has(key));
+
+  const updateRow = (key: string, patch: Partial<DeclareRow>) => {
+    setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
+  };
+
+  const toggleRow = (key: string) => {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  const toggleAll = () => {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (allSelected) visibleKeys.forEach((key) => next.delete(key));
+      else visibleKeys.forEach((key) => next.add(key));
+      return next;
+    });
+  };
+
+  const openPrompt = (config: PromptConfig) => {
+    setPromptValue('');
+    setPromptError('');
+    setPromptFeature([]);
+    setPrompt(config);
+  };
+
+  const submitPrompt = () => {
+    if (!prompt) return;
+    if (prompt.kind === 'feature') {
+      prompt.onConfirm(promptFeature);
+      setPrompt(null);
+      setPromptFeature([]);
+      return;
+    }
+    if (!prompt.pattern.test(promptValue)) {
+      setPromptError(prompt.errorText);
+      return;
+    }
+    prompt.onConfirm(promptValue);
+    setPrompt(null);
+    setPromptValue('');
+    setPromptError('');
+  };
+
+  const applyBatchValue = (field: keyof DeclareRow, value: string, successText: string) => {
+    setRows((current) => current.map((row) => ({ ...row, [field]: value })));
+    pushToast('success', successText);
+  };
+
+  const applyBatchFeature = (value: FeatureKey[]) => {
+    setRows((current) => current.map((row) => ({ ...row, feature: [...value] })));
+    pushToast('success', '批量修改特征成功');
+  };
+
+  const translateNames = (direction: 'en' | 'zh') => {
+    if (translating) return;
+    const sourceField: 'nameEn' | 'nameCn' = direction === 'en' ? 'nameEn' : 'nameCn';
+    const targetField: 'nameEn' | 'nameCn' = direction === 'en' ? 'nameCn' : 'nameEn';
+    const visibleRows = displayRows;
+    const sources = visibleRows.filter((row) => row[sourceField].trim());
+    if (!sources.length) {
+      pushToast('warning', direction === 'en' ? '没有可翻译的英文名' : '没有可翻译的中文名');
+      return;
+    }
+    setTranslating(direction);
+    window.setTimeout(() => {
+      const visibleKeySet = new Set(visibleRows.map((row) => row.key));
+      setRows((current) =>
+        current.map((row) => {
+          if (!visibleKeySet.has(row.key)) return row;
+          const source = (row[sourceField] || '').trim();
+          if (!source) return row;
+          const dictionary = direction === 'en' ? EN_TO_CN : CN_TO_EN;
+          const fallback = direction === 'en' ? row.nameCn : row.nameEn;
+          return { ...row, [targetField]: dictionary.get(source) || fallback || source };
+        }),
+      );
+      setTranslating(null);
+      pushToast('success', `已翻译 ${sources.length} 条`);
+    }, 900);
+  };
+
+  const toggleDuplicateFilter = () => {
+    setShowDuplicatesOnly((current) => !current);
+    setSelected(new Set());
+  };
+
+  const batchDeleteRows = () => {
+    if (!selected.size) return;
+    const totalByOrder = new Map<string, number>();
+    rows.forEach((row) => totalByOrder.set(row.orderNo, (totalByOrder.get(row.orderNo) || 0) + 1));
+    const selectedByOrder = new Map<string, number>();
+    rows.forEach((row) => {
+      if (selected.has(row.key)) {
+        selectedByOrder.set(row.orderNo, (selectedByOrder.get(row.orderNo) || 0) + 1);
+      }
+    });
+    const wouldEmpty = Array.from(selectedByOrder.entries()).some(
+      ([orderNo, count]) => (totalByOrder.get(orderNo) || 0) - count < 1,
+    );
+    if (wouldEmpty) {
+      pushToast('warning', '每个订单至少需要保留一个商品，无法删除');
+      return;
+    }
+    setRows((current) => current.filter((row) => !selected.has(row.key)));
+    setSelected(new Set());
+    if (showDuplicatesOnly) setShowDuplicatesOnly(false);
+  };
+
+  const openHsForRow = (row: DeclareRow) => {
+    setHsDialog({ open: true, keyword: row.nameCn.trim(), mode: 'row', rowKey: row.key });
+  };
+
+  const openHsForBatch = () => {
+    setHsDialog({ open: true, keyword: '', mode: 'batch' });
+  };
+
+  const closeHsDialog = () => {
+    setHsDialog((current) => ({ ...current, open: false }));
+  };
+
+  const importHsCode = (code: HsCode) => {
+    if (hsDialog.mode === 'batch') {
+      setPromptValue(code.code);
+      setPromptError('');
+    } else if (hsDialog.rowKey) {
+      updateRow(hsDialog.rowKey, { customCode: code.code });
+      pushToast('success', `已导入海关编码 ${code.code}`);
+    }
+    closeHsDialog();
+  };
 
   const downloadTemplate = () => {
     const filled = rows.filter((row) => row.nspid.trim() || row.spid.trim() || row.mpid.trim());
@@ -826,21 +1262,68 @@ export default function MyOrderBatchDeclare() {
     return result.updated;
   };
 
-  const refreshPid = () => {
+  const runRefresh = (source: RefreshSource, missingChannelPid: 'clear' | 'keep') => {
     if (refreshing) return;
     setRefreshing(true);
     refreshTimer.current = window.setTimeout(() => {
-      setRows((current) =>
-        current.map((row) => {
-          const source = ROWS.find((item) => item.skuId === row.skuId);
-          if (!source) return row;
-          return { ...row, nspid: source.nspid, spid: source.spid, mpid: source.mpid };
-        }),
-      );
+      let refreshed = 0;
+      const nextRows = rows.map((row, index) => {
+        const product = ROWS.find((item) => item.skuId === row.skuId);
+        if (source === 'product') {
+          if (!product) return row;
+          return { ...row, nspid: product.nspid, spid: product.spid, mpid: product.mpid };
+        }
+        if (source === 'channel') {
+          if (!row.channel) {
+            return missingChannelPid === 'clear' ? { ...row, nspid: '', spid: '' } : row;
+          }
+          refreshed += 1;
+          return {
+            ...row,
+            nspid: `CH${String(index + 1).padStart(4, '0')}`,
+            spid: product ? product.spid : row.spid,
+            mpid: product ? product.mpid : row.mpid,
+          };
+        }
+        return { ...row, nspid: `NS2026${String(index + 1).padStart(4, '0')}` };
+      });
+      setRows(nextRows);
       setRefreshing(false);
       refreshTimer.current = null;
+      if (source === 'channel' && refreshed === 0) {
+        pushToast('warning', '没有已选择渠道的订单，暂无法按渠道刷新');
+        return;
+      }
+      pushToast('success', `已按${REFRESH_SOURCE_LABELS[source]}刷新Pid码`);
     }, 700);
   };
+
+  const refreshPid = (source: RefreshSource) => {
+    if (refreshing) return;
+    if (source === 'channel') {
+      const missingOrders = new Set(rows.filter((row) => !row.channel).map((row) => row.orderNo));
+      if (missingOrders.size > 0) {
+        setChannelPrompt({ count: missingOrders.size });
+        return;
+      }
+    }
+    runRefresh(source, 'keep');
+  };
+
+  const renderHeader = (label: string, config?: TextPromptConfig) => (
+    <div className="mobd-cell">
+      {config ? (
+        <span className="mobd-batch-header" role="button" onClick={() => openPrompt(config)}>
+          <span className="mobd-batch-header__label">
+            {label}
+            <IconEdit />
+          </span>
+        </span>
+      ) : (
+        <span className="mobd-batch-header mobd-batch-header--plain">{label}</span>
+      )}
+    </div>
+  );
 
   return (
     <>
@@ -861,11 +1344,16 @@ export default function MyOrderBatchDeclare() {
             </header>
             <div className="mobd-dialog__body">
               <div className="mobd-toolbar">
-                <button type="button" className="mobd-btn mobd-btn--danger" disabled>
+                <button
+                  type="button"
+                  className={`mobd-btn mobd-btn--danger${selected.size ? '' : ' is-disabled'}`}
+                  disabled={!selected.size}
+                  onClick={batchDeleteRows}
+                >
                   批量删除
                 </button>
-                <button type="button" className="mobd-btn mobd-btn--outline">
-                  查看重复订单
+                <button type="button" className="mobd-btn mobd-btn--outline" onClick={toggleDuplicateFilter}>
+                  {showDuplicatesOnly ? '取消查看重复订单' : '查看重复订单'}
                 </button>
                 <button
                   type="button"
@@ -876,32 +1364,391 @@ export default function MyOrderBatchDeclare() {
                   导入Pid码
                 </button>
                 <span className="mobd-toolbar__item">
-                  <button
-                    type="button"
-                    className="mobd-btn mobd-btn--outline mobd-refresh"
-                    data-annotation-id="declare-refresh-pid"
-                    onClick={refreshPid}
-                  >
-                    {refreshing ? <span className="mobd-spinner" aria-hidden="true" /> : null}
-                    <span className="mobd-refresh__label">
-                      {refreshing ? '刷新中' : '刷新Pid码'}
-                    </span>
-                    <span className="mobd-refresh__help">
-                      <IconInfo />
-                    </span>
-                  </button>
-                  <span className="mobd-tooltip" role="tooltip">
-                    {REFRESH_PID_TIP}
-                  </span>
+                  <RefreshPidControl refreshing={refreshing} onRefresh={refreshPid} />
                 </span>
               </div>
-              <DeclareTable rows={rows} />
+              <div className="mobd-table-frame">
+                <div className="mobd-table-scroll">
+                  <table className="mobd-table">
+                    <colgroup>
+                      <col style={{ width: 45 }} />
+                      <col style={{ width: 60 }} />
+                      <col style={{ width: 140 }} />
+                      <col style={{ width: 220 }} />
+                      <col style={{ width: 140 }} />
+                      <col style={{ width: 160 }} />
+                      <col style={{ width: 160 }} />
+                      <col style={{ width: 130 }} />
+                      <col style={{ width: 140 }} />
+                      <col style={{ width: 180 }} />
+                      <col style={{ width: 200 }} />
+                      <col style={{ width: 170 }} />
+                      <col style={{ width: 140 }} />
+                      <col style={{ width: 120 }} />
+                      <col style={{ width: 120 }} />
+                      <col style={{ width: 120 }} />
+                      <col style={{ width: 130 }} />
+                      <col style={{ width: 120 }} />
+                      <col style={{ width: 120 }} />
+                      <col style={{ width: 180 }} />
+                    </colgroup>
+                    <thead>
+                      <tr>
+                        <th className="mobd-th mobd-th--center mobd-th--selection">
+                          <div className="mobd-cell">
+                            <Checkbox
+                              checked={allSelected}
+                              indeterminate={!allSelected && someSelected}
+                              onChange={toggleAll}
+                              label="全选"
+                            />
+                          </div>
+                        </th>
+                        <th className="mobd-th mobd-th--center">
+                          <div className="mobd-cell">序号</div>
+                        </th>
+                        <th className="mobd-th">
+                          <div className="mobd-cell">平台订单号</div>
+                        </th>
+                        <th className="mobd-th">
+                          <div className="mobd-cell">产品信息</div>
+                        </th>
+                        <th className="mobd-th">
+                          <div className="mobd-cell">规格</div>
+                        </th>
+                        <th className="mobd-th mobd-th--editable">
+                          <div className="mobd-cell">
+                            <span className="mobd-batch-header">
+                              <span
+                                className="mobd-batch-header__label"
+                                role="button"
+                                onClick={() =>
+                                  openPrompt({
+                                    title: '批量修改英文名',
+                                    placeholder: '请输入批量修改的英文名',
+                                    pattern: /\S+/,
+                                    errorText: '请输入有效的英文名',
+                                    onConfirm: (value) =>
+                                      applyBatchValue('nameEn', value, '批量修改英文名成功'),
+                                  })
+                                }
+                              >
+                                英文名
+                                <IconEdit />
+                              </span>
+                              <Hint text="批量将英文名翻译为中文">
+                                <span
+                                  className="mobd-translate-icon"
+                                  role="button"
+                                  aria-label="批量将英文名翻译为中文"
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    translateNames('en');
+                                  }}
+                                >
+                                  {translating === 'en' ? <span className="mobd-spinner" /> : <IconTranslate />}
+                                </span>
+                              </Hint>
+                            </span>
+                          </div>
+                        </th>
+                        <th className="mobd-th mobd-th--editable">
+                          <div className="mobd-cell">
+                            <span className="mobd-batch-header">
+                              <span
+                                className="mobd-batch-header__label"
+                                role="button"
+                                onClick={() =>
+                                  openPrompt({
+                                    title: '批量修改中文名',
+                                    placeholder: '请输入批量修改的中文名',
+                                    pattern: /\S+/,
+                                    errorText: '请输入有效的中文名',
+                                    onConfirm: (value) =>
+                                      applyBatchValue('nameCn', value, '批量修改中文名成功'),
+                                  })
+                                }
+                              >
+                                中文名
+                                <IconEdit />
+                              </span>
+                              <Hint text="批量将中文名翻译为英文">
+                                <span
+                                  className="mobd-translate-icon"
+                                  role="button"
+                                  aria-label="批量将中文名翻译为英文"
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    translateNames('zh');
+                                  }}
+                                >
+                                  {translating === 'zh' ? <span className="mobd-spinner" /> : <IconTranslate />}
+                                </span>
+                              </Hint>
+                            </span>
+                          </div>
+                        </th>
+                        <th className="mobd-th mobd-th--editable">
+                          {renderHeader('数量', {
+                            title: '批量修改数量',
+                            placeholder: '请输入批量修改的数量',
+                            pattern: /^\d+$/,
+                            errorText: '请输入有效的数字',
+                            onConfirm: (value) => applyBatchValue('qty', String(Number(value)), '批量修改数量成功'),
+                          })}
+                        </th>
+                        <th className="mobd-th mobd-th--editable">
+                          {renderHeader('单位价值USD', {
+                            title: '批量修改单位价值USD',
+                            placeholder: '请输入批量修改的单位价值USD',
+                            pattern: /^(0|[1-9]\d*)(\.\d{1,2})?$/,
+                            errorText: '请输入有效的数字，最多两位小数',
+                            onConfirm: (value) =>
+                              applyBatchValue('unitValue', value, '批量修改单位价值USD成功'),
+                          })}
+                        </th>
+                        <th className="mobd-th" data-annotation-id="declare-col-nspid">
+                          <div className="mobd-cell">制造商产品识别码(nsPid)</div>
+                        </th>
+                        <th className="mobd-th mobd-th--editable" data-annotation-id="declare-col-spid">
+                          {renderHeader('国际标准商品编码(sPid)', {
+                            title: '批量修改国际标准商品编码(sPid)',
+                            placeholder: '请输入批量修改的国际标准商品编码(sPid)',
+                            pattern: /\S+/,
+                            errorText: '请输入有效的国际标准商品编码',
+                            onConfirm: (value) =>
+                              applyBatchValue('spid', value.trim(), '批量修改国际标准商品编码成功'),
+                          })}
+                        </th>
+                        <th className="mobd-th" data-annotation-id="declare-col-mpid">
+                          <div className="mobd-cell">商家产品识别码(mPid)</div>
+                        </th>
+                        <th className="mobd-th mobd-th--editable">
+                          {renderHeader('单位重量kg', {
+                            title: '批量修改单位重量kg',
+                            placeholder: '请输入批量修改的单位重量kg',
+                            pattern: /^(0|[1-9]\d*)(\.\d{1,2})?$/,
+                            errorText: '请输入有效的数字，最多两位小数',
+                            onConfirm: (value) =>
+                              applyBatchValue('unitWeight', value, '批量修改单位重量kg成功'),
+                          })}
+                        </th>
+                        <th className="mobd-th mobd-th--editable">
+                          {renderHeader('长(CM)', {
+                            title: '批量修改长(CM)',
+                            placeholder: '请输入批量修改的长(CM)',
+                            pattern: /^\d+$/,
+                            errorText: '请输入有效的数字',
+                            onConfirm: (value) => applyBatchValue('length', String(Number(value)), '批量修改长(CM)成功'),
+                          })}
+                        </th>
+                        <th className="mobd-th mobd-th--editable">
+                          {renderHeader('宽(CM)', {
+                            title: '批量修改宽(CM)',
+                            placeholder: '请输入批量修改的宽(CM)',
+                            pattern: /^\d+$/,
+                            errorText: '请输入有效的数字',
+                            onConfirm: (value) => applyBatchValue('width', String(Number(value)), '批量修改宽(CM)成功'),
+                          })}
+                        </th>
+                        <th className="mobd-th mobd-th--editable">
+                          {renderHeader('高(CM)', {
+                            title: '批量修改高(CM)',
+                            placeholder: '请输入批量修改的高(CM)',
+                            pattern: /^\d+$/,
+                            errorText: '请输入有效的数字',
+                            onConfirm: (value) => applyBatchValue('height', String(Number(value)), '批量修改高(CM)成功'),
+                          })}
+                        </th>
+                        <th className="mobd-th mobd-th--editable">
+                          {renderHeader('海关编码', {
+                            title: '批量修改海关编码',
+                            placeholder: '请输入批量修改的海关编码',
+                            pattern: /\S+/,
+                            errorText: '请输入有效的海关编码',
+                            query: { onQuery: openHsForBatch },
+                            onConfirm: (value) =>
+                              applyBatchValue('customCode', value.trim(), '批量修改海关编码成功'),
+                          })}
+                        </th>
+                        <th className="mobd-th mobd-th--editable">
+                          {renderHeader('材质', {
+                            title: '批量修改材质',
+                            placeholder: '请输入批量修改的材质',
+                            pattern: /\S+/,
+                            errorText: '请输入有效的材质',
+                            onConfirm: (value) => applyBatchValue('material', value.trim(), '批量修改材质成功'),
+                          })}
+                        </th>
+                        <th className="mobd-th mobd-th--editable">
+                          {renderHeader('用途', {
+                            title: '批量修改用途',
+                            placeholder: '请输入批量修改的用途',
+                            pattern: /\S+/,
+                            errorText: '请输入有效的用途',
+                            onConfirm: (value) => applyBatchValue('use', value.trim(), '批量修改用途成功'),
+                          })}
+                        </th>
+                        <th className="mobd-th mobd-th--editable">
+                          <div className="mobd-cell">
+                            <span className="mobd-batch-header" role="button" onClick={() => openPrompt({ kind: 'feature', title: '批量修改特征', onConfirm: applyBatchFeature })}>
+                              <span className="mobd-batch-header__label">
+                                特征
+                                <IconEdit />
+                              </span>
+                            </span>
+                          </div>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {displayRows.map((row, index) => (
+                        <tr key={row.key} className="mobd-tr">
+                          <td className="mobd-td mobd-td--center mobd-td--selection">
+                            <div className="mobd-cell">
+                              <Checkbox
+                                checked={selected.has(row.key)}
+                                onChange={() => toggleRow(row.key)}
+                                label={`选择第 ${index + 1} 行`}
+                              />
+                            </div>
+                          </td>
+                          <td className="mobd-td mobd-td--center">
+                            <div className="mobd-cell">{index + 1}</div>
+                          </td>
+                          <td className="mobd-td">
+                            <div className="mobd-cell mobd-cell--num">{row.orderNo}</div>
+                          </td>
+                          <td className="mobd-td">
+                            <div className="mobd-cell mobd-cell--product">
+                              <img
+                                className="mobd-product-img"
+                                src={row.img}
+                                alt={row.productName}
+                                onClick={() => setPreview(row.img)}
+                              />
+                              <span className="mobd-product-name">{row.productName}</span>
+                            </div>
+                          </td>
+                          <td className="mobd-td">
+                            <div className="mobd-cell mobd-cell--ellipsis" title={row.spec}>
+                              {row.spec}
+                            </div>
+                          </td>
+                          <td className="mobd-td">
+                            <div className="mobd-cell">
+                              <TextCell value={row.nameEn} onChange={(value) => updateRow(row.key, { nameEn: value })} />
+                            </div>
+                          </td>
+                          <td className="mobd-td">
+                            <div className="mobd-cell">
+                              <TextCell value={row.nameCn} onChange={(value) => updateRow(row.key, { nameCn: value })} />
+                            </div>
+                          </td>
+                          <td className="mobd-td">
+                            <div className="mobd-cell">
+                              <NumberCell value={row.qty} onChange={(value) => updateRow(row.key, { qty: value })} />
+                            </div>
+                          </td>
+                          <td className="mobd-td">
+                            <div className="mobd-cell">
+                              <NumberCell
+                                value={row.unitValue}
+                                precision={2}
+                                onChange={(value) => updateRow(row.key, { unitValue: value })}
+                              />
+                            </div>
+                          </td>
+                          <td className="mobd-td">
+                            <div className="mobd-cell">
+                              <TextCell value={row.nspid} onChange={(value) => updateRow(row.key, { nspid: value })} />
+                            </div>
+                          </td>
+                          <td className="mobd-td">
+                            <div className="mobd-cell">
+                              <TextCell value={row.spid} onChange={(value) => updateRow(row.key, { spid: value })} />
+                            </div>
+                          </td>
+                          <td className="mobd-td">
+                            <div className="mobd-cell">
+                              <TextCell
+                                value={row.mpid}
+                                onChange={(value) => updateRow(row.key, { mpid: value })}
+                                annotationId={row.key === 'r1' ? 'declare-mpid-disabled' : undefined}
+                              />
+                            </div>
+                          </td>
+                          <td className="mobd-td">
+                            <div className="mobd-cell">
+                              <NumberCell
+                                value={row.unitWeight}
+                                precision={2}
+                                onChange={(value) => updateRow(row.key, { unitWeight: value })}
+                              />
+                            </div>
+                          </td>
+                          <td className="mobd-td">
+                            <div className="mobd-cell">
+                              <NumberCell value={row.length} onChange={(value) => updateRow(row.key, { length: value })} />
+                            </div>
+                          </td>
+                          <td className="mobd-td">
+                            <div className="mobd-cell">
+                              <NumberCell value={row.width} onChange={(value) => updateRow(row.key, { width: value })} />
+                            </div>
+                          </td>
+                          <td className="mobd-td">
+                            <div className="mobd-cell">
+                              <NumberCell value={row.height} onChange={(value) => updateRow(row.key, { height: value })} />
+                            </div>
+                          </td>
+                          <td className="mobd-td">
+                            <div className="mobd-cell">
+                              <TextCell
+                                value={row.customCode}
+                                onChange={(value) => updateRow(row.key, { customCode: value })}
+                                search
+                                onSearch={() => openHsForRow(row)}
+                              />
+                            </div>
+                          </td>
+                          <td className="mobd-td">
+                            <div className="mobd-cell">
+                              <TextCell
+                                value={row.material}
+                                onChange={(value) => updateRow(row.key, { material: value })}
+                              />
+                            </div>
+                          </td>
+                          <td className="mobd-td">
+                            <div className="mobd-cell">
+                              <TextCell value={row.use} onChange={(value) => updateRow(row.key, { use: value })} />
+                            </div>
+                          </td>
+                          <td className="mobd-td">
+                            <div className="mobd-cell">
+                              <FeatureSelect
+                                value={row.feature}
+                                onChange={(value) => updateRow(row.key, { feature: value })}
+                              />
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
             <footer className="mobd-dialog__footer">
               <button type="button" className="mobd-btn mobd-btn--medium mobd-btn--default">
                 取消
               </button>
-              <button type="button" className="mobd-btn mobd-btn--medium mobd-btn--primary">
+              <button
+                type="button"
+                className="mobd-btn mobd-btn--medium mobd-btn--primary"
+                onClick={() => pushToast('success', '保存成功')}
+              >
                 保存
               </button>
             </footer>
@@ -913,6 +1760,190 @@ export default function MyOrderBatchDeclare() {
           onDownloadTemplate={downloadTemplate}
           onImport={importFile}
         />
+        <HsCodeDialog
+          open={hsDialog.open}
+          initialKeyword={hsDialog.keyword}
+          onClose={closeHsDialog}
+          onImport={importHsCode}
+        />
+        {prompt
+          ? createPortal(
+              <div
+                className="mobd-msgbox-mask mobd-portal"
+                onMouseDown={(event) => {
+                  if (event.target === event.currentTarget) setPrompt(null);
+                }}
+              >
+                <section className="mobd-msgbox" role="dialog" aria-modal="true" aria-label={prompt.title}>
+                  <header className="mobd-msgbox__header">
+                    <h3 className="mobd-msgbox__title">{prompt.title}</h3>
+                    <button
+                      type="button"
+                      className="mobd-msgbox__close"
+                      aria-label="关闭"
+                      onClick={() => setPrompt(null)}
+                    >
+                      <IconClose />
+                    </button>
+                  </header>
+                  <div className="mobd-msgbox__body">
+                    {prompt.kind === 'feature' ? (
+                      <div className="mobd-msgbox__features">
+                        {FEATURE_OPTIONS.map((option) => {
+                          const checked = promptFeature.includes(option.value);
+                          return (
+                            <label key={option.value} className="mobd-msgbox__feature">
+                              <Checkbox
+                                checked={checked}
+                                onChange={() =>
+                                  setPromptFeature((current) =>
+                                    checked
+                                      ? current.filter((item) => item !== option.value)
+                                      : [...current, option.value],
+                                  )
+                                }
+                                label={option.label}
+                              />
+                              <span>{option.label}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <>
+                        <div className="mobd-msgbox__input-row">
+                          <input
+                            ref={promptInputRef}
+                            className={`mobd-input${promptError ? ' is-error' : ''}`}
+                            type="text"
+                            placeholder={prompt.placeholder}
+                            value={promptValue}
+                            onChange={(event) => {
+                              setPromptValue(event.target.value);
+                              setPromptError('');
+                            }}
+                            onKeyDown={(event) => {
+                              if (event.key === 'Enter') {
+                                event.preventDefault();
+                                submitPrompt();
+                              }
+                            }}
+                          />
+                          {prompt.query ? (
+                            <button
+                              type="button"
+                              className="mobd-btn mobd-btn--outline mobd-msgbox__query"
+                              onClick={() => prompt.query?.onQuery()}
+                            >
+                              查询编码
+                            </button>
+                          ) : null}
+                        </div>
+                        {promptError ? <p className="mobd-msgbox__error">{promptError}</p> : null}
+                      </>
+                    )}
+                  </div>
+                  <footer className="mobd-msgbox__footer">
+                    <button
+                      type="button"
+                      className="mobd-btn mobd-btn--medium mobd-btn--default"
+                      onClick={() => setPrompt(null)}
+                    >
+                      取消
+                    </button>
+                    <button
+                      type="button"
+                      className="mobd-btn mobd-btn--medium mobd-btn--primary"
+                      onClick={submitPrompt}
+                    >
+                      确定
+                    </button>
+                  </footer>
+                </section>
+              </div>,
+              document.body,
+            )
+          : null}
+        {channelPrompt
+          ? createPortal(
+              <div
+                className="mobd-msgbox-mask mobd-portal"
+                onMouseDown={(event) => {
+                  if (event.target === event.currentTarget) setChannelPrompt(null);
+                }}
+              >
+                <section className="mobd-msgbox" role="dialog" aria-modal="true" aria-label="按渠道刷新Pid码">
+                  <header className="mobd-msgbox__header">
+                    <h3 className="mobd-msgbox__title">刷新Pid码</h3>
+                    <button
+                      type="button"
+                      className="mobd-msgbox__close"
+                      aria-label="关闭"
+                      onClick={() => setChannelPrompt(null)}
+                    >
+                      <IconClose />
+                    </button>
+                  </header>
+                  <div className="mobd-msgbox__body">
+                    <p className="mobd-msgbox__text">
+                      有 {channelPrompt.count} 个订单尚未选择渠道，无法按渠道刷新Pid码。这些订单的Pid码要如何处理？
+                    </p>
+                    <p className="mobd-msgbox__hint">清空Pid将清除nsPid和sPid，保留mPid。</p>
+                  </div>
+                  <footer className="mobd-msgbox__footer">
+                    <button
+                      type="button"
+                      className="mobd-btn mobd-btn--medium mobd-btn--default"
+                      onClick={() => {
+                        setChannelPrompt(null);
+                        runRefresh('channel', 'keep');
+                      }}
+                    >
+                      保留原值
+                    </button>
+                    <button
+                      type="button"
+                      className="mobd-btn mobd-btn--medium mobd-btn--danger"
+                      onClick={() => {
+                        setChannelPrompt(null);
+                        runRefresh('channel', 'clear');
+                      }}
+                    >
+                      清空Pid
+                    </button>
+                  </footer>
+                </section>
+              </div>,
+              document.body,
+            )
+          : null}
+        {preview
+          ? createPortal(
+              <div className="mobd-lightbox mobd-portal" onClick={() => setPreview(null)}>
+                <img src={preview} alt="" />
+              </div>,
+              document.body,
+            )
+          : null}
+        {toasts.length
+          ? createPortal(
+              <div className="mobd-toasts mobd-portal">
+                {toasts.map((toast) => (
+                  <div key={toast.id} className={`mobd-toast mobd-toast--${toast.type}`}>
+                    {toast.type === 'success' ? (
+                      <span className="mobd-toast__icon">
+                        <IconCheck size={14} />
+                      </span>
+                    ) : (
+                      <span className="mobd-toast__icon mobd-toast__icon--warn">!</span>
+                    )}
+                    <span>{toast.text}</span>
+                  </div>
+                ))}
+              </div>,
+              document.body,
+            )
+          : null}
       </div>
       <AnnotationViewer
         source={annotationSourceDocument as unknown as AnnotationSourceDocument}

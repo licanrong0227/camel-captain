@@ -6,18 +6,13 @@ import {
     EmptyState,
     Field,
     Pagination,
-    Progress,
     Switch,
     Tag,
     activityMeta,
-    fmt,
     memberTone,
     reviewMeta,
 } from '../components/ui';
-import type { Activity, DistTenant, RegisteredTenant } from '../store/types';
-import { buildComputeRecords, buildShopRecords } from '../store/consumptionUtils';
-
-const usedComputeOf = (tenant: RegisteredTenant) => Math.max(0, tenant.computeTotal - tenant.computeBalance);
+import type { Activity, DistTenant } from '../store/types';
 
 function activityToneClass(activity: Activity) {
     if (activity.result === 'approved') return 'is-approved';
@@ -82,28 +77,23 @@ export function DistributionTenantsPage() {
     const [pickerQuery, setPickerQuery] = useState('');
     const [pickerSelected, setPickerSelected] = useState('');
     const [draftTenantId, setDraftTenantId] = useState('');
-    const [draftShops, setDraftShops] = useState('20');
-    const [draftCompute, setDraftCompute] = useState('20000');
     const [draftRemark, setDraftRemark] = useState('');
     const [addErrors, setAddErrors] = useState<Record<string, string>>({});
 
-    const [editRecord, setEditRecord] = useState<DistTenant | null>(null);
-    const [editShops, setEditShops] = useState('');
-    const [editCompute, setEditCompute] = useState('');
-    const [editRemark, setEditRemark] = useState('');
-    const [editErrors, setEditErrors] = useState<Record<string, string>>({});
-
     const [confirmDisable, setConfirmDisable] = useState<DistTenant | null>(null);
     const [timelineRecord, setTimelineRecord] = useState<DistTenant | null>(null);
-    const [consumeRecord, setConsumeRecord] = useState<DistTenant | null>(null);
-    const [shopDetailRecord, setShopDetailRecord] = useState<DistTenant | null>(null);
-    const [computeUseFilter, setComputeUseFilter] = useState('');
-    const [computeKeyword, setComputeKeyword] = useState('');
-    const [computePage, setComputePage] = useState(1);
-    const [computePageSize, setComputePageSize] = useState(10);
+    const [resubmitRecord, setResubmitRecord] = useState<DistTenant | null>(null);
+    const [resubmitRemark, setResubmitRemark] = useState('');
 
     const selectedTenant = draftTenantId ? tenantMap.get(draftTenantId) : undefined;
-    const editTenant = editRecord ? tenantMap.get(editRecord.tenantId) : undefined;
+    const resubmitTenant = resubmitRecord ? tenantMap.get(resubmitRecord.tenantId) : undefined;
+    const resubmitLatestReview = resubmitRecord
+        ? state.reviews
+              .filter((review) => review.recordId === resubmitRecord.id)
+              .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))[0]
+        : undefined;
+    const resubmitRejectReason =
+        resubmitLatestReview?.status === 'rejected' ? resubmitLatestReview.reviewRemark || '' : '';
     const timelineTenant = timelineRecord ? tenantMap.get(timelineRecord.tenantId) : undefined;
     const timelineItems = timelineRecord
         ? (state.activities || [])
@@ -111,54 +101,6 @@ export function DistributionTenantsPage() {
               .sort((a, b) => b.time.localeCompare(a.time))
         : [];
 
-    const consumeTenant = consumeRecord ? tenantMap.get(consumeRecord.tenantId) : undefined;
-    const shopDetailTenant = shopDetailRecord ? tenantMap.get(shopDetailRecord.tenantId) : undefined;
-    const shopDetailRows = useMemo(
-        () =>
-            shopDetailRecord
-                ? buildShopRecords(shopDetailRecord).filter((item) => item.status === 'granted')
-                : [],
-        [shopDetailRecord],
-    );
-    const computeRecords = useMemo(() => {
-        if (!consumeRecord) return [];
-        const sorted = buildComputeRecords(consumeRecord).sort((a, b) => b.time.localeCompare(a.time));
-        let remainingUsed = consumeRecord.usedCompute;
-        return sorted.map((item) => {
-            const balanceAfter = Math.max(0, consumeRecord.compute - remainingUsed);
-            remainingUsed -= item.amount;
-            return { ...item, balanceAfter };
-        });
-    }, [consumeRecord]);
-    const computeUseOptions = Array.from(new Set(computeRecords.map((item) => item.use)));
-    const filteredComputeRecords = computeRecords.filter((item) => {
-        if (computeUseFilter && item.use !== computeUseFilter) return false;
-        if (
-            computeKeyword &&
-            !item.productName.includes(computeKeyword) &&
-            !item.productCode.includes(computeKeyword)
-        ) {
-            return false;
-        }
-        return true;
-    });
-    const computePageCount = Math.max(1, Math.ceil(filteredComputeRecords.length / computePageSize));
-    const computeCurrentPage = Math.min(computePage, computePageCount);
-    const pagedComputeRecords = filteredComputeRecords.slice(
-        (computeCurrentPage - 1) * computePageSize,
-        computeCurrentPage * computePageSize,
-    );
-
-    useEffect(() => {
-        setComputePage(1);
-    }, [computeUseFilter, computeKeyword, consumeRecord]);
-
-    const openConsume = (record: DistTenant) => {
-        setConsumeRecord(record);
-        setComputeUseFilter('');
-        setComputeKeyword('');
-        setComputePage(1);
-    };
 
     const pickerRows = useMemo(
         () =>
@@ -175,8 +117,6 @@ export function DistributionTenantsPage() {
 
     const openAdd = () => {
         setDraftTenantId('');
-        setDraftShops('20');
-        setDraftCompute('20000');
         setDraftRemark('');
         setAddErrors({});
         setPickerQuery('');
@@ -193,64 +133,29 @@ export function DistributionTenantsPage() {
     const submitAdd = () => {
         const errors: Record<string, string> = {};
         if (!draftTenantId) errors.tenant = '请选择租户';
-        if (!Number.isInteger(Number(draftShops)) || Number(draftShops) <= 0) errors.shops = '请输入正整数';
-        if (!Number.isInteger(Number(draftCompute)) || Number(draftCompute) <= 0) errors.compute = '请输入正整数';
         setAddErrors(errors);
         if (Object.keys(errors).length) return;
         dispatch({
             type: 'ADD',
             tenantId: draftTenantId,
-            shops: Number(draftShops),
-            compute: Number(draftCompute),
             remark: draftRemark.trim(),
         });
         toast('已提交审核，审核通过后生效');
         setAddOpen(false);
     };
 
-    const openEdit = (record: DistTenant) => {
-        setEditRecord(record);
-        setEditShops(String(record.pendingChange?.shops ?? record.shops));
-        setEditCompute(String(record.pendingChange?.compute ?? record.compute));
-        setEditRemark(record.pendingChange?.remark ?? record.remark);
-        setEditErrors({});
+    const openResubmit = (record: DistTenant) => {
+        setResubmitRecord(record);
+        setResubmitRemark(record.remark);
     };
 
-    const submitEdit = () => {
-        if (!editRecord) return;
-        const shops = Number(editShops);
-        const compute = Number(editCompute);
-        const errors: Record<string, string> = {};
-        if (!Number.isInteger(shops) || shops <= 0) errors.shops = '请输入正整数';
-        else if (shops < editRecord.usedShops) errors.shops = `不能小于已用店铺数 ${editRecord.usedShops}`;
-        if (!Number.isInteger(compute) || compute <= 0) errors.compute = '请输入正整数';
-        else if (compute < editRecord.usedCompute) errors.compute = `不能小于已用算力点数 ${fmt(editRecord.usedCompute)}`;
-        setEditErrors(errors);
-        if (Object.keys(errors).length) return;
-
-        const quotaChanged = shops !== editRecord.shops || compute !== editRecord.compute;
-        dispatch({
-            type: 'EDIT',
-            recordId: editRecord.id,
-            shops,
-            compute,
-            remark: editRemark.trim(),
-        });
-        const hadPendingChange = editRecord.status === 'approved' && !!editRecord.pendingChange;
-        const reverted = hadPendingChange && shops === editRecord.shops && compute === editRecord.compute;
-        if (reverted) {
-            toast('已撤销待审核变更');
-        } else if (hadPendingChange || editRecord.status === 'pending') {
-            toast('待审核申请已更新');
-        } else if (editRecord.status === 'approved' && !quotaChanged) {
-            toast('备注已保存');
-        } else if (editRecord.status === 'approved') {
-            toast('变更已提交审核');
-        } else {
-            toast('已重新提交审核');
-        }
-        setEditRecord(null);
+    const submitResubmit = () => {
+        if (!resubmitRecord) return;
+        dispatch({ type: 'RESUBMIT', recordId: resubmitRecord.id, remark: resubmitRemark.trim() });
+        toast('已重新提交审核');
+        setResubmitRecord(null);
     };
+
 
     const toggleEnabled = (record: DistTenant, value: boolean) => {
         if (value) {
@@ -264,11 +169,13 @@ export function DistributionTenantsPage() {
     return (
         <div className="ada-stack ada-list-page">
             <section className="ada-card ada-list-card">
-                <div className="ada-card-head">
+                <div className="ada-card-head" data-annotation-id="adt-row-actions">
                     <div className="ada-card-title">铺货租户</div>
-                    <button type="button" className="ada-btn ada-btn-sm ada-btn-warning" onClick={openAdd}>
-                        新增铺货租户
-                    </button>
+                    <div className="ada-head-actions">
+                        <button type="button" className="ada-btn ada-btn-sm ada-btn-warning" onClick={openAdd}>
+                            新增铺货租户
+                        </button>
+                    </div>
                 </div>
 
                 <div className="ada-filter">
@@ -313,13 +220,11 @@ export function DistributionTenantsPage() {
                 </div>
 
                 <div className="ada-table-wrap">
-                    <table className="ada-table is-compact" style={{ minWidth: 1265 }}>
+                    <table className="ada-table is-compact" style={{ minWidth: 970 }}>
                         <colgroup>
                             <col style={{ width: 200 }} />
                             <col style={{ width: 115 }} />
                             <col style={{ width: 95 }} />
-                            <col style={{ width: 140 }} />
-                            <col style={{ width: 155 }} />
                             <col style={{ width: 175 }} />
                             <col style={{ width: 75 }} />
                             <col style={{ width: 145 }} />
@@ -330,9 +235,7 @@ export function DistributionTenantsPage() {
                                 <th>租户</th>
                                 <th>手机号</th>
                                 <th>会员类型</th>
-                                <th>专用店铺 已用/总数</th>
-                                <th>专用算力 已用/总数</th>
-                                <th>审核状态</th>
+                                <th data-annotation-id="adt-status-enable">审核状态</th>
                                 <th>启用</th>
                                 <th>创建时间</th>
                                 <th className="is-right">操作</th>
@@ -341,15 +244,14 @@ export function DistributionTenantsPage() {
                         <tbody>
                             {records.length === 0 && (
                                 <tr>
-                                    <td colSpan={9}>
-                                        <EmptyState title="暂无铺货租户" desc="从已注册租户中选择并配置专用店铺与算力点数。" />
+                                    <td colSpan={7}>
+                                        <EmptyState title="暂无铺货租户" desc="从已注册租户中选择开通自动铺货。" />
                                     </td>
                                 </tr>
                             )}
                             {pagedRecords.map((record) => {
                                 const tenant = tenantMap.get(record.tenantId);
                                 if (!tenant) return null;
-                                const pending = record.status !== 'approved';
                                 const latestReview = state.reviews
                                     .filter((review) => review.recordId === record.id)
                                     .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))[0];
@@ -368,45 +270,8 @@ export function DistributionTenantsPage() {
                                             <Tag tone={memberTone(tenant.memberType)}>{tenant.memberType}</Tag>
                                         </td>
                                         <td>
-                                            <div className={`ada-usage ${pending ? 'is-pending' : ''}`}>
-                                                <div className="ada-usage-head">
-                                                    <span>
-                                                        {record.usedShops} / {record.shops}
-                                                    </span>
-                                                    <button
-                                                        type="button"
-                                                        className="ada-link-btn ada-usage-detail"
-                                                        onClick={() => setShopDetailRecord(record)}
-                                                    >
-                                                        明细
-                                                    </button>
-                                                </div>
-                                                <Progress used={record.usedShops} total={record.shops} />
-                                                {pending && <span className="ada-muted">{record.status === 'pending' ? '待生效' : '未生效'}</span>}
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <div className={`ada-usage ${pending ? 'is-pending' : ''}`}>
-                                                <div className="ada-usage-head">
-                                                    <span>
-                                                        {fmt(record.usedCompute)} / {fmt(record.compute)}
-                                                    </span>
-                                                    <button
-                                                        type="button"
-                                                        className="ada-link-btn ada-usage-detail"
-                                                        onClick={() => openConsume(record)}
-                                                    >
-                                                        明细
-                                                    </button>
-                                                </div>
-                                                <Progress used={record.usedCompute} total={record.compute} />
-                                                {pending && <span className="ada-muted">{record.status === 'pending' ? '待生效' : '未生效'}</span>}
-                                            </div>
-                                        </td>
-                                        <td>
                                             <div className="ada-tag-row">
                                                 <Tag tone={reviewMeta[record.status].tone}>{reviewMeta[record.status].label}</Tag>
-                                                {record.pendingChange && <Tag tone="warning">变更待审核</Tag>}
                                             </div>
                                             {rejectReason && (
                                                 <div className="ada-reject-reason" title={rejectReason}>
@@ -425,11 +290,17 @@ export function DistributionTenantsPage() {
                                         <td>{record.createdAt}</td>
                                         <td className="is-right">
                                             <span className="ada-row-actions">
+                                                {record.status === 'rejected' && (
+                                                    <button
+                                                        type="button"
+                                                        className="ada-link-btn"
+                                                        onClick={() => openResubmit(record)}
+                                                    >
+                                                        重新发起
+                                                    </button>
+                                                )}
                                                 <button type="button" className="ada-link-btn" onClick={() => setTimelineRecord(record)}>
                                                     日志
-                                                </button>
-                                                <button type="button" className="ada-link-btn" onClick={() => openEdit(record)}>
-                                                    编辑
                                                 </button>
                                             </span>
                                         </td>
@@ -468,16 +339,18 @@ export function DistributionTenantsPage() {
                 }
             >
                 <div className="ada-form">
-                    <Field label="选择租户" required error={addErrors.tenant}>
-                        <button type="button" className="ada-select-trigger" onClick={openPicker}>
-                            <span className={selectedTenant ? '' : 'ada-placeholder'}>
-                                {selectedTenant
-                                    ? `${selectedTenant.nickname}（${selectedTenant.id} · ${selectedTenant.username}）`
-                                    : '请选择已注册租户'}
-                            </span>
-                            <span className="ada-caret">▾</span>
-                        </button>
-                    </Field>
+                    <div data-annotation-id="adt-tenant-scope">
+                        <Field label="选择租户" required error={addErrors.tenant}>
+                            <button type="button" className="ada-select-trigger" onClick={openPicker}>
+                                <span className={selectedTenant ? '' : 'ada-placeholder'}>
+                                    {selectedTenant
+                                        ? `${selectedTenant.nickname}（${selectedTenant.id} · ${selectedTenant.username}）`
+                                        : '请选择已注册租户'}
+                                </span>
+                                <span className="ada-caret">▾</span>
+                            </button>
+                        </Field>
+                    </div>
 
                     {selectedTenant && (
                         <div className="ada-tenant-summary">
@@ -489,28 +362,9 @@ export function DistributionTenantsPage() {
                                 <span className="ada-kv-label">会员类型</span>
                                 {selectedTenant.memberType}
                             </div>
-                            <div>
-                                <span className="ada-kv-label">原有店铺</span>
-                                {selectedTenant.shopCount} / {selectedTenant.shopLimit}
-                            </div>
-                            <div>
-                                <span className="ada-kv-label">算力使用</span>
-                                {fmt(usedComputeOf(selectedTenant))} / {fmt(selectedTenant.computeTotal)}
-                            </div>
                         </div>
                     )}
 
-                    <div className="ada-form-grid">
-                        <Field label="专用店铺数" required error={addErrors.shops}>
-                            <input className="ada-input" type="number" min={1} value={draftShops} onChange={(event) => setDraftShops(event.target.value)} />
-                        </Field>
-                        <Field label="专用算力点数" required error={addErrors.compute}>
-                            <input className="ada-input" type="number" min={1} value={draftCompute} onChange={(event) => setDraftCompute(event.target.value)} />
-                        </Field>
-                    </div>
-                    <div className="ada-hint-box">
-                        专用店铺与算力点数在租户原有基础上新增，仅用于自动铺货；提交后需审核通过才生效。
-                    </div>
                     <Field label="申请备注" hint={`${draftRemark.length}/200`}>
                         <textarea
                             className="ada-textarea"
@@ -563,8 +417,6 @@ export function DistributionTenantsPage() {
                                 <col style={{ width: 175 }} />
                                 <col style={{ width: 105 }} />
                                 <col style={{ width: 80 }} />
-                                <col style={{ width: 110 }} />
-                                <col style={{ width: 120 }} />
                                 <col style={{ width: 70 }} />
                             </colgroup>
                             <thead>
@@ -573,15 +425,13 @@ export function DistributionTenantsPage() {
                                     <th>租户</th>
                                     <th>手机号</th>
                                     <th>会员类型</th>
-                                    <th>原有店铺</th>
-                                    <th>算力使用</th>
                                     <th>用户类型</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {pickerRows.length === 0 && (
                                     <tr>
-                                        <td colSpan={7}>
+                                        <td colSpan={5}>
                                             <EmptyState title="没有可选择的租户" desc="已加入铺货的租户不会重复出现在这里。" />
                                         </td>
                                     </tr>
@@ -605,12 +455,6 @@ export function DistributionTenantsPage() {
                                         <td>
                                             <Tag tone={memberTone(tenant.memberType)}>{tenant.memberType}</Tag>
                                         </td>
-                                        <td>
-                                            {tenant.shopCount} / {tenant.shopLimit}
-                                        </td>
-                                        <td>
-                                            {fmt(usedComputeOf(tenant))} / {fmt(tenant.computeTotal)}
-                                        </td>
                                         <td>{tenant.userType}</td>
                                     </tr>
                                 ))}
@@ -619,89 +463,6 @@ export function DistributionTenantsPage() {
                     </div>
                     <div className="ada-muted">仅显示尚未加入铺货的已注册租户。</div>
                 </div>
-            </Dialog>
-
-            <Dialog
-                open={editRecord !== null}
-                title={editTenant ? `编辑铺货租户 · ${editTenant.nickname}` : '编辑铺货租户'}
-                width={560}
-                onClose={() => setEditRecord(null)}
-                footer={
-                    <>
-                        <button type="button" className="ada-btn" onClick={() => setEditRecord(null)}>
-                            取消
-                        </button>
-                        <button type="button" className="ada-btn ada-btn-primary" onClick={submitEdit}>
-                            {(() => {
-                                if (!editRecord) return '提交审核';
-                                const shops = Number(editShops);
-                                const compute = Number(editCompute);
-                                const currentShops = editRecord.shops;
-                                const currentCompute = editRecord.compute;
-                                if (editRecord.status === 'approved' && editRecord.pendingChange && shops === currentShops && compute === currentCompute) {
-                                    return '撤销变更';
-                                }
-                                if (editRecord.status === 'approved' && editRecord.pendingChange) return '更新审核申请';
-                                if (editRecord.status === 'approved' && shops === currentShops && compute === currentCompute) {
-                                    return '保存备注';
-                                }
-                                return '提交审核';
-                            })()}
-                        </button>
-                    </>
-                }
-            >
-                {editRecord && editTenant && (
-                    <div className="ada-form">
-                        <div className="ada-tenant-summary">
-                            <div>
-                                <span className="ada-kv-label">租户</span>
-                                {editTenant.nickname}（{editTenant.id} · {editTenant.username}）
-                            </div>
-                            <div>
-                                <span className="ada-kv-label">手机号</span>
-                                {editTenant.phone}
-                            </div>
-                            <div>
-                                <span className="ada-kv-label">原有店铺</span>
-                                {editTenant.shopCount} / {editTenant.shopLimit}
-                            </div>
-                            <div>
-                                <span className="ada-kv-label">算力使用</span>
-                                {fmt(usedComputeOf(editTenant))} / {fmt(editTenant.computeTotal)}
-                            </div>
-                        </div>
-                        <div className="ada-muted">租户基础信息以租户列表为准，此处仅调整专用店铺与算力配置。</div>
-                        <div className="ada-hint-box">
-                            {editRecord.status === 'pending' && '当前申请待审核，修改后将同步更新待审核申请。'}
-                            {editRecord.status === 'rejected' && '修改后将重新提交审核。'}
-                            {editRecord.status === 'approved' && editRecord.pendingChange &&
-                                '当前有变更待审核，修改后将更新该审核申请；把额度改回当前值可撤销变更。'}
-                            {editRecord.status === 'approved' && !editRecord.pendingChange &&
-                                '修改专用店铺数或算力点数需重新审核，审核通过前按当前额度执行。'}
-                        </div>
-                        <div className="ada-form-grid">
-                            <Field label="专用店铺数" required error={editErrors.shops}>
-                                <input className="ada-input" type="number" min={1} value={editShops} onChange={(event) => setEditShops(event.target.value)} />
-                            </Field>
-                            <Field label="专用算力点数" required error={editErrors.compute}>
-                                <input className="ada-input" type="number" min={1} value={editCompute} onChange={(event) => setEditCompute(event.target.value)} />
-                            </Field>
-                        </div>
-                        <div className="ada-muted">
-                            已用：店铺 {editRecord.usedShops} 个，算力 {fmt(editRecord.usedCompute)} 点
-                        </div>
-                        <Field label="申请备注" hint={`${editRemark.length}/200`}>
-                            <textarea
-                                className="ada-textarea"
-                                rows={3}
-                                maxLength={200}
-                                value={editRemark}
-                                onChange={(event) => setEditRemark(event.target.value)}
-                            />
-                        </Field>
-                    </div>
-                )}
             </Dialog>
 
             <Dialog
@@ -780,181 +541,46 @@ export function DistributionTenantsPage() {
             </Dialog>
 
             <Dialog
-                open={consumeRecord !== null}
-                title={consumeTenant ? `算力消耗明细 · ${consumeTenant.nickname}` : '算力消耗明细'}
-                width={920}
-                onClose={() => setConsumeRecord(null)}
+                open={resubmitRecord !== null}
+                title={resubmitTenant ? `重新发起申请 · ${resubmitTenant.nickname}` : '重新发起申请'}
+                width={560}
+                onClose={() => setResubmitRecord(null)}
                 footer={
-                    <button type="button" className="ada-btn" onClick={() => setConsumeRecord(null)}>
-                        关闭
-                    </button>
+                    <>
+                        <button type="button" className="ada-btn" onClick={() => setResubmitRecord(null)}>
+                            取消
+                        </button>
+                        <button type="button" className="ada-btn ada-btn-primary" onClick={submitResubmit}>
+                            提交审核
+                        </button>
+                    </>
                 }
             >
-                {consumeRecord && consumeTenant && (
-                    <div className="ada-stack ada-consume-dialog">
-                                <div className="ada-consume-summary">
-                                    <span>
-                                        消费次数 <strong>{computeRecords.length}</strong>
-                                    </span>
-                                    <span>
-                                        消耗专用算力 <strong>{fmt(consumeRecord.usedCompute)}</strong>
-                                    </span>
-                                    <span>
-                                        剩余 <strong>{fmt(Math.max(0, consumeRecord.compute - consumeRecord.usedCompute))}</strong>
-                                    </span>
-                                </div>
-                                <div className="ada-filter">
-                                    <label className="ada-filter-item">
-                                        <span className="ada-filter-label">用途</span>
-                                        <select
-                                            className="ada-select"
-                                            style={{ width: 160 }}
-                                            value={computeUseFilter}
-                                            onChange={(event) => setComputeUseFilter(event.target.value)}
-                                        >
-                                            <option value="">全部</option>
-                                            {computeUseOptions.map((item) => (
-                                                <option key={item} value={item}>
-                                                    {item}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </label>
-                                    <label className="ada-filter-item">
-                                        <span className="ada-filter-label">商品</span>
-                                        <input
-                                            className="ada-input"
-                                            style={{ width: 200 }}
-                                            placeholder="商品名称 / 商品编号"
-                                            value={computeKeyword}
-                                            onChange={(event) => setComputeKeyword(event.target.value)}
-                                        />
-                                    </label>
-                                    <button
-                                        type="button"
-                                        className="ada-btn ada-btn-sm"
-                                        onClick={() => {
-                                            setComputeUseFilter('');
-                                            setComputeKeyword('');
-                                        }}
-                                    >
-                                        重置
-                                    </button>
-                                </div>
-                                <div className="ada-table-wrap">
-                                    <table className="ada-table is-compact" style={{ minWidth: 850 }}>
-                                        <colgroup>
-                                            <col style={{ width: 130 }} />
-                                            <col style={{ width: 110 }} />
-                                            <col style={{ width: 160 }} />
-                                            <col style={{ width: 90 }} />
-                                            <col style={{ width: 85 }} />
-                                            <col style={{ width: 95 }} />
-                                            <col style={{ width: 180 }} />
-                                        </colgroup>
-                                        <thead>
-                                            <tr>
-                                                <th>消费时间</th>
-                                                <th>用途</th>
-                                                <th>商品名称</th>
-                                                <th>商品编号</th>
-                                                <th className="is-right">消耗算力</th>
-                                                <th className="is-right">消耗后余额</th>
-                                                <th>说明</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {filteredComputeRecords.length === 0 && (
-                                                <tr>
-                                                    <td colSpan={7}>
-                                                        <EmptyState title="暂无算力消费记录" />
-                                                    </td>
-                                                </tr>
-                                            )}
-                                            {pagedComputeRecords.map((item) => (
-                                                <tr key={item.id}>
-                                                    <td>{item.time}</td>
-                                                    <td>{item.use}</td>
-                                                    <td>{item.productName}</td>
-                                                    <td className="ada-mono">{item.productCode}</td>
-                                                    <td className="is-right ada-danger-text">-{fmt(item.amount)}</td>
-                                                    <td className="is-right">{fmt(item.balanceAfter)}</td>
-                                                    <td className="ada-muted">{item.remark}</td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                </div>
-                                <Pagination
-                                    total={filteredComputeRecords.length}
-                                    page={computeCurrentPage}
-                                    pageSize={computePageSize}
-                                    onPageChange={setComputePage}
-                                    onPageSizeChange={(size) => {
-                                        setComputePageSize(size);
-                                        setComputePage(1);
-                                    }}
-                                />
-                    </div>
-                )}
-            </Dialog>
-
-            <Dialog
-                open={shopDetailRecord !== null}
-                title={shopDetailTenant ? `店铺明细 · ${shopDetailTenant.nickname}` : '店铺明细'}
-                width={680}
-                onClose={() => setShopDetailRecord(null)}
-                footer={
-                    <button type="button" className="ada-btn" onClick={() => setShopDetailRecord(null)}>
-                        关闭
-                    </button>
-                }
-            >
-                {shopDetailRecord && shopDetailTenant && (
-                    <div className="ada-stack">
-                        <div className="ada-consume-summary">
-                            <span>
-                                已授权店铺 <strong>{shopDetailRows.length}</strong>
-                            </span>
-                            <span>
-                                已刊登商品合计{' '}
-                                <strong>
-                                    {fmt(shopDetailRows.reduce((sum, item) => sum + item.publishedCount, 0))}
-                                </strong>
-                            </span>
-                        </div>
-                        {shopDetailRows.length === 0 ? (
-                            <EmptyState title="暂无已授权店铺" />
-                        ) : (
-                            <div className="ada-table-wrap">
-                                <table className="ada-table is-compact" style={{ minWidth: 620 }}>
-                                    <colgroup>
-                                        <col style={{ width: 190 }} />
-                                        <col style={{ width: 120 }} />
-                                        <col style={{ width: 150 }} />
-                                        <col style={{ width: 130 }} />
-                                    </colgroup>
-                                    <thead>
-                                        <tr>
-                                            <th>店铺名称</th>
-                                            <th>店铺 ID</th>
-                                            <th>授权时间</th>
-                                            <th className="is-right">已刊登商品量</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {shopDetailRows.map((item) => (
-                                            <tr key={item.id}>
-                                                <td>{item.name}</td>
-                                                <td className="ada-mono">{item.shopId}</td>
-                                                <td>{item.grantedAt}</td>
-                                                <td className="is-right">{fmt(item.publishedCount)}</td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
+                {resubmitRecord && resubmitTenant && (
+                    <div className="ada-form">
+                        <div className="ada-tenant-summary">
+                            <div>
+                                <span className="ada-kv-label">租户</span>
+                                {resubmitTenant.nickname}（{resubmitTenant.id} · {resubmitTenant.username}）
                             </div>
+                            <div>
+                                <span className="ada-kv-label">手机号</span>
+                                {resubmitTenant.phone}
+                            </div>
+                        </div>
+                        {resubmitRejectReason && (
+                            <div className="ada-hint-box">驳回原因：{resubmitRejectReason}</div>
                         )}
+                        <Field label="申请备注" hint={`${resubmitRemark.length}/200`}>
+                            <textarea
+                                className="ada-textarea"
+                                rows={3}
+                                maxLength={200}
+                                placeholder="请补充申请说明，便于审核"
+                                value={resubmitRemark}
+                                onChange={(event) => setResubmitRemark(event.target.value)}
+                            />
+                        </Field>
                     </div>
                 )}
             </Dialog>
@@ -973,7 +599,7 @@ export function DistributionTenantsPage() {
                     setConfirmDisable(null);
                 }}
             >
-                停用后该租户将不能继续自动铺货，已上架商品与已用额度不受影响。
+                停用后该租户将不能继续自动铺货，已上架商品不受影响。
             </ConfirmDialog>
         </div>
     );

@@ -84,6 +84,9 @@ export function LinkImportDialog({
                         <input type="file" accept=".txt,.csv" onChange={readFile} />
                         <span className="ada-btn ada-btn-sm">选择 .txt / .csv 文件</span>
                     </div>
+                    <div className="ada-hint-box is-highlight ada-link-note">
+                        同一批次内，同一商品链接只会添加一次；重复链接将自动跳过，不会重复导入。
+                    </div>
                     <textarea
                         className="ada-textarea"
                         rows={8}

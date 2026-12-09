@@ -35,52 +35,51 @@ import icChevRight from './assets/icons/chevron-right.svg';
 
 const NAV_ITEMS = ['首页', '商品', '交易', '采购', '物流', '报表', '系统', '工具箱', '即时咨询'];
 
-const SIDE_GROUPS: { title: string; items: { label: string; count: string; active?: boolean }[] }[] = [
-  { title: '商品概览', items: [{ label: '全部商品', count: '7886', active: true }] },
+const SIDE_GROUPS: { title: string; items: { label: string; count: string }[] }[] = [
+  { title: '商品概览', items: [{ label: '全部商品', count: '9462' }] },
   {
     title: '发布管理',
     items: [
-      { label: '待发布', count: '11' },
+      { label: '待发布', count: '249' },
       { label: '发布中', count: '0' },
-      { label: '循环刊登', count: '16' },
-      { label: '发布失败', count: '2' },
+      { label: '循环刊登', count: '20' },
+      { label: '发布失败', count: '26' },
     ],
   },
   {
     title: '销售状态',
     items: [
-      { label: '已上架', count: '5909' },
-      { label: '已下架', count: '1208' },
-      { label: '已删除', count: '55' },
+      { label: '已上架', count: '5578' },
+      { label: '已下架', count: '936' },
     ],
   },
   {
     title: '审核与风险',
     items: [
       { label: '待审核', count: '0' },
-      { label: '审核未通过', count: '639' },
-      { label: '内容违规', count: '40' },
+      { label: '审核未通过', count: '2577' },
+      { label: '内容违规', count: '76' },
       { label: '侵权违规', count: '0' },
-      { label: '品牌商投诉', count: '2' },
+      { label: '品牌商投诉', count: '0' },
     ],
   },
   {
     title: '其他',
     items: [
-      { label: '未定义', count: '4' },
-      { label: '回收站', count: '0' },
+      { label: '未定义', count: '0' },
+      { label: '回收站', count: '13' },
     ],
   },
 ];
 
-type SaleState = 'on' | 'off';
+type ProductState = '待发布' | '发布失败' | '已上架' | '已下架' | '已删除' | '审核未通过' | '内容违规';
 
 interface ProductRow {
   id: string;
   thumb: string;
   title: string;
   category: string;
-  status: SaleState;
+  state: ProductState;
   store: string;
   code: string;
   price: string;
@@ -88,6 +87,11 @@ interface ProductRow {
   claimAt: string;
   modifyAt: string;
   publishAt: string;
+  claimVersion: string;
+  currentVersion: string;
+  source: string;
+  cyclic?: boolean;
+  inRecycle?: boolean;
   batchEditing?: boolean;
 }
 
@@ -96,152 +100,261 @@ const ROWS: ProductRow[] = [
     id: '1',
     thumb: img1,
     title:
-      'Dog collar Designer Pet PU luxury leather collars Travel supplies Four leaf clover zircon cat collars with diamonds Pet fashionable collars',
-    category: '宠物用品 < 狗用品 < 狗项圈和牵引带 < 狗项圈',
-    status: 'off',
-    store: '产品测试专用',
-    code: '1079989061',
-    price: '33.39',
+      '2026 designer wool hat classic borderless knitted hat cashmere hat women\'s men\'s borderless fashionable hat skull hat outdoor skiing hat letter jacquard hat luxury',
+    category: '时尚配件 < 帽子、围巾及手套、头饰 < 帽类 < 无檐便帽',
+    state: '待发布',
+    store: 'A8HH',
+    code: '20261207000003',
+    price: '12.59',
     group: '待分组',
-    claimAt: '2026-11-20 10:21:18',
-    modifyAt: '2026-11-20 10:21:18',
-    publishAt: '2026-07-31 22:04:05',
+    claimAt: '2026-12-07 10:16:55',
+    modifyAt: '2026-12-07 14:06:54',
+    publishAt: '-',
+    claimVersion: '1',
+    currentVersion: '1',
+    source: '敦煌网',
   },
   {
     id: '2',
     thumb: img2,
-    title: 'Blue Dog Apparel Pet Hoodie Soft Printed Striped Jumpsuit Four Leg Daily Walking For Small Dogs',
-    category: '宠物用品 < 狗用品 < 狗服饰 < 其他狗服饰用品',
-    status: 'off',
-    store: '产品测试专用',
-    code: '1134975383',
-    price: '29.45',
+    title: 'Classic womens bracelet designer bracelet 18K gold Lucky Clover womens bracelet mother-of-pearl bracelet',
+    category: '珠宝 < 手链，手镯 < 饰物手链',
+    state: '待发布',
+    store: 'A8HH',
+    code: '20261204000173',
+    price: '18.33',
     group: '待分组',
-    claimAt: '2026-11-20 10:21:17',
-    modifyAt: '2026-11-20 10:21:17',
-    publishAt: '2026-11-12 14:48:01',
+    claimAt: '2026-12-04 15:02:57',
+    modifyAt: '2026-12-07 14:06:54',
+    publishAt: '-',
+    claimVersion: '1',
+    currentVersion: '1',
+    source: '敦煌网',
   },
   {
     id: '3',
     thumb: img3,
     title:
-      'and Autumn Winter Dog Four Leg Clothing Pet Cute Hoodies Pink jumpsuit Clothes Outdoor Spring Free New Shipping Wholesale',
-    category: '宠物用品 < 狗用品 < 狗服饰 < 其他狗服饰用品',
-    status: 'off',
-    store: '产品测试专用',
-    code: '1134986339',
-    price: '1',
+      "Trendy Men's T-Shirt Summer Japanese Retro Ins Print Washed Vintage Loose Heavyweight Pure Cotton Short Sleeve Custom",
+    category: '表 > 表附件 > 表带',
+    state: '发布失败',
+    store: 'A8HH',
+    code: '20261204000184',
+    price: '3.46',
     group: '待分组',
-    claimAt: '2026-11-20 10:21:16',
-    modifyAt: '2026-11-20 10:21:16',
-    publishAt: '2026-11-12 15:20:12',
+    claimAt: '2026-12-04 16:43:11',
+    modifyAt: '2026-12-04 18:03:17',
+    publishAt: '-',
+    claimVersion: '1',
+    currentVersion: '3',
+    source: '1688',
+    cyclic: true,
   },
   {
     id: '4',
     thumb: img4,
-    title: 'Ergonomic Kitty Condo Kit Modular Design Cat Playground featuring Spacious Resting Platforms',
-    category: '宠物用品 < 猫用品 < 猫家具及抓扒工具 < 落地式猫爬架',
-    status: 'on',
-    store: '产品测试专用',
-    code: '1060394845',
-    price: '462.93',
+    title:
+      '啊Beanie Skull Cap Knit Plaid Cuff Casual Daily Wear Winter Warm Outdoor Men Women Gray Classic Soft Comfortable Travel Skiing Gift',
+    category: '时尚配件 < 帽子、围巾及手套、头饰 < 帽类 < 无檐便帽',
+    state: '发布失败',
+    store: 'A8HH',
+    code: '20261204000155',
+    price: '5.19',
     group: '待分组',
-    claimAt: '2026-11-20 10:21:15',
-    modifyAt: '2026-11-20 10:21:15',
-    publishAt: '2026-07-31 19:08:05',
-    batchEditing: true,
+    claimAt: '2026-12-04 15:11:15',
+    modifyAt: '2026-12-04 17:59:25',
+    publishAt: '-',
+    claimVersion: '1',
+    currentVersion: '9',
+    source: '敦煌网',
   },
   {
     id: '5',
     thumb: img5,
-    title:
-      'board vertical scratching post duarable cat scratcher high quality Corrugated cardboard Cat Scratching padXJ240817',
-    category: '宠物用品 < 猫用品 < 猫家具及抓扒工具 < 落地式猫爬架',
-    status: 'on',
-    store: '产品测试专用',
-    code: '1060394874',
-    price: '117.3',
+    title: 'Clutch Top Fashion Commute Checkered Daily Beige Brown Strap Wristlet Handle Leather Pattern Zip Bags',
+    category: '箱包及箱包辅料 < 时装包 < 女士手拿包',
+    state: '已上架',
+    store: 'A8HH',
+    code: '1138854574',
+    price: '42.39',
     group: '待分组',
-    claimAt: '2026-11-20 10:21:14',
-    modifyAt: '2026-11-20 10:21:14',
-    publishAt: '2026-07-31 19:08:03',
+    claimAt: '-',
+    modifyAt: '2026-12-04 17:32:02',
+    publishAt: '2026-12-04 17:30:51',
+    claimVersion: '-',
+    currentVersion: '1',
+    source: 'AI克隆',
+    cyclic: true,
+    batchEditing: true,
   },
   {
     id: '6',
     thumb: img6,
     title:
-      'Tree Toy Tower condo for Indoor Cats Cat House with Padded Plush Perch Cozy Hammock and Sisal Scratching Posts',
-    category: '宠物用品 < 猫用品 < 猫家具及抓扒工具 < 落地式猫爬架',
-    status: 'on',
-    store: '产品测试专用',
-    code: '1060394905',
-    price: '282.61',
+      'Autumn Cross-Border Knit Hooded Loose Sweatshirt with Zipper Pocket and Hood Unisex Outerwear Cardigan Casual Style',
+    category: '服装 < 男装 < 男士毛衣',
+    state: '已上架',
+    store: 'urbanvog',
+    code: '1138161425',
+    price: '5.27',
     group: '待分组',
-    claimAt: '2026-11-20 10:21:13',
-    modifyAt: '2026-11-20 10:21:13',
-    publishAt: '2026-07-31 19:08:02',
+    claimAt: '-',
+    modifyAt: '2026-12-02 18:32:01',
+    publishAt: '2026-12-01 23:22:08',
+    claimVersion: '2',
+    currentVersion: '2',
+    source: '1688',
   },
   {
     id: '7',
     thumb: img7,
     title:
-      'Made4Pets Modern Tree Large Cat, Wood Tower Heavy Duty with Scratch Post for Indoor Big Cats, Extra Tall Cat Condo Sturdy Frisco Castlel, 3-7days delivery',
-    category: '宠物用品 < 猫用品 < 猫家具及抓扒工具 < 猫屋',
-    status: 'on',
-    store: '产品测试专用',
-    code: '1060394925',
-    price: '528.7',
+      'Fashion Bags For Cheap Bucket Crossbody Bag Printed Drawstring Strap Suede Ankle Boots Beige Daily Commuter Women',
+    category: '箱包及箱包辅料 < 时装包 < 斜挎包',
+    state: '已下架',
+    store: 'A8HH',
+    code: '1138853631',
+    price: '68.08',
     group: '待分组',
-    claimAt: '2026-11-20 10:21:12',
-    modifyAt: '2026-11-20 10:21:12',
-    publishAt: '2026-07-31 19:08:05',
+    claimAt: '-',
+    modifyAt: '2026-12-04 17:31:06',
+    publishAt: '2026-12-04 17:26:36',
+    claimVersion: '-',
+    currentVersion: '1',
+    source: 'AI克隆',
+    cyclic: true,
   },
   {
     id: '8',
     thumb: img8,
-    title: 'Dog Collars Collar Explosion-proof Flushing Neck Ring Outdoor Training Pet Supplies',
-    category: '宠物用品 < 狗用品 < 狗项圈和牵引带 < 狗项圈',
-    status: 'on',
-    store: '产品测试专用',
-    code: '1060394977',
-    price: '54.13',
+    title: 'School Bags For Boys Classic Plaid Print Zip Pocket Detachable Strap Backpack Brown Daily Commute Campus',
+    category: '箱包及箱包辅料 < 书包',
+    state: '已下架',
+    store: 'A8HH',
+    code: '1138853614',
+    price: '82.38',
     group: '待分组',
-    claimAt: '2026-11-20 10:21:11',
-    modifyAt: '2026-11-20 10:21:11',
-    publishAt: '2026-04-09 11:54:01',
+    claimAt: '-',
+    modifyAt: '2026-12-04 17:28:09',
+    publishAt: '2026-12-04 17:26:32',
+    claimVersion: '-',
+    currentVersion: '1',
+    source: 'AI克隆',
   },
   {
     id: '9',
     thumb: img9,
     title:
-      'Ultra-Quiet 50.72 Oz Clear Pet Drinking Fountain, with 1 Water Pumb- USB Powered, Easy to Clean, BPA Free, Suitable for Cats And Small Pets, Without Battery',
-    category: '宠物用品 < 猫用品 < 猫食具及附件 < 猫用饮水喷泉和饮水器',
-    status: 'on',
-    store: '产品测试专用',
-    code: '1060395051',
-    price: '87.13',
+      "Autumn/Winter Long-Sleeve T-Shirt Men's Crew Neck Pullover Sweatshirt Double-Sided Velvet Warmth-Keeping Clothes Oversized Loose Solid Color",
+    category: '服装 < 男装 < 男士T恤和Polo衫 < 男士T恤',
+    state: '已删除',
+    store: 'urbanvog',
+    code: '20261202000059',
+    price: '6.31',
     group: '待分组',
-    claimAt: '2026-11-20 10:21:10',
-    modifyAt: '2026-11-20 10:21:10',
-    publishAt: '2026-07-31 19:08:04',
+    claimAt: '2026-12-02 17:47:38',
+    modifyAt: '2026-12-02 17:50:53',
+    publishAt: '-',
+    claimVersion: '1',
+    currentVersion: '1',
+    source: '1688',
+    inRecycle: true,
   },
   {
     id: '10',
     thumb: img10,
-    title: 'Hot Sale Portable 350ml/550ml Dog Outdoor Walking Puppy Pet Travel Water Bottle Cat Drinking Bowl Dogs Supplies s',
-    category: '宠物用品 < 狗用品 < 狗服饰 < 狗户外装备',
-    status: 'on',
-    store: '产品测试专用',
-    code: '1060395077',
-    price: '48.13',
+    title:
+      "Paul 100% Cotton Crew Neck Men's T-Shirt Summer Embroidered Middle-Aged Simple Casual Sweat-Absorbent Breathable Short Sleeve T-Shirt",
+    category: '服装 < 男装 < 男士T恤和Polo衫 < 男士T恤',
+    state: '已删除',
+    store: 'urbanvog',
+    code: '20261202000058',
+    price: '6.91',
     group: '待分组',
-    claimAt: '2026-11-20 10:21:09',
-    modifyAt: '2026-11-20 10:21:09',
-    publishAt: '2026-07-31 19:08:04',
+    claimAt: '2026-12-02 17:47:38',
+    modifyAt: '2026-12-02 17:50:53',
+    publishAt: '-',
+    claimVersion: '1',
+    currentVersion: '1',
+    source: '1688',
+    inRecycle: true,
+  },
+  {
+    id: '11',
+    thumb: img1,
+    title:
+      'Women Designer Bag Print Teri Shoulder Bag Hobo Luxury Underarm Purse With Gold Chain Strap Multi Wear Zipper Crescent Handbag For Daily Casual Travel Handbag-3B',
+    category: '箱包及箱包辅料 < 时装包 < 手提包',
+    state: '审核未通过',
+    store: 'A8HH',
+    code: '1127845182',
+    price: '73.63',
+    group: '蔻家',
+    claimAt: '-',
+    modifyAt: '2026-12-01 16:41:49',
+    publishAt: '2026-09-27 17:51:45',
+    claimVersion: '-',
+    currentVersion: '-',
+    source: '-',
+  },
+  {
+    id: '12',
+    thumb: img2,
+    title: 'Apparel Dogs Women Hoodie Distressed Print Loose Fit Oversized Hoodie Pink Casual Wear Daily Commute Gift For Her',
+    category: '服装 < 男装 < 男士卫衣(有帽，无帽）',
+    state: '内容违规',
+    store: 'urbanvog',
+    code: '1138191378',
+    price: '500',
+    group: '待分组',
+    claimAt: '-',
+    modifyAt: '2026-12-01 17:42:02',
+    publishAt: '2026-12-01 17:41:28',
+    claimVersion: '1',
+    currentVersion: '1',
+    source: '1688',
   },
 ];
 
-const BATCH_ACTIONS = ['批量编辑', '批量更新发布', '批量标签', '批量删除', '批量AI克隆'];
+const STATE_CLASS: Record<ProductState, string> = {
+  待发布: 'pending',
+  发布失败: 'fail',
+  已上架: 'on',
+  已下架: 'off',
+  已删除: 'blue',
+  审核未通过: 'blue',
+  内容违规: 'blue',
+};
+
+const EDITABLE_STATES: ProductState[] = ['待发布', '发布失败', '已上架', '已删除', '内容违规', '审核未通过', '已下架'];
+
+function rowActions(state: ProductState): string[] {
+  const actions: string[] = [];
+  if (EDITABLE_STATES.includes(state)) actions.push('编辑');
+  actions.push('更新发布');
+  if (state === '已上架') actions.push('更新价格');
+  actions.push('标签', '删除', 'AI一键克隆');
+  if (state === '已下架') actions.push('上架');
+  if (state === '已上架') actions.push('下架');
+  return actions;
+}
+
+function batchActions(rows: ProductRow[]): string[] {
+  if (rows.length > 0 && rows.every((row) => row.inRecycle)) return ['批量彻底删除'];
+  const states = rows.map((row) => row.state);
+  const allOn = states.length > 0 && states.every((state) => state === '已上架');
+  const allOff = states.length > 0 && states.every((state) => state === '已下架');
+  const actions: string[] = [];
+  if (states.some((state) => EDITABLE_STATES.includes(state))) actions.push('批量编辑');
+  actions.push('批量更新发布');
+  if (allOn) actions.push('批量更新价格');
+  actions.push('批量标签');
+  if (allOn) actions.push('设置关联模板商品');
+  actions.push('批量删除', '批量AI克隆');
+  if (allOff) actions.push('批量上架');
+  if (allOn) actions.push('批量下架', '批量导入Pid码');
+  return actions;
+}
 
 function SelectBox({ placeholder, value, width }: { placeholder?: string; value?: string; width?: number }) {
   return (
@@ -431,7 +544,7 @@ function Filters() {
   );
 }
 
-function SideStats() {
+function SideStats({ active, onSelect }: { active: string; onSelect: (label: string) => void }) {
   return (
     <aside className="mp-side">
       {SIDE_GROUPS.map((group) => (
@@ -441,7 +554,11 @@ function SideStats() {
             {group.title === '商品概览' && <img className="mp-side-refresh" src={icRefresh} alt="刷新" />}
           </div>
           {group.items.map((item) => (
-            <div key={item.label} className={'mp-side-item' + (item.active ? ' is-active' : '')}>
+            <div
+              key={item.label}
+              className={'mp-side-item' + (item.label === active ? ' is-active' : '')}
+              onClick={() => onSelect(item.label)}
+            >
               <span>{item.label}</span>
               <span className="mp-side-num">{item.count}</span>
             </div>
@@ -483,20 +600,35 @@ function Checkbox({
   );
 }
 
-function RowActions({ status }: { status: SaleState }) {
-  const actions =
-    status === 'on'
-      ? ['编辑', '更新发布', '更新价格', '标签', '删除', 'AI一键克隆', '下架']
-      : ['更新发布', '标签', '删除', 'AI一键克隆', '上架'];
+function RowActions({
+  state,
+  inRecycle,
+  onEdit,
+  onDelete,
+}: {
+  state: ProductState;
+  inRecycle?: boolean;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const actions = inRecycle ? ['彻底删除'] : rowActions(state);
   return (
     <div className="mp-action-row" onClick={(e) => e.stopPropagation()}>
       <div className="mp-action-bar">
-        {actions.map((action) => (
-          <button key={action} type="button" className="mp-action-btn">
-            {action}
-            {action === '更新价格' && <span className="mp-qmark">?</span>}
-          </button>
-        ))}
+        {actions.map((action) => {
+          const isDelete = action === '删除' || action === '彻底删除';
+          return (
+            <button
+              key={action}
+              type="button"
+              className={'mp-action-btn' + (isDelete ? ' mp-action-btn-danger' : '')}
+              onClick={action === '编辑' ? onEdit : isDelete ? onDelete : undefined}
+            >
+              {action}
+              {action === '更新价格' && <span className="mp-qmark">?</span>}
+            </button>
+          );
+        })}
       </div>
     </div>
   );
@@ -524,12 +656,16 @@ function ProductRowView({
   selected,
   onToggleExpand,
   onToggleSelect,
+  onEdit,
+  onDelete,
 }: {
   row: ProductRow;
   expanded: boolean;
   selected: boolean;
   onToggleExpand: () => void;
   onToggleSelect: (e: React.MouseEvent) => void;
+  onEdit: () => void;
+  onDelete: () => void;
 }) {
   return (
     <>
@@ -559,9 +695,7 @@ function ProductRowView({
               e.stopPropagation();
               onToggleExpand();
             }}
-          >
-            <i className="mp-expand-arrow" />
-          </button>
+          />
         </span>
         <span className="mp-col mp-col-check">
           <Checkbox checked={selected} onClick={onToggleSelect} label={`选择 ${row.code}`} />
@@ -574,7 +708,7 @@ function ProductRowView({
           <span className="mp-meta">
             <span className="mp-cat">{row.category}</span>
             <span className="mp-meta-right">
-              <span className={'mp-state mp-state-' + row.status}>{row.status === 'on' ? '已上架' : '已下架'}</span>
+              <span className={'mp-state mp-state-' + STATE_CLASS[row.state]}>{row.state}</span>
               <span className="mp-store">
                 <img src={storeLogo} alt="" />
                 <span>{row.store}</span>
@@ -597,23 +731,26 @@ function ProductRowView({
             <span>认领：{row.claimAt}</span>
             <span>修改：{row.modifyAt}</span>
             <span>刊登：{row.publishAt}</span>
-            <span>认领版本号：-</span>
-            <span>当前版本号：-</span>
+            <span>认领版本号：{row.claimVersion}</span>
+            <span>当前版本号：{row.currentVersion}</span>
           </span>
         </span>
         <span className="mp-col mp-col-source">
-          <span className="mp-source">-</span>
+          <span className={row.source === '-' ? 'mp-source is-empty' : 'mp-source'}>{row.source}</span>
         </span>
       </div>
-      {expanded && <RowActions status={row.status} />}
+      {expanded && (
+        <RowActions state={row.state} inRecycle={row.inRecycle} onEdit={onEdit} onDelete={onDelete} />
+      )}
     </>
   );
 }
 
-function Pagination() {
+function Pagination({ total }: { total: string }) {
+  const totalCount = Number(total) || 0;
   return (
     <div className="mp-pagination">
-      <span className="mp-total">共 7870 条</span>
+      <span className="mp-total">共 {total} 条</span>
       <div className="mp-page-size">
         <span>10条/页</span>
         <img src={icChevron} alt="" />
@@ -631,7 +768,7 @@ function Pagination() {
       ))}
       <span className="mp-ellipsis">···</span>
       <button type="button" className="mp-page-btn">
-        787
+        {Math.max(1, Math.ceil(totalCount / 10))}
       </button>
       <button type="button" className="mp-page-btn" aria-label="下一页">
         <img src={icChevRight} alt="" />
@@ -645,19 +782,147 @@ function Pagination() {
   );
 }
 
+type EditPrompt = { mode: 'single'; state: '审核未通过' | '已下架' } | { mode: 'batch' };
+
+function EditPermissionDialog({
+  prompt,
+  onCancel,
+  onContinue,
+}: {
+  prompt: EditPrompt;
+  onCancel: () => void;
+  onContinue: () => void;
+}) {
+  const text =
+    prompt.mode === 'single'
+      ? `该商品为${prompt.state}状态，请到店铺后台确认是否有编辑权限，如商品无编辑权限将无法提交平台。`
+      : '所选商品中有审核未通过/已下架状态，请到店铺后台确认是否有编辑权限，如商品无编辑权限将无法提交平台。';
+  return (
+    <div className="mp-modal-mask" onClick={onCancel}>
+      <div className="mp-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="mp-modal-close" aria-label="关闭" onClick={onCancel}>
+          ×
+        </button>
+        <div className="mp-modal-title">提示</div>
+        <div className="mp-modal-body">{text}</div>
+        <div className="mp-modal-footer">
+          <button type="button" className="mp-btn" onClick={onCancel}>
+            取消
+          </button>
+          <button type="button" className="mp-btn mp-btn-primary" onClick={onContinue}>
+            继续编辑
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DeleteConfirmDialog({
+  rows,
+  onCancel,
+  onConfirm,
+}: {
+  rows: ProductRow[];
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const permanent = rows.every((row) => row.inRecycle);
+  const multiple = rows.length > 1;
+  return (
+    <div className="mp-modal-mask" onClick={onCancel}>
+      <div className="mp-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="mp-modal-close" aria-label="关闭" onClick={onCancel}>
+          ×
+        </button>
+        <div className="mp-modal-title">{permanent ? '彻底删除' : '删除商品'}</div>
+        <div className="mp-modal-body">
+          {permanent ? (
+            multiple
+              ? `所选 ${rows.length} 个商品位于回收站，彻底删除后，商品数据将无法恢复。`
+              : '该商品位于回收站，彻底删除后，商品数据将无法恢复。'
+          ) : (
+            <>
+              {multiple ? `所选 ${rows.length} 个商品将` : '该商品将'}
+              <strong className="mp-danger-text">同步从线上店铺删除</strong>，且操作不可逆。
+            </>
+          )}
+        </div>
+        <div className="mp-modal-footer">
+          <button type="button" className="mp-btn" onClick={onCancel}>
+            取消
+          </button>
+          <button type="button" className="mp-btn mp-btn-danger" onClick={onConfirm}>
+            {permanent ? '彻底删除' : '删除'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function MyProducts() {
+  const [rows, setRows] = useState<ProductRow[]>(ROWS);
+  const [activeFilter, setActiveFilter] = useState('全部商品');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [deleteRows, setDeleteRows] = useState<ProductRow[] | null>(null);
+  const [editPrompt, setEditPrompt] = useState<EditPrompt | null>(null);
+  const visibleRows = useMemo(() => {
+    if (activeFilter === '全部商品') return rows.filter((row) => !row.inRecycle);
+    if (activeFilter === '循环刊登') return rows.filter((row) => row.cyclic && !row.inRecycle);
+    if (activeFilter === '回收站') return rows.filter((row) => row.inRecycle);
+    return rows.filter((row) => row.state === activeFilter && !row.inRecycle);
+  }, [activeFilter, rows]);
+  const selectedRows = useMemo(
+    () => visibleRows.filter((row) => selectedIds.includes(row.id)),
+    [visibleRows, selectedIds],
+  );
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
-  const allSelected = selectedIds.length === ROWS.length;
+  const allSelected = visibleRows.length > 0 && selectedIds.length === visibleRows.length;
   const someSelected = selectedIds.length > 0 && !allSelected;
+  const total =
+    SIDE_GROUPS.flatMap((group) => group.items).find((item) => item.label === activeFilter)?.count ?? '0';
+
+  const selectFilter = (label: string) => {
+    setActiveFilter(label);
+    setSelectedIds([]);
+    setExpandedId(null);
+  };
 
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
   };
 
   const toggleAll = () => {
-    setSelectedIds(allSelected ? [] : ROWS.map((row) => row.id));
+    setSelectedIds(allSelected ? [] : visibleRows.map((row) => row.id));
+  };
+
+  const requestEdit = (row: ProductRow) => {
+    const state = row.state;
+    if (state === '审核未通过' || state === '已下架') {
+      setEditPrompt({ mode: 'single', state });
+    }
+  };
+
+  const requestBatchEdit = () => {
+    if (selectedRows.some((row) => row.state === '审核未通过' || row.state === '已下架')) {
+      setEditPrompt({ mode: 'batch' });
+    }
+  };
+
+  const confirmDelete = () => {
+    if (!deleteRows) return;
+    const permanent = deleteRows.every((row) => row.inRecycle);
+    const ids = new Set(deleteRows.map((row) => row.id));
+    setRows((prev) =>
+      permanent
+        ? prev.filter((row) => !ids.has(row.id))
+        : prev.map((row) => (ids.has(row.id) ? { ...row, state: '已删除' as ProductState, inRecycle: true } : row)),
+    );
+    setSelectedIds([]);
+    setExpandedId(null);
+    setDeleteRows(null);
   };
 
   return (
@@ -674,7 +939,7 @@ export default function MyProducts() {
         <TabBand />
         <Filters />
         <div className="mp-body">
-          <SideStats />
+          <SideStats active={activeFilter} onSelect={selectFilter} />
           <section className="mp-main">
             <div className="mp-table-scroll">
               <div className="mp-thead">
@@ -700,7 +965,8 @@ export default function MyProducts() {
                 <span className="mp-col mp-col-source">来源</span>
               </div>
               <div className="mp-tbody">
-                {ROWS.map((row) => (
+                {visibleRows.length === 0 && <div className="mp-empty">暂无数据</div>}
+                {visibleRows.map((row) => (
                   <ProductRowView
                     key={row.id}
                     row={row}
@@ -711,24 +977,37 @@ export default function MyProducts() {
                       e.stopPropagation();
                       toggleSelect(row.id);
                     }}
+                    onDelete={() => setDeleteRows([row])}
+                    onEdit={() => requestEdit(row)}
                   />
                 ))}
               </div>
             </div>
             <div className="mp-footer">
               <div className="mp-footer-actions">
-                {selectedIds.length > 0 && (
+                {selectedRows.length > 0 && (
                   <>
-                    <span className="mp-selected">已选 {selectedIds.length} 项</span>
-                    {BATCH_ACTIONS.map((action) => (
-                      <button key={action} type="button" className="mp-batch-btn">
+                    <span className="mp-selected">已选 {selectedRows.length} 项</span>
+                    {batchActions(selectedRows).map((action) => (
+                      <button
+                        key={action}
+                        type="button"
+                        className={'mp-batch-btn' + (action.includes('删除') ? ' mp-batch-btn-danger' : '')}
+                        onClick={
+                          action === '批量删除' || action === '批量彻底删除'
+                            ? () => setDeleteRows(selectedRows)
+                            : action === '批量编辑'
+                              ? requestBatchEdit
+                              : undefined
+                        }
+                      >
                         {action}
                       </button>
                     ))}
                   </>
                 )}
               </div>
-              <Pagination />
+              <Pagination total={total} />
             </div>
           </section>
         </div>
@@ -745,6 +1024,20 @@ export default function MyProducts() {
           <img src={icArrowDown} alt="" />
         </button>
       </div>
+      {deleteRows && (
+        <DeleteConfirmDialog
+          rows={deleteRows}
+          onCancel={() => setDeleteRows(null)}
+          onConfirm={confirmDelete}
+        />
+      )}
+      {editPrompt && (
+        <EditPermissionDialog
+          prompt={editPrompt}
+          onCancel={() => setEditPrompt(null)}
+          onContinue={() => setEditPrompt(null)}
+        />
+      )}
     </div>
   );
 }

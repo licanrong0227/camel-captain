@@ -1220,3 +1220,37 @@
 .pcp-dl-goto input:focus {
     border-color: var(--pcp-primary);
 }
+
+/* ===== 独立弹窗页 ===== */
+.pcp-stage {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--pcp-bg-page);
+    font-family: var(--pcp-font);
+    font-size: 14px;
+    color: var(--pcp-text-regular);
+}
+
+.pcp-stage * {
+    box-sizing: border-box;
+}
+
+.pcp-reopen {
+    height: 40px;
+    padding: 0 24px;
+    border: 1px solid var(--pcp-primary);
+    border-radius: var(--pcp-radius-md);
+    background: #fff;
+    color: var(--pcp-primary);
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.pcp-reopen:hover {
+    background: #fff4ec;
+}

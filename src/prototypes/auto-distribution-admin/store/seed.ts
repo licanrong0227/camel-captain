@@ -22,10 +22,6 @@ const records: DistTenant[] = [
     {
         id: 'PH202611001',
         tenantId: 'LT10001',
-        shops: 20,
-        compute: 20000,
-        usedShops: 12,
-        usedCompute: 8600,
         status: 'approved',
         enabled: true,
         remark: '首批铺货租户',
@@ -35,10 +31,6 @@ const records: DistTenant[] = [
     {
         id: 'PH202611002',
         tenantId: 'LT10006',
-        shops: 10,
-        compute: 10000,
-        usedShops: 4,
-        usedCompute: 3200,
         status: 'approved',
         enabled: false,
         remark: '测试店铺，暂停中',
@@ -48,10 +40,6 @@ const records: DistTenant[] = [
     {
         id: 'PH202611003',
         tenantId: 'LT10002',
-        shops: 15,
-        compute: 15000,
-        usedShops: 0,
-        usedCompute: 0,
         status: 'pending',
         enabled: false,
         remark: '新客户，待开通',
@@ -61,25 +49,15 @@ const records: DistTenant[] = [
     {
         id: 'PH202611004',
         tenantId: 'LT10011',
-        shops: 20,
-        compute: 20000,
-        usedShops: 18,
-        usedCompute: 15500,
         status: 'approved',
         enabled: true,
-        remark: '扩铺申请中',
+        remark: '稳定铺货中',
         createdAt: '2026-11-18 11:00',
         approvedAt: '2026-11-19 16:20',
-        pendingReviewId: 'SH202611005',
-        pendingChange: { shops: 30, compute: 30000, remark: '扩铺至 30 店', submittedAt: '2026-11-29 17:10' },
     },
     {
         id: 'PH202611005',
         tenantId: 'LT10008',
-        shops: 5,
-        compute: 5000,
-        usedShops: 0,
-        usedCompute: 0,
         status: 'rejected',
         enabled: false,
         remark: '申请备注不完整',
@@ -88,13 +66,9 @@ const records: DistTenant[] = [
     {
         id: 'PH202611006',
         tenantId: 'LT10014',
-        shops: 12,
-        compute: 12000,
-        usedShops: 12,
-        usedCompute: 12000,
         status: 'approved',
         enabled: true,
-        remark: '满额使用',
+        remark: '已开通铺货',
         createdAt: '2026-11-15 09:00',
         approvedAt: '2026-11-16 10:30',
     },
@@ -105,11 +79,6 @@ const reviewSeeds: Array<Omit<ReviewRequest, 'approvers'>> = [
         id: 'SH202611001',
         recordId: 'PH202611001',
         tenantId: 'LT10001',
-        type: 'create',
-        previousShops: 0,
-        previousCompute: 0,
-        proposedShops: 20,
-        proposedCompute: 20000,
         status: 'approved',
         applicant: 'admin',
         submittedAt: '2026-11-20 14:30',
@@ -122,11 +91,6 @@ const reviewSeeds: Array<Omit<ReviewRequest, 'approvers'>> = [
         id: 'SH202611002',
         recordId: 'PH202611002',
         tenantId: 'LT10006',
-        type: 'create',
-        previousShops: 0,
-        previousCompute: 0,
-        proposedShops: 10,
-        proposedCompute: 10000,
         status: 'approved',
         applicant: 'admin',
         submittedAt: '2026-11-22 09:20',
@@ -139,11 +103,6 @@ const reviewSeeds: Array<Omit<ReviewRequest, 'approvers'>> = [
         id: 'SH202611003',
         recordId: 'PH202611003',
         tenantId: 'LT10002',
-        type: 'create',
-        previousShops: 0,
-        previousCompute: 0,
-        proposedShops: 15,
-        proposedCompute: 15000,
         status: 'pending',
         applicant: 'admin',
         submittedAt: '2026-11-30 09:40',
@@ -153,11 +112,6 @@ const reviewSeeds: Array<Omit<ReviewRequest, 'approvers'>> = [
         id: 'SH202611004',
         recordId: 'PH202611004',
         tenantId: 'LT10011',
-        type: 'create',
-        previousShops: 0,
-        previousCompute: 0,
-        proposedShops: 20,
-        proposedCompute: 20000,
         status: 'approved',
         applicant: 'admin',
         submittedAt: '2026-11-18 11:00',
@@ -167,28 +121,9 @@ const reviewSeeds: Array<Omit<ReviewRequest, 'approvers'>> = [
         reviewRemark: '同意开通',
     },
     {
-        id: 'SH202611005',
-        recordId: 'PH202611004',
-        tenantId: 'LT10011',
-        type: 'change',
-        previousShops: 20,
-        previousCompute: 20000,
-        proposedShops: 30,
-        proposedCompute: 30000,
-        status: 'pending',
-        applicant: 'admin',
-        submittedAt: '2026-11-29 17:10',
-        remark: '扩铺至 30 店',
-    },
-    {
         id: 'SH202611006',
         recordId: 'PH202611005',
         tenantId: 'LT10008',
-        type: 'create',
-        previousShops: 0,
-        previousCompute: 0,
-        proposedShops: 5,
-        proposedCompute: 5000,
         status: 'rejected',
         applicant: 'admin',
         submittedAt: '2026-11-25 10:00',
@@ -201,11 +136,6 @@ const reviewSeeds: Array<Omit<ReviewRequest, 'approvers'>> = [
         id: 'SH202611007',
         recordId: 'PH202611006',
         tenantId: 'LT10014',
-        type: 'create',
-        previousShops: 0,
-        previousCompute: 0,
-        proposedShops: 12,
-        proposedCompute: 12000,
         status: 'approved',
         applicant: 'admin',
         submittedAt: '2026-11-15 09:00',
@@ -219,12 +149,6 @@ const reviewSeeds: Array<Omit<ReviewRequest, 'approvers'>> = [
 
 const buildApprovers = (review: Omit<ReviewRequest, 'approvers'>): Approver[] => {
     if (review.status === 'pending') {
-        if (review.type === 'change') {
-            return [
-                { name: 'admin', status: 'approved', reviewedAt: '2026-11-29 18:00', remark: '同意扩铺' },
-                { name: '傅红相', status: 'pending' },
-            ];
-        }
         return [
             { name: 'admin', status: 'pending' },
             { name: '傅红相', status: 'waiting' },
@@ -242,27 +166,21 @@ const buildApprovers = (review: Omit<ReviewRequest, 'approvers'>): Approver[] =>
     ];
 };
 
-const reviews: ReviewRequest[] = reviewSeeds.map((review) => ({ ...review, approvers: buildApprovers(review) }));
-
-const num = (n: number) => n.toLocaleString('en-US');
+const reviews: ReviewRequest[] = reviewSeeds.map((review) => ({
+    ...review,
+    approvers: buildApprovers(review),
+}));
 
 const activities: Activity[] = [];
 reviews.forEach((review) => {
-    const summary = [
-        review.type === 'create'
-            ? `专用店铺数：${review.proposedShops}`
-            : `专用店铺：${review.previousShops} → ${review.proposedShops}`,
-        review.type === 'create'
-            ? `专用算力点数：${num(review.proposedCompute)}`
-            : `专用算力：${num(review.previousCompute)} → ${num(review.proposedCompute)}`,
-    ];
+    const summary = ['开通自动铺货'];
     activities.push({
         id: `LG-S-${review.id}`,
         recordId: review.recordId,
         tenantId: review.tenantId,
         time: review.submittedAt,
         actor: review.applicant,
-        action: review.type === 'create' ? '提交新增申请' : '提交修改申请',
+        action: '提交新增申请',
         summary,
         result: 'pending',
         remark: review.remark,
@@ -289,7 +207,7 @@ activities.push({
     time: '2026-11-23 09:20',
     actor: 'admin',
     action: '停用租户',
-    summary: ['停用后不能继续自动铺货，已上架商品与已用额度不受影响'],
+    summary: ['停用后不能继续自动铺货，已上架商品不受影响'],
 });
 activities.sort((a, b) => b.time.localeCompare(a.time));
 
@@ -585,11 +503,9 @@ const fissionItems: FissionItem[] = [
         price: 49.9,
         imageHue: 205,
         createdAt: '2026-11-29 09:10',
-        claimed: true,
-        merchantId: 'LT10001',
-        merchantName: '熊志林1',
-        claimedAt: '2026-11-29 10:12',
         published: true,
+        publisherId: 'LT10001',
+        publisherName: '熊志林1',
         storeName: 'Shopify 店 01',
         publishedAt: '2026-11-29 11:00',
         onlineUrl: 'https://example.com/products/P10003-1',
@@ -604,11 +520,12 @@ const fissionItems: FissionItem[] = [
         price: 45.9,
         imageHue: 215,
         createdAt: '2026-11-29 09:10',
-        claimed: true,
-        merchantId: 'LT10006',
-        merchantName: '黄侃',
-        claimedAt: '2026-11-29 14:20',
         published: false,
+        publisherId: 'LT10006',
+        publisherName: '黄侃',
+        publishFailed: true,
+        publishFailReason: '平台审核未通过：商品链接已失效',
+        publishFailedAt: '2026-11-30 15:20',
     },
     {
         id: 'F003',
@@ -621,7 +538,6 @@ const fissionItems: FissionItem[] = [
         imageHue: 225,
         createdAt: '2026-11-29 09:10',
         fissionResult: 'partial',
-        claimed: false,
         published: false,
     },
     {
@@ -634,11 +550,9 @@ const fissionItems: FissionItem[] = [
         price: 32.0,
         imageHue: 260,
         createdAt: '2026-11-29 09:30',
-        claimed: true,
-        merchantId: 'LT10011',
-        merchantName: '邹波波',
-        claimedAt: '2026-11-30 09:40',
         published: true,
+        publisherId: 'LT10011',
+        publisherName: '邹波波',
         storeName: 'TikTok Shop 店 02',
         publishedAt: '2026-11-30 10:30',
         onlineUrl: 'https://example.com/products/P10004-1',
@@ -654,7 +568,6 @@ const fissionItems: FissionItem[] = [
         imageHue: 270,
         createdAt: '2026-11-29 09:30',
         fissionResult: 'failed',
-        claimed: false,
         published: false,
     },
     {
@@ -667,11 +580,9 @@ const fissionItems: FissionItem[] = [
         price: 39.9,
         imageHue: 310,
         createdAt: '2026-11-29 17:00',
-        claimed: true,
-        merchantId: 'LT10009',
-        merchantName: '李兴国',
-        claimedAt: '2026-11-30 09:00',
         published: true,
+        publisherId: 'LT10009',
+        publisherName: '李兴国',
         storeName: 'Amazon 店 01',
         publishedAt: '2026-11-30 10:10',
         onlineUrl: 'https://example.com/products/P20002-1',
@@ -687,7 +598,6 @@ const fissionItems: FissionItem[] = [
         imageHue: 300,
         createdAt: '2026-11-29 17:00',
         fissionResult: 'partial',
-        claimed: false,
         published: false,
     },
     {
@@ -700,8 +610,12 @@ const fissionItems: FissionItem[] = [
         price: 45.4,
         imageHue: 212,
         createdAt: '2026-11-29 09:10',
-        claimed: false,
         published: false,
+        publisherId: 'LT10001',
+        publisherName: '熊志林1',
+        storeName: 'Shopify 店 01',
+        publishing: true,
+        publishingAt: '2026-11-30 16:00',
     },
     {
         id: 'F009',
@@ -713,7 +627,6 @@ const fissionItems: FissionItem[] = [
         price: 45.8,
         imageHue: 219,
         createdAt: '2026-11-29 09:10',
-        claimed: false,
         published: false,
     },
     {
@@ -726,7 +639,6 @@ const fissionItems: FissionItem[] = [
         price: 46.2,
         imageHue: 226,
         createdAt: '2026-11-29 09:10',
-        claimed: false,
         published: false,
     },
     {
@@ -739,7 +651,6 @@ const fissionItems: FissionItem[] = [
         price: 46.6,
         imageHue: 233,
         createdAt: '2026-11-29 09:10',
-        claimed: false,
         published: false,
     },
     {
@@ -752,7 +663,6 @@ const fissionItems: FissionItem[] = [
         price: 47.0,
         imageHue: 240,
         createdAt: '2026-11-29 09:10',
-        claimed: false,
         published: false,
     },
     {
@@ -765,7 +675,6 @@ const fissionItems: FissionItem[] = [
         price: 47.4,
         imageHue: 247,
         createdAt: '2026-11-29 09:10',
-        claimed: false,
         published: false,
     },
     {
@@ -778,7 +687,6 @@ const fissionItems: FissionItem[] = [
         price: 47.8,
         imageHue: 254,
         createdAt: '2026-11-29 09:10',
-        claimed: false,
         published: false,
     },
     {
@@ -791,7 +699,6 @@ const fissionItems: FissionItem[] = [
         price: 48.2,
         imageHue: 261,
         createdAt: '2026-11-29 09:10',
-        claimed: false,
         published: false,
     },
     {
@@ -804,7 +711,6 @@ const fissionItems: FissionItem[] = [
         price: 48.6,
         imageHue: 268,
         createdAt: '2026-11-29 09:10',
-        claimed: false,
         published: false,
     },
     {
@@ -817,7 +723,6 @@ const fissionItems: FissionItem[] = [
         price: 49.0,
         imageHue: 275,
         createdAt: '2026-11-29 09:10',
-        claimed: false,
         published: false,
     },
     {
@@ -830,7 +735,6 @@ const fissionItems: FissionItem[] = [
         price: 49.4,
         imageHue: 282,
         createdAt: '2026-11-29 09:10',
-        claimed: false,
         published: false,
     },
     {
@@ -843,7 +747,6 @@ const fissionItems: FissionItem[] = [
         price: 49.8,
         imageHue: 289,
         createdAt: '2026-11-29 09:10',
-        claimed: false,
         published: false,
     },
     {
@@ -856,7 +759,6 @@ const fissionItems: FissionItem[] = [
         price: 50.2,
         imageHue: 296,
         createdAt: '2026-11-29 09:10',
-        claimed: false,
         published: false,
     },
     {
@@ -869,7 +771,6 @@ const fissionItems: FissionItem[] = [
         price: 50.6,
         imageHue: 303,
         createdAt: '2026-11-29 09:10',
-        claimed: false,
         published: false,
     },
     {
@@ -882,7 +783,6 @@ const fissionItems: FissionItem[] = [
         price: 51.0,
         imageHue: 310,
         createdAt: '2026-11-29 09:10',
-        claimed: false,
         published: false,
     },
     {
@@ -895,7 +795,6 @@ const fissionItems: FissionItem[] = [
         price: 51.4,
         imageHue: 317,
         createdAt: '2026-11-29 09:10',
-        claimed: false,
         published: false,
     },
     {
@@ -908,7 +807,6 @@ const fissionItems: FissionItem[] = [
         price: 51.8,
         imageHue: 324,
         createdAt: '2026-11-29 09:10',
-        claimed: false,
         published: false,
     },
     {
@@ -921,7 +819,6 @@ const fissionItems: FissionItem[] = [
         price: 52.2,
         imageHue: 331,
         createdAt: '2026-11-29 09:10',
-        claimed: false,
         published: false,
     },
     {
@@ -934,7 +831,6 @@ const fissionItems: FissionItem[] = [
         price: 52.6,
         imageHue: 338,
         createdAt: '2026-11-29 09:10',
-        claimed: false,
         published: false,
     },
     {
@@ -947,7 +843,6 @@ const fissionItems: FissionItem[] = [
         price: 53.0,
         imageHue: 345,
         createdAt: '2026-11-29 09:10',
-        claimed: false,
         published: false,
     },
 ];
@@ -964,10 +859,12 @@ export const seedState: DistState = {
     activeBatchId: 'PB202611001',
     autoCollect: true,
     waterline: 20,
+    listingLimit: 100,
     fissionConfig: {
         count: 10,
         autoOnComplete: true,
         autoOnLowWaterline: true,
+        autoOnPublishFailed: true,
         autoTitle: true,
         keyword: {
             enabled: false,
@@ -996,6 +893,7 @@ export const seedState: DistState = {
                 enabled: true,
                 scope: 'all',
                 features: ['转白底', '去水印'],
+                skuCollage: true,
             },
             sku: {
                 enabled: false,

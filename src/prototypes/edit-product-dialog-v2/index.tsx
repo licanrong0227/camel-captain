@@ -4319,7 +4319,7 @@ export default function EditProductDialogV2() {
             </button>
             <h4 className="ep-confirm__title">有批量美图任务正在后台处理</h4>
             <p className="ep-confirm__text">
-              任务完成前暂时不能重复打开批量美图，避免重复处理消耗算力。你可以打开任务管理器查看处理进度，或先编辑商品的其他信息。
+              当前有批量美图任务正在进行，建议等任务完成后再进行批量美图处理，避免重复处理消耗算力。您可以打开任务管理器查看处理进度，或先编辑商品的其他信息。
             </p>
             <div className="ep-confirm__actions">
               <button
@@ -4328,6 +4328,16 @@ export default function EditProductDialogV2() {
                 onClick={() => setBatchTaskNoticeOpen(false)}
               >
                 编辑商品其他信息
+              </button>
+              <button
+                type="button"
+                className="ep-btn ep-btn--default"
+                onClick={() => {
+                  setBatchTaskNoticeOpen(false);
+                  setBatchImageOpen(true);
+                }}
+              >
+                打开批量美图
               </button>
               <button
                 type="button"

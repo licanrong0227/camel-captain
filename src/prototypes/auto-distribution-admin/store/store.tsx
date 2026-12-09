@@ -3,8 +3,12 @@ import type { Activity, CollectionItem, DistState, FissionConfig, FissionItem, F
 import { mockCollectedInfo, seedState } from './seed';
 
 export type Action =
-    | { type: 'ADD'; tenantId: string; shops: number; compute: number; remark: string }
-    | { type: 'EDIT'; recordId: string; shops: number; compute: number; remark: string }
+    | {
+          type: 'ADD';
+          tenantId: string;
+          remark: string;
+      }
+    | { type: 'RESUBMIT'; recordId: string; remark: string }
     | { type: 'TOGGLE'; recordId: string }
     | { type: 'REVIEW'; reviewId: string; result: 'approved' | 'rejected'; remark: string }
     | { type: 'CREATE_BATCH'; name: string; remark: string; links: string[] }
@@ -15,11 +19,13 @@ export type Action =
     | { type: 'DELETE_COLLECTIONS'; ids: string[] }
     | { type: 'DELETE_FISSIONS'; ids: string[] }
     | { type: 'RETRY_FISSION_RULES'; ids: string[] }
+    | { type: 'REQUEUE_PUBLISH_FAILED'; ids: string[] }
     | { type: 'UPDATE_LINK'; id: string; link: string }
     | { type: 'RETRY_WITH_LINK'; id: string; link: string }
     | { type: 'SET_ACTIVE_BATCH'; id: string | null }
     | { type: 'SET_AUTO_COLLECT'; value: boolean }
     | { type: 'SET_WATERLINE'; value: number }
+    | { type: 'SET_LISTING_LIMIT'; value: number }
     | {
           type: 'SET_FISSION_CONFIG';
           config: FissionConfig;
@@ -60,7 +66,6 @@ function buildFissionChild(
         price: Number(((parent.price || 20) + (index % 5) * 0.8).toFixed(2)),
         imageHue: ((parent.imageHue ?? 20) + index * 9) % 360,
         createdAt,
-        claimed: false,
         published: false,
         processing: true,
         queued,
@@ -74,8 +79,6 @@ function nextRecordId(seq: number) {
 function nextReviewId(seq: number) {
     return `SH202611${String(seq).padStart(3, '0')}`;
 }
-
-const num = (n: number) => n.toLocaleString('en-US');
 
 function withActivity(state: DistState, data: Omit<Activity, 'id'>): DistState {
     const current = state.activities || [];
@@ -95,10 +98,6 @@ function reducer(state: DistState, action: Action): DistState {
             const record = {
                 id: recordId,
                 tenantId: action.tenantId,
-                shops: action.shops,
-                compute: action.compute,
-                usedShops: 0,
-                usedCompute: 0,
                 status: 'pending' as const,
                 enabled: false,
                 remark: action.remark,
@@ -109,11 +108,6 @@ function reducer(state: DistState, action: Action): DistState {
                 id: reviewId,
                 recordId,
                 tenantId: action.tenantId,
-                type: 'create',
-                previousShops: 0,
-                previousCompute: 0,
-                proposedShops: action.shops,
-                proposedCompute: action.compute,
                 status: 'pending',
                 applicant: 'admin',
                 submittedAt,
@@ -131,197 +125,15 @@ function reducer(state: DistState, action: Action): DistState {
                     time: submittedAt,
                     actor: 'admin',
                     action: '提交新增申请',
-                    summary: [`专用店铺数：${action.shops}`, `专用算力点数：${num(action.compute)}`],
+                    summary: ['开通自动铺货'],
                     result: 'pending',
                     remark: action.remark,
                 },
             );
         }
-        case 'EDIT': {
+        case 'RESUBMIT': {
             const record = state.records.find((item) => item.id === action.recordId);
-            if (!record) return state;
-            if (action.shops < record.usedShops || action.compute < record.usedCompute) return state;
-            if (record.status === 'pending') {
-                const updatedAt = nowText();
-                return withActivity(
-                    {
-                        ...state,
-                        records: state.records.map((item) =>
-                            item.id === record.id
-                                ? { ...item, shops: action.shops, compute: action.compute, remark: action.remark }
-                                : item,
-                        ),
-                        reviews: state.reviews.map((review) =>
-                            review.id === record.pendingReviewId
-                                ? {
-                                      ...review,
-                                      proposedShops: action.shops,
-                                      proposedCompute: action.compute,
-                                      remark: action.remark,
-                                      submittedAt: updatedAt,
-                                  }
-                                : review,
-                        ),
-                    },
-                    {
-                        recordId: record.id,
-                        tenantId: record.tenantId,
-                        time: updatedAt,
-                        actor: 'admin',
-                        action: '更新申请',
-                        summary: [
-                            `专用店铺：${record.shops} → ${action.shops}`,
-                            `专用算力：${num(record.compute)} → ${num(action.compute)}`,
-                        ],
-                        result: 'pending',
-                        remark: action.remark,
-                    },
-                );
-            }
-            if (record.status === 'rejected') {
-                const seq = state.seq + 1;
-                const reviewId = nextReviewId(seq);
-                const submittedAt = nowText();
-                const review: ReviewRequest = {
-                    id: reviewId,
-                    recordId: record.id,
-                    tenantId: record.tenantId,
-                    type: 'create',
-                    previousShops: 0,
-                    previousCompute: 0,
-                    proposedShops: action.shops,
-                    proposedCompute: action.compute,
-                    status: 'pending',
-                    applicant: 'admin',
-                    submittedAt,
-                    remark: action.remark,
-                    approvers: [
-                        { name: 'admin', status: 'pending' },
-                        { name: '傅红相', status: 'waiting' },
-                    ],
-                };
-                return withActivity(
-                    {
-                        ...state,
-                        seq,
-                        records: state.records.map((item) =>
-                            item.id === record.id
-                                ? {
-                                      ...item,
-                                      shops: action.shops,
-                                      compute: action.compute,
-                                      remark: action.remark,
-                                      status: 'pending',
-                                      enabled: false,
-                                      pendingReviewId: reviewId,
-                                  }
-                                : item,
-                        ),
-                        reviews: [review, ...state.reviews],
-                    },
-                    {
-                        recordId: record.id,
-                        tenantId: record.tenantId,
-                        time: submittedAt,
-                        actor: 'admin',
-                        action: '重新提交申请',
-                        summary: [
-                            `专用店铺：${record.shops} → ${action.shops}`,
-                            `专用算力：${num(record.compute)} → ${num(action.compute)}`,
-                        ],
-                        result: 'pending',
-                        remark: action.remark,
-                    },
-                );
-            }
-            if (record.pendingChange) {
-                const pendingReviewId = record.pendingReviewId;
-                if (action.shops === record.shops && action.compute === record.compute) {
-                    return withActivity(
-                        {
-                            ...state,
-                            records: state.records.map((item) =>
-                                item.id === record.id
-                                    ? { ...item, remark: action.remark, pendingChange: undefined, pendingReviewId: undefined }
-                                    : item,
-                            ),
-                            reviews: state.reviews.filter((review) => review.id !== pendingReviewId),
-                        },
-                        {
-                            recordId: record.id,
-                            tenantId: record.tenantId,
-                            time: nowText(),
-                            actor: 'admin',
-                            action: '撤销待审核变更',
-                            summary: [`恢复为当前生效额度：店铺 ${record.shops}，算力 ${num(record.compute)}`],
-                            result: 'withdrawn',
-                            remark: action.remark,
-                        },
-                    );
-                }
-                const submittedAt = nowText();
-                return withActivity(
-                    {
-                        ...state,
-                        records: state.records.map((item) =>
-                            item.id === record.id
-                                ? {
-                                      ...item,
-                                      remark: action.remark,
-                                      pendingChange: {
-                                          shops: action.shops,
-                                          compute: action.compute,
-                                          remark: action.remark,
-                                          submittedAt,
-                                      },
-                                  }
-                                : item,
-                        ),
-                        reviews: state.reviews.map((review) =>
-                            review.id === pendingReviewId
-                                ? {
-                                      ...review,
-                                      proposedShops: action.shops,
-                                      proposedCompute: action.compute,
-                                      remark: action.remark,
-                                      submittedAt,
-                                  }
-                                : review,
-                        ),
-                    },
-                    {
-                        recordId: record.id,
-                        tenantId: record.tenantId,
-                        time: submittedAt,
-                        actor: 'admin',
-                        action: '更新修改申请',
-                        summary: [
-                            `专用店铺：${record.shops} → ${action.shops}`,
-                            `专用算力：${num(record.compute)} → ${num(action.compute)}`,
-                        ],
-                        result: 'pending',
-                        remark: action.remark,
-                    },
-                );
-            }
-            if (record.shops === action.shops && record.compute === action.compute) {
-                return withActivity(
-                    {
-                        ...state,
-                        records: state.records.map((item) =>
-                            item.id === record.id ? { ...item, remark: action.remark } : item,
-                        ),
-                    },
-                    {
-                        recordId: record.id,
-                        tenantId: record.tenantId,
-                        time: nowText(),
-                        actor: 'admin',
-                        action: '修改备注',
-                        summary: [`备注：${action.remark || '-'}`],
-                    },
-                );
-            }
+            if (!record || record.status !== 'rejected') return state;
             const seq = state.seq + 1;
             const reviewId = nextReviewId(seq);
             const submittedAt = nowText();
@@ -329,11 +141,6 @@ function reducer(state: DistState, action: Action): DistState {
                 id: reviewId,
                 recordId: record.id,
                 tenantId: record.tenantId,
-                type: 'change',
-                previousShops: record.shops,
-                previousCompute: record.compute,
-                proposedShops: action.shops,
-                proposedCompute: action.compute,
                 status: 'pending',
                 applicant: 'admin',
                 submittedAt,
@@ -351,14 +158,10 @@ function reducer(state: DistState, action: Action): DistState {
                         item.id === record.id
                             ? {
                                   ...item,
+                                  status: 'pending' as const,
+                                  enabled: false,
                                   remark: action.remark,
                                   pendingReviewId: reviewId,
-                                  pendingChange: {
-                                      shops: action.shops,
-                                      compute: action.compute,
-                                      remark: action.remark,
-                                      submittedAt,
-                                  },
                               }
                             : item,
                     ),
@@ -369,11 +172,8 @@ function reducer(state: DistState, action: Action): DistState {
                     tenantId: record.tenantId,
                     time: submittedAt,
                     actor: 'admin',
-                    action: '提交修改申请',
-                    summary: [
-                        `专用店铺：${record.shops} → ${action.shops}`,
-                        `专用算力：${num(record.compute)} → ${num(action.compute)}`,
-                    ],
+                    action: '重新提交申请',
+                    summary: ['开通自动铺货'],
                     result: 'pending',
                     remark: action.remark,
                 },
@@ -399,7 +199,7 @@ function reducer(state: DistState, action: Action): DistState {
                     summary: [
                         enabled
                             ? '已恢复自动铺货'
-                            : '已停止自动铺货，已上架商品与已用额度不受影响',
+                            : '已停止自动铺货，已上架商品不受影响',
                     ],
                 },
             );
@@ -439,31 +239,20 @@ function reducer(state: DistState, action: Action): DistState {
             const records = isFinal
                 ? state.records.map((record) => {
                       if (record.id !== review.recordId) return record;
-                      if (review.type === 'create') {
-                          return finalStatus === 'approved'
-                              ? {
-                                    ...record,
-                                    status: 'approved' as const,
-                                    enabled: true,
-                                    approvedAt: reviewedAt,
-                                    pendingReviewId: undefined,
-                                }
-                              : {
-                                    ...record,
-                                    status: 'rejected' as const,
-                                    enabled: false,
-                                    pendingReviewId: undefined,
-                                };
-                      }
                       return finalStatus === 'approved'
                           ? {
                                 ...record,
-                                shops: review.proposedShops,
-                                compute: review.proposedCompute,
-                                pendingChange: undefined,
+                                status: 'approved' as const,
+                                enabled: true,
+                                approvedAt: reviewedAt,
                                 pendingReviewId: undefined,
                             }
-                          : { ...record, pendingChange: undefined, pendingReviewId: undefined };
+                          : {
+                                ...record,
+                                status: 'rejected' as const,
+                                enabled: false,
+                                pendingReviewId: undefined,
+                            };
                   })
                 : state.records;
             return withActivity(
@@ -489,10 +278,7 @@ function reducer(state: DistState, action: Action): DistState {
                     time: reviewedAt,
                     actor: current.name,
                     action: approved ? '审核通过' : '审核驳回',
-                    summary: [
-                        `专用店铺：${review.previousShops} → ${review.proposedShops}`,
-                        `专用算力：${num(review.previousCompute)} → ${num(review.proposedCompute)}`,
-                    ],
+                    summary: ['开通自动铺货'],
                     result: action.result,
                     remark: action.remark,
                 },
@@ -608,7 +394,7 @@ function reducer(state: DistState, action: Action): DistState {
             return {
                 ...state,
                 fissionItems: (state.fissionItems || []).filter(
-                    (item) => !(ids.has(item.id) && !item.claimed && !item.processing),
+                    (item) => !(ids.has(item.id) && !item.published && !item.processing),
                 ),
             };
         }
@@ -636,6 +422,32 @@ function reducer(state: DistState, action: Action): DistState {
                           }
                         : item;
                 }),
+            };
+        }
+        case 'REQUEUE_PUBLISH_FAILED': {
+            const ids = new Set(action.ids);
+            const tick = state.tick || 0;
+            return {
+                ...state,
+                fissionItems: (state.fissionItems || []).map((item) =>
+                    ids.has(item.id) && item.publishFailed && !item.processing
+                        ? {
+                              ...item,
+                              publishFailed: false,
+                              publishFailReason: undefined,
+                              publishFailedAt: undefined,
+                              published: false,
+                              storeName: undefined,
+                              publishedAt: undefined,
+                              onlineUrl: undefined,
+                              processing: true,
+                              queued: true,
+                              retrying: true,
+                              finishTick: tick + 3,
+                              fissionResult: undefined,
+                          }
+                        : item,
+                ),
             };
         }
         case 'TICK': {
@@ -820,6 +632,7 @@ function reducer(state: DistState, action: Action): DistState {
                         ? {
                               ...child,
                               processing: false,
+                              queued: false,
                               retrying: undefined,
                               finishTick: undefined,
                               fissionResult: 'success' as const,
@@ -891,6 +704,9 @@ function reducer(state: DistState, action: Action): DistState {
         }
         case 'SET_WATERLINE': {
             return { ...state, waterline: Math.max(0, Math.floor(action.value)) };
+        }
+        case 'SET_LISTING_LIMIT': {
+            return { ...state, listingLimit: Math.max(1, Math.floor(action.value)) };
         }
         case 'SET_FISSION_CONFIG': {
             return {

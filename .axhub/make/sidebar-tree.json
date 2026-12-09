@@ -1,13 +1,7 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-30T10:45:34.097Z",
+  "updatedAt": "2026-12-08T07:16:09.018Z",
   "prototypes": [
-    {
-      "id": "item-prototypes-auto-distribution-admin",
-      "kind": "item",
-      "title": "auto distribution admin",
-      "itemKey": "prototypes/auto-distribution-admin"
-    },
     {
       "id": "folder-1791797225251-v7bq5e",
       "kind": "folder",
@@ -290,6 +284,12 @@
               "itemKey": "prototypes/product-collection"
             },
             {
+              "id": "item:prototypes:distribution-management",
+              "kind": "item",
+              "title": "铺货管理",
+              "itemKey": "prototypes/distribution-management"
+            },
+            {
               "id": "item:prototypes:sub-account-management",
               "kind": "item",
               "title": "子账号管理",
@@ -343,6 +343,12 @@
               "kind": "item",
               "title": "主图拼图配置",
               "itemKey": "prototypes/collage-config-admin"
+            },
+            {
+              "id": "item:prototypes:auto-distribution-admin",
+              "kind": "item",
+              "title": "自动铺货 - 骆驼队长后台管理系统",
+              "itemKey": "prototypes/auto-distribution-admin"
             }
           ]
         },

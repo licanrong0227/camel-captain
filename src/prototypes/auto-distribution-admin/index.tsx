@@ -2,7 +2,13 @@
  * @name 自动铺货 - 骆驼队长后台管理系统
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnnotationViewer } from '@axhub/annotation';
+import type {
+    AnnotationDirectoryRouteNode,
+    AnnotationSourceDocument,
+    AnnotationViewerOptions,
+} from '@axhub/annotation';
 import {
     Menu,
     MessageSquare,
@@ -22,6 +28,7 @@ import { ProductPoolsPage } from './pages/product-pools';
 import { ProductPoolBatchPage } from './pages/product-pool-batch';
 import logoImage from './assets/logo.jpg';
 import avatarImage from './assets/avatar.jpg';
+import annotationSourceDocument from './annotation-source.json';
 
 const TOP_NAV = ['首页', '租户', '系统管理', '会员中心', '物流', '运营', '自动铺货', '菜单及用户', '设置'];
 
@@ -69,6 +76,19 @@ function Shell() {
         page === 'product-pool-batch'
             ? ['自动铺货', '商品池管理', '商品池', activeBatch?.name || '批次详情']
             : ['自动铺货', meta.group, meta.title];
+
+    const annotationOptions = useMemo<AnnotationViewerOptions>(
+        () => ({
+            showToolbar: true,
+            toolbarEdge: 'right',
+            emptyWhenNoData: true,
+            currentPageId: page,
+            onDirectoryRoute: (node: AnnotationDirectoryRouteNode) => {
+                if (typeof node.route === 'string') setPage(node.route);
+            },
+        }),
+        [page, setPage],
+    );
 
     useEffect(() => {
         document.title = '自动铺货 - 骆驼队长后台管理系统';
@@ -203,11 +223,64 @@ function Shell() {
                     <DistributionTenantsPage />
                 )}
             </div>
+
+            <AnnotationViewer
+                source={annotationSourceDocument as unknown as AnnotationSourceDocument}
+                options={annotationOptions}
+            />
         </div>
     );
 }
 
 export default function App() {
+    useEffect(() => {
+        const ensureOverlayZ = () => {
+            const host = document.querySelector('#__axhub_annotation_host__');
+            const root = host?.shadowRoot;
+            if (!root) return false;
+            if (root.querySelector('style[data-annotation-zfix]')) return true;
+            const style = document.createElement('style');
+            style.setAttribute('data-annotation-zfix', '');
+            style.textContent = '#__axhub_annotation_overlay__ { z-index: 2147483647 !important; }';
+            root.appendChild(style);
+            return true;
+        };
+        ensureOverlayZ();
+        const timer = window.setInterval(() => {
+            if (ensureOverlayZ()) window.clearInterval(timer);
+        }, 300);
+        return () => window.clearInterval(timer);
+    }, []);
+
+    useEffect(() => {
+        // Dialog/drawer portals mount on body; the annotation runtime needs a
+        // nudge to recompute its foreground layer when overlays open or close.
+        let frame = 0;
+        let timer = 0;
+        const refresh = () => {
+            if (frame) window.cancelAnimationFrame(frame);
+            if (timer) window.clearTimeout(timer);
+            const run = () =>
+                (window as unknown as { __AXHUB_ANNOTATION_RUNTIME__?: { refresh?: () => void } })
+                    .__AXHUB_ANNOTATION_RUNTIME__?.refresh?.();
+            frame = window.requestAnimationFrame(() => {
+                frame = 0;
+                run();
+            });
+            timer = window.setTimeout(() => {
+                timer = 0;
+                run();
+            }, 120);
+        };
+        const observer = new MutationObserver(refresh);
+        observer.observe(document.body, { childList: true });
+        return () => {
+            observer.disconnect();
+            if (frame) window.cancelAnimationFrame(frame);
+            if (timer) window.clearTimeout(timer);
+        };
+    }, []);
+
     return (
         <DistProvider>
             <Shell />

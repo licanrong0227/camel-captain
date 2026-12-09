@@ -5,8 +5,9 @@ import { useDist, useToast } from '../store/store';
 import { Dialog, Drawer, EmptyState, Field, HelpTip, Pagination, Tag, Thumb, fmt } from '../components/ui';
 import { LinkImportDialog } from '../components/LinkImportDialog';
 import { FissionDialog } from '../components/FissionDialog';
+import { CategoryCascader } from '../components/CategoryCascader';
 import { isDhgateLink } from '../store/linkUtils';
-import { buildCategoryPath, buildCollectedDetail } from '../store/detailUtils';
+import { buildCategoryPath, buildCollectedDetail, categoryOptions } from '../store/detailUtils';
 import type { CollectionItem, CollectionStatus, FissionConfig, FissionItem, FissionResult, FissionStatus } from '../store/types';
 import type { PageProps } from './types';
 
@@ -16,6 +17,12 @@ const collectionMeta: Record<CollectionStatus, { label: string; tone: 'info' | '
     collecting: { label: '采集中', tone: 'warning' },
     collected: { label: '已采集', tone: 'success' },
     failed: { label: '采集失败', tone: 'danger' },
+};
+
+const matchesCategoryPath = (category: string | undefined, selected: string[]) => {
+    if (selected.length === 0) return true;
+    const parts = buildCategoryPath(category).split(' > ');
+    return selected.every((segment, index) => parts[index] === segment);
 };
 
 const fissionMeta: Record<FissionStatus, { label: string; tone: 'info' | 'warning' | 'success' | 'primary' | 'muted' }> = {
@@ -57,10 +64,16 @@ const canEditLink = (item: CollectionItem) =>
     item.status === 'pending' || (item.status === 'failed' && !item.collectVersion);
 
 function updateTime(item: FissionItem) {
-    return item.publishedAt || item.claimedAt || item.createdAt;
+    return item.publishedAt || item.publishFailedAt || item.publishingAt || item.createdAt;
 }
 
 type FissionRuleExecResult = 'skipped' | 'success' | 'failed';
+
+// 演示参数：佣金率 12%、折扣率 85%（公式见裂变配置-价格裂变）
+const FISSION_COMMISSION_RATE = 0.12;
+const PUBLISH_DISCOUNT_RATE = 0.85;
+const calcFissionPrice = (price: number) => Number((price * (1 - FISSION_COMMISSION_RATE)).toFixed(2));
+const calcPublishPrice = (price: number) => Number((calcFissionPrice(price) / PUBLISH_DISCOUNT_RATE).toFixed(2));
 
 function hashText(text: string) {
     let hash = 0;
@@ -188,12 +201,21 @@ function buildFissionLogs(item: FissionItem, parentTitle: string) {
             url: '',
         },
     ];
-    if (item.claimed) {
+    if (item.publishing) {
         logs.push({
-            time: item.claimedAt || '-',
-            action: '租户认领',
-            actor: item.merchantName || '-',
-            detail: `认领租户：${item.merchantName || '-'}`,
+            time: item.publishingAt || '-',
+            action: '刊登中',
+            actor: item.publisherName || '系统',
+            detail: `刊登店铺：${item.storeName || '-'} · 平台审核中`,
+            url: '',
+        });
+    }
+    if (item.publishFailed) {
+        logs.push({
+            time: item.publishFailedAt || '-',
+            action: '刊登失败',
+            actor: item.publisherName || '系统',
+            detail: `失败原因：${item.publishFailReason || '平台审核未通过'}`,
             url: '',
         });
     }
@@ -201,7 +223,7 @@ function buildFissionLogs(item: FissionItem, parentTitle: string) {
         logs.push({
             time: item.publishedAt || '-',
             action: '刊登成功',
-            actor: item.merchantName || '-',
+            actor: item.publisherName || '-',
             detail: `刊登店铺：${item.storeName || '-'}`,
             url: item.onlineUrl || '',
         });
@@ -223,12 +245,13 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
     const [importOpen, setImportOpen] = useState(false);
     const [collectionStatus, setCollectionStatus] = useState('');
     const [fissionStatusFilter, setFissionStatusFilter] = useState('');
+    const [collectionCategory, setCollectionCategory] = useState<string[]>([]);
+    const [fissionCategory, setFissionCategory] = useState<string[]>([]);
     const [collectionKeyword, setCollectionKeyword] = useState('');
     const [waterlineFilter, setWaterlineFilter] = useState('');
-    const [claimFilter, setClaimFilter] = useState('');
     const [publishFilter, setPublishFilter] = useState('');
     const [fissionResultFilter, setFissionResultFilter] = useState('');
-    const [merchantFilter, setMerchantFilter] = useState('');
+    const [publisherFilter, setPublisherFilter] = useState('');
     const [fissionKeyword, setFissionKeyword] = useState('');
     const [detailId, setDetailId] = useState<string | null>(null);
     const [detailTab, setDetailTab] = useState('basic');
@@ -261,16 +284,16 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
 
     useEffect(() => {
         setSelectedIds([]);
-    }, [collectionStatus, fissionStatusFilter, collectionKeyword, waterlineFilter, tab]);
+    }, [collectionStatus, fissionStatusFilter, collectionCategory, collectionKeyword, waterlineFilter, tab]);
 
     useEffect(() => {
         setCollectionPage(1);
-    }, [collectionStatus, fissionStatusFilter, collectionKeyword, waterlineFilter, tab]);
+    }, [collectionStatus, fissionStatusFilter, collectionCategory, collectionKeyword, waterlineFilter, tab]);
 
     useEffect(() => {
         setFissionPage(1);
         setSelectedFissionIds([]);
-    }, [claimFilter, publishFilter, fissionResultFilter, merchantFilter, fissionKeyword, tab]);
+    }, [publishFilter, fissionResultFilter, fissionCategory, publisherFilter, fissionKeyword, tab]);
 
     useEffect(() => {
         setDetailTab('basic');
@@ -350,11 +373,12 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
     const belowCollectionWaterlineCount = collectionItems.filter((item) => {
         if (item.status !== 'collected') return false;
         const children = fissionItems.filter((child) => child.parentId === item.id);
-        const remaining = children.length - children.filter((child) => child.claimed).length;
+        const remaining = children.filter((child) => !child.published && !child.publishing && !child.publishFailed).length;
         return remaining < effectiveWaterline;
     }).length;
-    const claimedFissionCount = fissionItems.filter((item) => item.claimed).length;
     const publishedFissionCount = fissionItems.filter((item) => item.published).length;
+    const publishingCount = fissionItems.filter((item) => !item.published && item.publishing).length;
+    const publishFailedCount = fissionItems.filter((item) => !item.published && item.publishFailed).length;
     const fissionSuccessCount = fissionItems.filter(
         (item) => !item.processing && (item.fissionResult || 'success') === 'success',
     ).length;
@@ -368,6 +392,7 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
     const filteredCollection = collectionItems.filter((item) => {
         if (collectionStatus && item.status !== collectionStatus) return false;
         if (fissionStatusFilter && (item.fissionStatus ?? 'none') !== fissionStatusFilter) return false;
+        if (!matchesCategoryPath(item.category, collectionCategory)) return false;
         if (
             collectionKeyword &&
             !item.link.includes(collectionKeyword) &&
@@ -379,17 +404,19 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
         if (waterlineFilter === 'below') {
             if (item.status !== 'collected') return false;
             const children = fissionItems.filter((child) => child.parentId === item.id);
-            const remaining = children.length - children.filter((child) => child.claimed).length;
+            const remaining = children.filter(
+                (child) => !child.published && !child.publishing && !child.publishFailed,
+            ).length;
             if (remaining >= effectiveWaterline) return false;
         }
         return true;
     });
 
-    const merchantOptions = Array.from(
+    const publisherOptions = Array.from(
         new Map(
             fissionItems
-                .filter((item) => item.merchantId && item.merchantName)
-                .map((item) => [item.merchantId as string, item.merchantName as string]),
+                .filter((item) => item.publisherId && item.publisherName)
+                .map((item) => [item.publisherId as string, item.publisherName as string]),
         ).entries(),
     );
 
@@ -403,11 +430,12 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                 return false;
             }
         }
-        if (claimFilter === 'claimed' && !item.claimed) return false;
-        if (claimFilter === 'unclaimed' && item.claimed) return false;
         if (publishFilter === 'published' && !item.published) return false;
-        if (publishFilter === 'unpublished' && item.published) return false;
-        if (merchantFilter && item.merchantId !== merchantFilter) return false;
+        if (publishFilter === 'publishing' && (item.published || !item.publishing)) return false;
+        if (publishFilter === 'unpublished' && (item.published || item.publishing || item.publishFailed)) return false;
+        if (publishFilter === 'failed' && (item.published || !item.publishFailed)) return false;
+        if (!matchesCategoryPath(item.category, fissionCategory)) return false;
+        if (publisherFilter && item.publisherId !== publisherFilter) return false;
         if (fissionKeyword) {
             const parent = parentMap.get(item.parentId);
             const text = `${item.title} ${item.productId} ${item.storeName || ''} ${parent?.title || ''} ${parent?.productId || ''}`;
@@ -431,13 +459,10 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
 
     const canRetryFission = (item: FissionItem) => {
         const parent = parentMap.get(item.parentId);
-        return (
-            !item.processing &&
-            !!item.fissionResult &&
-            item.fissionResult !== 'success' &&
-            parent?.fissionStatus !== 'fissioning' &&
-            parent?.fissionStatus !== 'queuing'
-        );
+        if (item.processing) return false;
+        if (parent?.fissionStatus === 'fissioning' || parent?.fissionStatus === 'queuing') return false;
+        if (item.publishFailed) return true;
+        return !!item.fissionResult && item.fissionResult !== 'success';
     };
     const retryableFiltered = filteredFission.filter(canRetryFission);
     const selectedRetryItems = fissionItems.filter(
@@ -667,13 +692,12 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
     };
 
 
-    const openFissionByParent = (parentId: string, mode: 'all' | 'claimed' | 'published' = 'all') => {
+    const openFissionByParent = (parentId: string, mode: 'all' | 'published' = 'all') => {
         const parent = collectionItems.find((item) => item.id === parentId);
         setFissionKeyword(parent?.productId || parent?.title || '');
         setTab('fission');
-        setClaimFilter(mode === 'claimed' ? 'claimed' : '');
         setPublishFilter(mode === 'published' ? 'published' : '');
-        setMerchantFilter('');
+        setPublisherFilter('');
     };
 
     return (
@@ -711,7 +735,7 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                 </div>
 
                 {tab === 'collection' ? (
-                    <div className="ada-pool-stats">
+                    <div className="ada-pool-stats" data-annotation-id="adb-collection-actions">
                         <div>
                             <span>采集池总数</span>
                             <strong>{collectionItems.length}</strong>
@@ -732,7 +756,7 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                             <span>已裂变</span>
                             <strong>{fissionedCount}</strong>
                         </div>
-                        <div>
+                        <div data-annotation-id="adb-waterline">
                             <span>低于水位线</span>
                             <strong className={belowCollectionWaterlineCount > 0 ? 'is-low' : ''}>
                                 {belowCollectionWaterlineCount}
@@ -740,7 +764,7 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                         </div>
                     </div>
                 ) : (
-                    <div className="ada-pool-stats is-fission">
+                    <div className="ada-pool-stats is-fission" data-annotation-id="adb-fission-actions">
                         <div>
                             <span>裂变池总数</span>
                             <strong>{fissionItems.length}</strong>
@@ -766,16 +790,16 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                             <strong>{fissionFailedCount}</strong>
                         </div>
                         <div>
-                            <span>未认领</span>
-                            <strong>{fissionItems.length - claimedFissionCount}</strong>
-                        </div>
-                        <div>
-                            <span>已认领</span>
-                            <strong>{claimedFissionCount}</strong>
-                        </div>
-                        <div>
                             <span>未刊登</span>
-                            <strong>{fissionItems.length - publishedFissionCount}</strong>
+                            <strong>{fissionItems.length - publishedFissionCount - publishingCount - publishFailedCount}</strong>
+                        </div>
+                        <div>
+                            <span>刊登中</span>
+                            <strong>{publishingCount}</strong>
+                        </div>
+                        <div>
+                            <span>刊登失败</span>
+                            <strong>{publishFailedCount}</strong>
                         </div>
                         <div>
                             <span>已刊登</span>
@@ -819,6 +843,14 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                                 </select>
                             </label>
                             <label className="ada-filter-item">
+                                <span className="ada-filter-label">类目</span>
+                                <CategoryCascader
+                                    options={categoryOptions}
+                                    value={collectionCategory}
+                                    onChange={setCollectionCategory}
+                                />
+                            </label>
+                            <label className="ada-filter-item">
                                 <span className="ada-filter-label">关键词</span>
                                 <input
                                     className="ada-input"
@@ -846,13 +878,14 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                                 onClick={() => {
                                     setCollectionStatus('');
                                     setFissionStatusFilter('');
+                                    setCollectionCategory([]);
                                     setCollectionKeyword('');
                                     setWaterlineFilter('');
                                 }}
                             >
                                 重置
                             </button>
-                            <div className="ada-filter-actions">
+                            <div className="ada-filter-actions" data-annotation-id="adb-concurrency">
                                 <button
                                     type="button"
                                     className="ada-btn ada-btn-sm"
@@ -889,7 +922,7 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                         </div>
 
                         <div className="ada-table-wrap">
-                            <table className="ada-table is-compact" style={{ minWidth: 1515 }}>
+                            <table className="ada-table is-compact" style={{ minWidth: 1440 }}>
                                 <colgroup>
                                     <col style={{ width: 40 }} />
                                     <col style={{ width: 205 }} />
@@ -899,14 +932,13 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                                     <col style={{ width: 100 }} />
                                     <col style={{ width: 80 }} />
                                     <col style={{ width: 75 }} />
-                                    <col style={{ width: 75 }} />
                                     <col style={{ width: 70 }} />
                                     <col style={{ width: 100 }} />
                                     <col style={{ width: 100 }} />
                                     <col style={{ width: 80 }} />
                                     <col style={{ width: 190 }} />
                                 </colgroup>
-                                <thead>
+                                <thead data-annotation-id="adb-two-states">
                                     <tr>
                                         <th className="ada-th-check">
                                             <input
@@ -930,11 +962,10 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                                         <th>采集状态</th>
                                         <th>裂变状态</th>
                                         <th>已裂变</th>
-                                        <th>已认领</th>
                                         <th>已刊登</th>
                                         <th>
                                             水位
-                                            <HelpTip text="水位 = 已裂变商品数 - 已认领商品数，以「实际/水位线」展示；实际低于水位线时标红，可在商品池首页「配置」中调整水位线。" />
+                                            <HelpTip text="水位 = 未刊登商品数，即还剩多少裂变商品可用于刊登；实际低于水位线时标红，可在商品池首页「配置」中调整水位线。" />
                                         </th>
                                         <th>首次采集时间</th>
                                         <th>最新采集时间</th>
@@ -948,7 +979,7 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                                 <tbody>
                                     {filteredCollection.length === 0 && (
                                         <tr>
-                                            <td colSpan={14}>
+                                            <td colSpan={13}>
                                                 <EmptyState
                                                     title={collectionItems.length === 0 ? '批次内暂无商品' : '没有符合条件的商品'}
                                                     desc={collectionItems.length === 0 ? '导入商品链接后会进入采集池。' : undefined}
@@ -961,10 +992,11 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                                         const editableLink = canEditLink(item);
                                         const children = fissionItems.filter((child) => child.parentId === item.id);
                                         const childCount = children.length;
-                                        const claimedCount = children.filter((child) => child.claimed).length;
                                         const publishedCount = children.filter((child) => child.published).length;
                                         const waterlineApplicable = item.status === 'collected';
-                                        const waterlineRemaining = childCount - claimedCount;
+                                        const waterlineRemaining = children.filter(
+                                            (child) => !child.published && !child.publishing && !child.publishFailed,
+                                        ).length;
                                         const belowWaterline =
                                             waterlineApplicable && waterlineRemaining < effectiveWaterline;
                                         return (
@@ -1063,19 +1095,6 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                                                             onClick={() => openFissionByParent(item.id)}
                                                         >
                                                             {childCount} 个 ›
-                                                        </button>
-                                                    ) : (
-                                                        <span className="ada-muted">0</span>
-                                                    )}
-                                                </td>
-                                                <td>
-                                                    {claimedCount > 0 ? (
-                                                        <button
-                                                            type="button"
-                                                            className="ada-link-btn"
-                                                            onClick={() => openFissionByParent(item.id, 'claimed')}
-                                                        >
-                                                            {claimedCount} 个 ›
                                                         </button>
                                                     ) : (
                                                         <span className="ada-muted">0</span>
@@ -1202,7 +1221,7 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                     </>
                 ) : (
                     <>
-                        <div className="ada-filter">
+                        <div className="ada-filter" data-annotation-id="adb-filters">
                             <label className="ada-filter-item">
                                 <span className="ada-filter-label">裂变状态</span>
                                 <select
@@ -1220,26 +1239,28 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                                 </select>
                             </label>
                             <label className="ada-filter-item">
-                                <span className="ada-filter-label">认领状态</span>
-                                <select className="ada-select" style={{ width: 120 }} value={claimFilter} onChange={(event) => setClaimFilter(event.target.value)}>
-                                    <option value="">全部</option>
-                                    <option value="claimed">已认领</option>
-                                    <option value="unclaimed">未认领</option>
-                                </select>
-                            </label>
-                            <label className="ada-filter-item">
                                 <span className="ada-filter-label">刊登状态</span>
                                 <select className="ada-select" style={{ width: 120 }} value={publishFilter} onChange={(event) => setPublishFilter(event.target.value)}>
                                     <option value="">全部</option>
-                                    <option value="published">已刊登</option>
                                     <option value="unpublished">未刊登</option>
+                                    <option value="publishing">刊登中</option>
+                                    <option value="failed">刊登失败</option>
+                                    <option value="published">已刊登</option>
                                 </select>
                             </label>
                             <label className="ada-filter-item">
+                                <span className="ada-filter-label">类目</span>
+                                <CategoryCascader
+                                    options={categoryOptions}
+                                    value={fissionCategory}
+                                    onChange={setFissionCategory}
+                                />
+                            </label>
+                            <label className="ada-filter-item">
                                 <span className="ada-filter-label">租户</span>
-                                <select className="ada-select" style={{ width: 140 }} value={merchantFilter} onChange={(event) => setMerchantFilter(event.target.value)}>
+                                <select className="ada-select" style={{ width: 140 }} value={publisherFilter} onChange={(event) => setPublisherFilter(event.target.value)}>
                                     <option value="">全部</option>
-                                    {merchantOptions.map(([id, name]) => (
+                                    {publisherOptions.map(([id, name]) => (
                                         <option key={id} value={id}>
                                             {name}
                                         </option>
@@ -1261,9 +1282,9 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                                 className="ada-btn ada-btn-sm"
                                 onClick={() => {
                                     setFissionResultFilter('');
-                                    setClaimFilter('');
                                     setPublishFilter('');
-                                    setMerchantFilter('');
+                                    setFissionCategory([]);
+                                    setPublisherFilter('');
                                     setFissionKeyword('');
                                 }}
                             >
@@ -1280,18 +1301,17 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                                     }}
                                 >
                                     <RotateCw size={13} /> 批量重新裂变
-                                    <HelpTip text="仅对裂变异常、裂变失败的商品生效，只重新执行失败的规则项。" />
+                                    <HelpTip text="仅对刊登失败、裂变异常、裂变失败的商品生效；刊登失败的商品重新排队裂变，其余只重新执行失败的规则项。" />
                                 </button>
                             </div>
                         </div>
 
                         <div className="ada-table-wrap">
-                            <table className="ada-table is-compact" style={{ minWidth: 1480 }}>
+                            <table className="ada-table is-compact" style={{ minWidth: 1340 }}>
                                 <colgroup>
                                     <col style={{ width: 40 }} />
                                     <col style={{ width: 240 }} />
                                     <col style={{ width: 170 }} />
-                                    <col style={{ width: 140 }} />
                                     <col style={{ width: 140 }} />
                                     <col style={{ width: 200 }} />
                                     <col style={{ width: 150 }} />
@@ -1321,19 +1341,21 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                                             裂变状态
                                             <HelpTip text={'裂变成功：全部裂变规则处理完成\n裂变异常：部分裂变规则未生效\n裂变失败：全部规则未生效，内容与采集池完全一致。'} />
                                         </th>
-                                        <th>认领</th>
-                                        <th>刊登</th>
+                                        <th data-annotation-id="adb-publish-states">
+                                            刊登
+                                            <HelpTip text={'刊登中：已提交刊登，正在敦煌平台审核。\n刊登失败：审核未通过，显示失败原因；平台更换链接后重新排队裂变，完成后回到未刊登。\n已刊登：审核通过并成功上架，列表保留刊登成功时的信息快照，之后商户重新编辑或下架不影响这里。'} />
+                                        </th>
                                         <th>更新时间</th>
                                         <th className="is-right">
                                             操作
-                                            <HelpTip text="仅未认领的裂变商品可删除。" />
+                                            <HelpTip text="仅未刊登（含刊登失败）的裂变商品可删除。" />
                                         </th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {filteredFission.length === 0 && (
                                         <tr>
-                                            <td colSpan={8}>
+                                            <td colSpan={7}>
                                                 <EmptyState
                                                     title={fissionItems.length === 0 ? '裂变池暂无商品' : '没有符合条件的商品'}
                                                     desc={fissionItems.length === 0 ? '采集池商品裂变后，子商品会进入这里。' : undefined}
@@ -1343,7 +1365,7 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                                     )}
                                     {pagedFission.map((item) => {
                                         const parent = parentMap.get(item.parentId);
-                                        const productLink = item.onlineUrl || parent?.link;
+                                        const productLink = item.published ? item.onlineUrl : undefined;
                                         return (
                                             <tr key={item.id} className={selectedFissionIds.includes(item.id) ? 'is-selected' : ''}>
                                                 <td className="ada-td-check">
@@ -1413,20 +1435,30 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                                                 <td>
                                                     {item.processing ? (
                                                         <span className="ada-muted">-</span>
-                                                    ) : (
+                                                    ) : item.publishing ? (
                                                         <>
-                                                            <Tag tone={item.claimed ? 'success' : 'info'}>{item.claimed ? '已认领' : '未认领'}</Tag>
-                                                            {item.merchantName && <div className="ada-muted">{item.merchantName}</div>}
+                                                            <Tag tone="primary">刊登中</Tag>
+                                                            <div className="ada-muted">
+                                                                {item.storeName || '-'} · 平台审核中
+                                                            </div>
                                                         </>
-                                                    )}
-                                                </td>
-                                                <td>
-                                                    {item.processing ? (
-                                                        <span className="ada-muted">-</span>
+                                                    ) : item.publishFailed ? (
+                                                        <>
+                                                            <Tag tone="danger">刊登失败</Tag>
+                                                            <div className="ada-muted">
+                                                                {item.publishFailReason || '平台审核未通过'}
+                                                            </div>
+                                                        </>
                                                     ) : (
                                                         <>
                                                             <Tag tone={item.published ? 'success' : 'info'}>{item.published ? '已刊登' : '未刊登'}</Tag>
-                                                            {item.storeName && <div className="ada-muted">{item.storeName}</div>}
+                                                            {(item.publisherName || item.storeName) && (
+                                                                <div className="ada-muted">
+                                                                    {[item.publisherName, item.storeName]
+                                                                        .filter(Boolean)
+                                                                        .join(' · ')}
+                                                                </div>
+                                                            )}
                                                         </>
                                                     )}
                                                 </td>
@@ -1453,7 +1485,7 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                                                             <button type="button" className="ada-row-btn" onClick={() => setLogId(item.id)}>
                                                                 日志
                                                             </button>
-                                                            {!item.claimed && (
+                                                            {!item.published && !item.publishing && (
                                                                 <button
                                                                     type="button"
                                                                     className="ada-row-btn is-danger"
@@ -1661,11 +1693,24 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                                                         .label
                                                 }
                                             </Tag>
-                                            <Tag tone={fissionDetail.claimed ? 'success' : 'info'}>
-                                                {fissionDetail.claimed ? '已认领' : '未认领'}
-                                            </Tag>
-                                            <Tag tone={fissionDetail.published ? 'success' : 'info'}>
-                                                {fissionDetail.published ? '已刊登' : '未刊登'}
+                                            <Tag
+                                                tone={
+                                                    fissionDetail.published
+                                                        ? 'success'
+                                                        : fissionDetail.publishing
+                                                          ? 'primary'
+                                                          : fissionDetail.publishFailed
+                                                            ? 'danger'
+                                                            : 'info'
+                                                }
+                                            >
+                                                {fissionDetail.published
+                                                    ? '已刊登'
+                                                    : fissionDetail.publishing
+                                                      ? '刊登中'
+                                                      : fissionDetail.publishFailed
+                                                        ? '刊登失败'
+                                                        : '未刊登'}
                                             </Tag>
                                         </>
                                     ) : (
@@ -1684,11 +1729,14 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                                 {detailKind === 'fission' && fissionDetail && (
                                     <div className="ada-muted">
                                         父商品：{fissionDetailParent?.productId || fissionDetail.parentId}
-                                        {fissionDetail.claimed && fissionDetail.merchantName
-                                            ? ` · 租户：${fissionDetail.merchantName}`
-                                            : ''}
                                         {fissionDetail.published && fissionDetail.storeName
                                             ? ` · 店铺：${fissionDetail.storeName}`
+                                            : ''}
+                                        {fissionDetail.publishing
+                                            ? ` · 刊登中：${fissionDetail.storeName || '-'}（平台审核中）`
+                                            : ''}
+                                        {fissionDetail.publishFailed
+                                            ? ` · 刊登失败：${fissionDetail.publishFailReason || '平台审核未通过'}`
                                             : ''}
                                     </div>
                                 )}
@@ -1768,7 +1816,7 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                                         { key: 'price', label: '起订与阶梯价' },
                                         { key: 'specs', label: '规格', count: detailData.specs.length },
                                         { key: 'skus', label: 'SKU', count: detailData.skus.length },
-                                        { key: 'sizeChart', label: '尺码标' },
+                                        { key: 'sizeChart', label: '尺码表' },
                                         { key: 'description', label: '图文详情' },
                                     ] as { key: string; label: string; count?: number }[]).map((section) => (
                                         <button
@@ -2044,59 +2092,87 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                                                 </div>
                                             ))}
                                         </div>
-                                        <div className="ada-table-wrap" data-detail-section="skus">
-                                            <table className="ada-table is-compact" style={{ minWidth: 760 }}>
-                                                <colgroup>
-                                                    <col style={{ width: 58 }} />
-                                                    <col style={{ width: 110 }} />
-                                                    <col style={{ width: 100 }} />
-                                                    <col style={{ width: 130 }} />
-                                                    <col style={{ width: 90 }} />
-                                                    <col style={{ width: 90 }} />
-                                                    <col style={{ width: 90 }} />
-                                                </colgroup>
-                                                <thead>
-                                                    <tr>
-                                                        <th>图片</th>
-                                                        <th>颜色</th>
-                                                        <th>尺寸</th>
-                                                        <th>SKU编码</th>
-                                                        <th className="is-right">库存</th>
-                                                        <th className="is-right">价格</th>
-                                                        <th className="is-right">重量</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    {detailData.skus.map((sku) => (
-                                                        <tr key={sku.skuCode}>
-                                                            <td>
-                                                                <button
-                                                                    type="button"
-                                                                    className="ada-thumb-btn"
-                                                                    aria-label="查看SKU图片"
-                                                                    onClick={() =>
-                                                                        setPreviewImage({
-                                                                            hue: sku.hue,
-                                                                            label: `${sku.color} ${sku.size}`,
-                                                                        })
-                                                                    }
-                                                                >
-                                                                    <Thumb hue={sku.hue} size={34} />
-                                                                </button>
-                                                            </td>
-                                                            <td>{sku.color}</td>
-                                                            <td>{sku.size}</td>
-                                                            <td className="ada-mono">{sku.skuCode}</td>
-                                                            <td className="is-right">{fmt(sku.stock)}</td>
-                                                            <td className="is-right">${fmt(sku.price)}</td>
-                                                            <td className="is-right">{sku.weight} KG</td>
+                                        <div className="ada-review-block" data-detail-section="skus">
+                                            <div className="ada-compare-title">
+                                                SKU
+                                                <span className="ada-title-count">{detailData.skus.length}</span>
+                                            </div>
+                                            <div className="ada-table-wrap">
+                                                <table className="ada-table is-compact" style={{ minWidth: detailKind === 'fission' ? 960 : 760 }}>
+                                                    <colgroup>
+                                                        <col style={{ width: 58 }} />
+                                                        <col style={{ width: 100 }} />
+                                                        <col style={{ width: 90 }} />
+                                                        <col style={{ width: 130 }} />
+                                                        <col style={{ width: 80 }} />
+                                                        <col style={{ width: 90 }} />
+                                                        {detailKind === 'fission' && (
+                                                            <>
+                                                                <col style={{ width: 90 }} />
+                                                                <col style={{ width: 90 }} />
+                                                            </>
+                                                        )}
+                                                        <col style={{ width: 90 }} />
+                                                    </colgroup>
+                                                    <thead>
+                                                        <tr>
+                                                            <th>图片</th>
+                                                            <th>颜色</th>
+                                                            <th>尺寸</th>
+                                                            <th>SKU编码</th>
+                                                            <th className="is-right">库存</th>
+                                                            <th className="is-right">{detailKind === 'fission' ? '采集价格' : '价格'}</th>
+                                                            {detailKind === 'fission' && (
+                                                                <>
+                                                                    <th className="is-right">裂变价格</th>
+                                                                    <th className="is-right">刊登价格</th>
+                                                                </>
+                                                            )}
+                                                            <th className="is-right">重量</th>
                                                         </tr>
-                                                    ))}
-                                                </tbody>
-                                            </table>
+                                                    </thead>
+                                                    <tbody>
+                                                        {detailData.skus.map((sku) => (
+                                                            <tr key={sku.skuCode}>
+                                                                <td>
+                                                                    <button
+                                                                        type="button"
+                                                                        className="ada-thumb-btn"
+                                                                        aria-label="查看SKU图片"
+                                                                        onClick={() =>
+                                                                            setPreviewImage({
+                                                                                hue: sku.hue,
+                                                                                label: `${sku.color} ${sku.size}`,
+                                                                            })
+                                                                        }
+                                                                    >
+                                                                        <Thumb hue={sku.hue} size={34} />
+                                                                    </button>
+                                                                </td>
+                                                                <td>{sku.color}</td>
+                                                                <td>{sku.size}</td>
+                                                                <td className="ada-mono">{sku.skuCode}</td>
+                                                                <td className="is-right">{fmt(sku.stock)}</td>
+                                                                <td className="is-right">${fmt(sku.price)}</td>
+                                                                {detailKind === 'fission' && (
+                                                                    <>
+                                                                        <td className="is-right">${fmt(calcFissionPrice(sku.price))}</td>
+                                                                        <td className="is-right">
+                                                                            {fissionDetail?.published
+                                                                                ? `$${fmt(calcPublishPrice(sku.price))}`
+                                                                                : '-'}
+                                                                        </td>
+                                                                    </>
+                                                                )}
+                                                                <td className="is-right">{sku.weight} KG</td>
+                                                            </tr>
+                                                        ))}
+                                                    </tbody>
+                                                </table>
+                                            </div>
                                         </div>
                                         <div className="ada-review-block" data-detail-section="sizeChart">
-                                            <div className="ada-compare-title">尺码标</div>
+                                            <div className="ada-compare-title">尺码表</div>
                                             <div className="ada-size-chart-wrap">
                                                 <div className="ada-size-chart-title">
                                                     商品尺码表 · {detailData.source}
@@ -2299,7 +2375,16 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                             className="ada-btn ada-btn-primary"
                             onClick={() => {
                                 if (!retryTargets) return;
-                                dispatch({ type: 'RETRY_FISSION_RULES', ids: retryTargets });
+                                const publishFailedIds = retryTargets.filter((id) =>
+                                    fissionItems.some((item) => item.id === id && item.publishFailed),
+                                );
+                                const ruleIds = retryTargets.filter((id) => !publishFailedIds.includes(id));
+                                if (publishFailedIds.length) {
+                                    dispatch({ type: 'REQUEUE_PUBLISH_FAILED', ids: publishFailedIds });
+                                }
+                                if (ruleIds.length) {
+                                    dispatch({ type: 'RETRY_FISSION_RULES', ids: ruleIds });
+                                }
                                 toast(`已提交 ${retryTargets.length} 个商品的重新裂变任务`);
                                 setSelectedFissionIds((prev) =>
                                     prev.filter((id) => !retryTargets.includes(id)),
@@ -2316,7 +2401,7 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                 {retryTargets && (
                     <div className="ada-stack">
                         <div className="ada-confirm-text">
-                            仅重新执行所选商品中裂变失败的规则项，已成功的规则不会重复执行。
+                            刊登失败的商品将重新排队进行裂变；裂变异常或失败的仅重新执行失败的规则项，已成功的规则不会重复执行。
                         </div>
                         <div className="ada-muted">已选 {retryTargets.length} 个商品</div>
                     </div>
@@ -2378,7 +2463,7 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                             </table>
                         </div>
                         <div className="ada-muted">
-                            日志记录租户认领、刊登店铺与操作时间；刊登成功后可直接打开线上链接。
+                            日志记录刊登店铺与操作时间；刊登成功后可直接打开线上链接。
                         </div>
                     </div>
                 )}

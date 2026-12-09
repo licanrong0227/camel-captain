@@ -22,12 +22,15 @@ export function FissionConfigDialog({ open, onClose }: { open: boolean; onClose:
 
     const [waterlineDraft, setWaterlineDraft] = useState('20');
     const [waterlineError, setWaterlineError] = useState('');
-    const [configTab, setConfigTab] = useState<'collection' | 'fission'>('collection');
+    const [configTab, setConfigTab] = useState<'collection' | 'fission' | 'listing'>('collection');
+    const [listingDraft, setListingDraft] = useState('100');
+    const [listingError, setListingError] = useState('');
     const [autoCollect, setAutoCollect] = useState(true);
     const [fissionAnchor, setFissionAnchor] = useState('auto');
     const [fissionDraft, setFissionDraft] = useState('10');
     const [fissionAutoOnComplete, setFissionAutoOnComplete] = useState(true);
     const [fissionAutoOnLowWaterline, setFissionAutoOnLowWaterline] = useState(true);
+    const [fissionAutoOnPublishFailed, setFissionAutoOnPublishFailed] = useState(true);
     const [keywordFissionEnabled, setKeywordFissionEnabled] = useState(false);
     const [keywordCount, setKeywordCount] = useState(3);
     const [shortDescFissionEnabled, setShortDescFissionEnabled] = useState(false);
@@ -39,6 +42,7 @@ export function FissionConfigDialog({ open, onClose }: { open: boolean; onClose:
     const [imageSkuEnabled, setImageSkuEnabled] = useState(false);
     const [imageDetailEnabled, setImageDetailEnabled] = useState(false);
     const [mainImageScope, setMainImageScope] = useState<'all' | 'first'>('all');
+    const [mainSkuCollage, setMainSkuCollage] = useState(true);
     const [promoMode, setPromoMode] = useState<'random' | 'auto'>('random');
     const [imageOps, setImageOps] = useState<Record<string, string[]>>({
         主图: ['转白底', '去水印'],
@@ -53,11 +57,14 @@ export function FissionConfigDialog({ open, onClose }: { open: boolean; onClose:
 setWaterlineDraft(String(effectiveWaterline));
                                 setWaterlineError('');
                                 setConfigTab('collection');
+                                setListingDraft(String(state.listingLimit ?? 100));
+                                setListingError('');
                                 setFissionAnchor('waterline');
                                 setAutoCollect(state.autoCollect ?? true);
                                 setFissionDraft(String(state.fissionConfig?.count ?? 10));
                                 setFissionAutoOnComplete(state.fissionConfig?.autoOnComplete ?? true);
                                 setFissionAutoOnLowWaterline(state.fissionConfig?.autoOnLowWaterline ?? true);
+                                setFissionAutoOnPublishFailed(state.fissionConfig?.autoOnPublishFailed ?? true);
                                 setKeywordFissionEnabled(state.fissionConfig?.keyword?.enabled ?? false);
                                 setKeywordCount(state.fissionConfig?.keyword?.count ?? 3);
                                 setShortDescFissionEnabled(state.fissionConfig?.shortDesc?.enabled ?? false);
@@ -69,6 +76,7 @@ setWaterlineDraft(String(effectiveWaterline));
                                 setImageSkuEnabled(state.fissionConfig?.image?.sku?.enabled ?? false);
                                 setImageDetailEnabled(state.fissionConfig?.image?.detail?.enabled ?? false);
                                 setMainImageScope(state.fissionConfig?.image?.main?.scope ?? 'all');
+                                setMainSkuCollage(state.fissionConfig?.image?.main?.skuCollage ?? true);
                                 setImageOps({
                                     主图: state.fissionConfig?.image?.main?.features ?? ['转白底', '去水印'],
                                     SKU图: state.fissionConfig?.image?.sku?.features ?? ['转白底', '去水印'],
@@ -136,14 +144,22 @@ setWaterlineDraft(String(effectiveWaterline));
             setTimeout(() => scrollToConfigSection('auto'), 50);
             return;
         }
+        const listingValue = Number(listingDraft);
+        if (!Number.isInteger(listingValue) || listingValue < 1) {
+            setConfigTab('listing');
+            setListingError('请输入大于等于 1 的整数');
+            return;
+        }
         dispatch({ type: 'SET_AUTO_COLLECT', value: autoCollect });
         dispatch({ type: 'SET_WATERLINE', value: waterlineValue });
+        dispatch({ type: 'SET_LISTING_LIMIT', value: listingValue });
         dispatch({
             type: 'SET_FISSION_CONFIG',
             config: {
                 count: fissionValue,
                 autoOnComplete: fissionAutoOnComplete,
                 autoOnLowWaterline: fissionAutoOnLowWaterline,
+                autoOnPublishFailed: fissionAutoOnPublishFailed,
                 autoTitle: true,
                 keyword: {
                     enabled: keywordFissionEnabled,
@@ -172,6 +188,7 @@ setWaterlineDraft(String(effectiveWaterline));
                         enabled: true,
                         scope: mainImageScope,
                         features: imageOps['主图'] || [],
+                        skuCollage: mainSkuCollage,
                     },
                     sku: {
                         enabled: imageSkuEnabled,
@@ -199,12 +216,13 @@ setWaterlineDraft(String(effectiveWaterline));
         setEnabled: (value: boolean) => void,
         scope?: React.ReactNode,
         locked = false,
+        extra?: React.ReactNode,
     ) => (
         <div className="ada-image-subcard">
             <div className="ada-config-card-head-row">
                 <div className="ada-config-card-main">
                     <div className="ada-config-subcard-title">{title}</div>
-                    <div className="ada-config-card-desc">{desc}</div>
+                    {desc && <div className="ada-config-card-desc">{desc}</div>}
                 </div>
                 <div className="ada-config-switch-row">
                     {locked ? (
@@ -245,6 +263,7 @@ setWaterlineDraft(String(effectiveWaterline));
                             );
                         })}
                     </div>
+                    {extra}
                 </>
             )}
         </div>
@@ -283,13 +302,20 @@ setWaterlineDraft(String(effectiveWaterline));
                         >
                             裂变配置
                         </button>
+                        <button
+                            type="button"
+                            className={`ada-tab ${configTab === 'listing' ? 'is-active' : ''}`}
+                            onClick={() => setConfigTab('listing')}
+                        >
+                            铺货设置
+                        </button>
                     </div>
                     <div className="ada-config-pane">
                         {configTab === 'collection' ? (
                             <div className="ada-config-cards">
                                 <div className="ada-config-card is-stacked">
                                     <div className="ada-toggle-rows">
-                                        <div className="ada-toggle-row">
+                                        <div className="ada-toggle-row" data-annotation-id="adc-auto-collect">
                                             <div className="ada-toggle-row-main">
                                                 <div className="ada-toggle-row-title">自动采集</div>
                                                 <div className="ada-toggle-row-desc">
@@ -303,8 +329,8 @@ setWaterlineDraft(String(effectiveWaterline));
                                     </div>
                                 </div>
                             </div>
-                        ) : (
-                            <div className="ada-fission-config">
+                        ) : configTab === 'fission' ? (
+                            <div className="ada-fission-config" data-annotation-id="adc-locked">
                                 <div className="ada-fission-anchors">
                                     {fissionConfigSections.map((section) => (
                                         <button
@@ -318,13 +344,13 @@ setWaterlineDraft(String(effectiveWaterline));
                                     ))}
                                 </div>
                                 <div className="ada-config-cards ada-fission-cards">
-                                <div className="ada-config-card is-waterline" data-config-section="waterline">
+                                <div className="ada-config-card is-waterline" data-config-section="waterline" data-annotation-id="adc-waterline">
                                     <span className="ada-config-current">当前水位线：{effectiveWaterline}</span>
                                     <Field
                                         label="裂变水位线"
                                         required
                                         error={waterlineError}
-                                        hint="已裂变且未被认领的余量低于该值时，列表标红提醒增加裂变。"
+                                        hint="未刊登（还可用于刊登）的裂变商品数低于该值时，列表标红提醒增加裂变。"
                                     >
                                         <input
                                             className="ada-input"
@@ -339,7 +365,7 @@ setWaterlineDraft(String(effectiveWaterline));
                                         />
                                     </Field>
                                 </div>
-                                <div className="ada-config-card is-group" data-config-section="auto">
+                                <div className="ada-config-card is-group" data-config-section="auto" data-annotation-id="adc-auto-fission">
                                     <div className="ada-config-card-main">
                                         <div className="ada-config-card-title">自动裂变</div>
                                         <div className="ada-config-card-desc">
@@ -369,6 +395,20 @@ setWaterlineDraft(String(effectiveWaterline));
                                             <Switch
                                                 checked={fissionAutoOnLowWaterline}
                                                 onChange={setFissionAutoOnLowWaterline}
+                                            />
+                                        </div>
+                                    </div>
+                                    <div className="ada-config-scenario">
+                                        <div className="ada-config-card-main">
+                                            <div className="ada-config-scenario-title">刊登失败时</div>
+                                            <div className="ada-config-card-desc">
+                                                商户刊登失败后，自动重新排队补充裂变。
+                                            </div>
+                                        </div>
+                                        <div className="ada-config-switch-row">
+                                            <Switch
+                                                checked={fissionAutoOnPublishFailed}
+                                                onChange={setFissionAutoOnPublishFailed}
                                             />
                                         </div>
                                     </div>
@@ -698,7 +738,7 @@ setWaterlineDraft(String(effectiveWaterline));
                                         {renderImageSubcard(
                                             '主图',
                                             '主图',
-                                            '可选择全部主图或仅首图，所选处理项一起提交给 AI 处理。',
+                                            '',
                                             true,
                                             () => {},
                                             (
@@ -731,18 +771,31 @@ setWaterlineDraft(String(effectiveWaterline));
                                                 </div>
                                             ),
                                             true,
+                                            mainImageScope === 'first' && (
+                                                <div className="ada-toggle-row">
+                                                    <div className="ada-toggle-row-main">
+                                                        <div className="ada-toggle-row-title">规格图随机拼图</div>
+                                                        <div className="ada-toggle-row-desc">
+                                                            根据规格数量从拼图模板中选择一个合适的模板。
+                                                        </div>
+                                                    </div>
+                                                    <div className="ada-config-switch-row">
+                                                        <Switch checked={mainSkuCollage} onChange={setMainSkuCollage} />
+                                                    </div>
+                                                </div>
+                                            ),
                                         )}
                                         {renderImageSubcard(
                                             'SKU图',
                                             'SKU图',
-                                            '所选处理项一起提交给 AI 处理。',
+                                            '',
                                             imageSkuEnabled,
                                             setImageSkuEnabled,
                                         )}
                                         {renderImageSubcard(
                                             '详情图',
                                             '详情图',
-                                            '所选处理项一起提交给 AI 处理。',
+                                            '',
                                             imageDetailEnabled,
                                             setImageDetailEnabled,
                                         )}
@@ -767,6 +820,29 @@ setWaterlineDraft(String(effectiveWaterline));
                                         </div>
                                     </div>
                                 </div>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="ada-config-cards">
+                                <div className="ada-config-card is-stacked">
+                                    <Field
+                                        label="每名商户每个店铺最多铺货数量"
+                                        required
+                                        error={listingError}
+                                    >
+                                        <input
+                                            className="ada-input"
+                                            type="number"
+                                            min={1}
+                                            step={1}
+                                            style={{ width: 220 }}
+                                            value={listingDraft}
+                                            onChange={(event) => {
+                                                setListingDraft(event.target.value);
+                                                if (listingError) setListingError('');
+                                            }}
+                                        />
+                                    </Field>
                                 </div>
                             </div>
                         )}

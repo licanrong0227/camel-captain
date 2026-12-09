@@ -173,7 +173,7 @@ const PUBLISH_RECORDS: PublishRecord[] = [
 
 type TaskKind = 'claim' | 'batch-edit' | 'clone';
 type TaskResult = 'success' | 'fail' | 'pending';
-type TaskFailure = { item?: string; reason: string };
+type TaskFailure = { item?: string; reason: string; image?: string; imageName?: string };
 type ClonePublishResult = '待刊登' | '刊登中' | '刊登成功' | '刊登失败';
 type ClonePublish = { result: ClonePublishResult; reason?: string };
 type TaskShopResult = { shop: string; result: TaskResult; failures?: TaskFailure[]; publish?: ClonePublish };
@@ -184,6 +184,7 @@ type TaskProduct = {
   shopResults?: TaskShopResult[];
   publish?: ClonePublish;
 };
+type EditItemDetail = { module: string; item: string; details: string[] };
 type TaskRecord = {
   id: string;
   kind: TaskKind;
@@ -192,6 +193,7 @@ type TaskRecord = {
   shops?: string[];
   claimMode?: '仅认领' | '认领并发布';
   editItems?: string[];
+  editItemDetails?: EditItemDetail[];
   cloneMode?: '克隆到原店铺' | '克隆到目标店铺';
   cloneWay?: '克隆' | '克隆并刊登';
   cloneConfig?: string[];
@@ -322,7 +324,14 @@ const CLAIM_TASKS: TaskRecord[] = [
 const BATCH_EDIT_TASKS: TaskRecord[] = [
   {
     id: 'batch-1', kind: 'batch-edit', time: '2026-11-11 10:31:09',
-    editItems: ['标题', '类目', '价格'],
+    editItems: ['标题', '关键词', '类目', '价格', '服务模板'],
+    editItemDetails: [
+      { module: '商品基本信息', item: '标题', details: ['查找替换：「bag」→「handbag」', '首字母大写：开启', '以上加工项按顺序依次应用'] },
+      { module: '商品基本信息', item: '关键词', details: ['新增关键词：summer、beach、travel（最多 3 个）'] },
+      { module: '商品基本信息', item: '类目', details: ['选择类目：女士服装 > 连衣裙'] },
+      { module: '商品价格', item: '价格', details: ['统一价格：12.99 USD'] },
+      { module: '服务', item: '服务模板', details: ['运费模板：bal包包', '售后模板：标准售后', '线上分组：箱包 > 双肩包'] },
+    ],
     products: [
       taskProduct('dress', 'success'),
       taskProduct('kidsCanvas', 'success'),
@@ -341,14 +350,30 @@ const BATCH_EDIT_TASKS: TaskRecord[] = [
   {
     id: 'batch-2', kind: 'batch-edit', time: '2026-11-10 15:22:41',
     finishTime: '2026-11-10 15:24:09',
-    editItems: ['标题', '主图'],
+    editItems: ['标题', '类目', '价格', 'SKU编码', '库存', '主图', '图片翻译'],
+    editItemDetails: [
+      { module: '商品基本信息', item: '标题', details: ['追加文本：「 Free Shipping」追加到标题末尾', '过滤文字：移除标题中的 emoji 与特殊符号'] },
+      { module: '商品基本信息', item: '类目', details: ['选择类目：鞋类及鞋类辅料 > 运动鞋 > 板鞋'] },
+      { module: '商品价格', item: '价格', details: ['统一价格：9.99 USD'] },
+      { module: 'SKU信息', item: 'SKU编码', details: ['去除空格与特殊符号', '编码重复时在末尾追加 -2'] },
+      { module: 'SKU信息', item: '库存', details: ['固定值：200'] },
+      { module: '图片视频', item: '主图', details: ['转白底：仅处理主图'] },
+      { module: '图片视频', item: '图片翻译', details: ['处理范围：主图、详情图', '翻译语言：英文'] },
+    ],
     products: [
       taskProduct('canvasSneaker', 'fail', [
         { item: '标题', reason: '超过平台 128 字上限' },
-        { item: '主图', reason: '源图下载失败（404）' },
+        { item: '类目', reason: '所选类目不在当前店铺开放类目内' },
+        { item: '价格', reason: '低于平台最低限价' },
+        { item: 'SKU编码', reason: '去除特殊符号后与已有 SKU 编码重复' },
+        { item: '库存', reason: '固定值超过平台单 SKU 库存上限 99999' },
+        { item: '主图', reason: '替换主图失败，源图格式不支持 WebP', image: productSneaker, imageName: '主图-2.webp' },
+        { item: '图片翻译', reason: '主图文字区域识别为空，未生成翻译图' },
       ]),
       taskProduct('leatherHandbag', 'fail', [{ item: '标题', reason: '命中平台违禁词「designer」' }]),
-      taskProduct('travelBackpack', 'success'),
+      taskProduct('travelBackpack', 'fail', [
+        { item: '图片翻译', reason: '翻译后图片尺寸不足 800×800', image: productBag, imageName: '详情图-3.jpg' },
+      ]),
       taskProduct('tote', 'success'),
       taskProduct('runningShoes', 'success'),
       taskProduct('briefcase', 'success'),
@@ -359,7 +384,14 @@ const BATCH_EDIT_TASKS: TaskRecord[] = [
   {
     id: 'batch-3', kind: 'batch-edit', time: '2026-11-09 10:12:30',
     finishTime: '2026-11-09 10:14:22',
-    editItems: ['类目', '属性'],
+    editItems: ['类目', '重量', '属性', '品牌', '尺码模板'],
+    editItemDetails: [
+      { module: '商品基本信息', item: '类目', details: ['选择类目：箱包及箱包辅料 > 时装包 > 单肩包', '自动识别类目并同步类目属性'] },
+      { module: '商品基本信息', item: '重量', details: ['重量：0.35 公斤/件'] },
+      { module: '属性', item: '属性', details: ['识别类目后添加指定类目属性'] },
+      { module: '属性', item: '品牌', details: ['品牌：精确匹配「No Brand」', '类目下不存在该品牌时不做修改'] },
+      { module: '服务', item: '尺码模板', details: ['店铺 A8HH：箱包及箱包辅料 < 时装包 < 单肩包', '尺码模板：单肩包默认模板', '同步方式：覆盖该店铺原有尺码模板'] },
+    ],
     products: [
       taskProduct('dress', 'success'),
       taskProduct('kidsCanvas', 'success'),
@@ -376,7 +408,12 @@ const BATCH_EDIT_TASKS: TaskRecord[] = [
   {
     id: 'batch-4', kind: 'batch-edit', time: '2026-11-08 17:45:22',
     finishTime: '2026-11-08 17:46:51',
-    editItems: ['价格'],
+    editItems: ['价格', '价格区间', '销售方式'],
+    editItemDetails: [
+      { module: '商品价格', item: '价格', details: ['按当前价运算：在现价基础上上浮 15%', '货币：USD'] },
+      { module: '商品价格', item: '价格区间', details: ['购买 5 件以上时，采用表格中填写的实际收入'] },
+      { module: '销售方案', item: '销售方式', details: ['按包卖，每包 2 件'] },
+    ],
     products: [
       taskProduct('dress', 'success'),
       taskProduct('jacket', 'success'),
@@ -387,7 +424,13 @@ const BATCH_EDIT_TASKS: TaskRecord[] = [
   },
   {
     id: 'batch-5', kind: 'batch-edit', time: '2026-11-11 10:36:02',
-    editItems: ['图片视频', '翻译'],
+    editItems: ['去水印', '转白底', '修复清晰度', '文本翻译'],
+    editItemDetails: [
+      { module: '图片视频', item: '去水印', details: ['处理范围：主图、详情图'] },
+      { module: '图片视频', item: '转白底', details: ['处理范围：主图、推广图、SKU图'] },
+      { module: '图片视频', item: '修复清晰度', details: ['处理范围：主图'] },
+      { module: '翻译', item: '文本翻译', details: ['翻译语言：English', '翻译项目：标题、详情、产品属性、SKU属性'] },
+    ],
     products: [
       taskProduct('blackBackpack', 'success'),
       taskProduct('jacket', 'success'),
@@ -1016,6 +1059,132 @@ const TerminateConfirm = ({ open, onCancel, onConfirm }: {
   );
 };
 
+const EditItemsDialog = ({ record, onClose }: {
+  record: TaskRecord | null;
+  onClose: () => void;
+}) => {
+  useEffect(() => {
+    if (!record) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [record, onClose]);
+
+  if (!record) return null;
+  const items = record.editItemDetails ?? [];
+  const groups: Array<{ module: string; items: EditItemDetail[] }> = [];
+  items.forEach((item) => {
+    const group = groups.find((entry) => entry.module === item.module);
+    if (group) group.items.push(item);
+    else groups.push({ module: item.module, items: [item] });
+  });
+
+  return createPortal(
+    <div className="tm-edit-items-overlay" onClick={onClose}>
+      <div
+        className="tm-edit-items"
+        role="dialog"
+        aria-modal="true"
+        aria-label="编辑项"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="tm-edit-items__head">
+          <div className="tm-edit-items__title">编辑项</div>
+          <button type="button" className="tm-edit-items__close" aria-label="关闭" onClick={onClose}>×</button>
+          <div className="tm-edit-items__meta">
+            <span>{record.time}</span>
+            <span className="tm-edit-items__dot" aria-hidden="true">·</span>
+            <span>{record.products.length} 个商品</span>
+            <span className="tm-edit-items__dot" aria-hidden="true">·</span>
+            <span>共 {items.length} 项调整</span>
+          </div>
+        </div>
+        <div className="tm-edit-items__body">
+          {groups.map((group) => (
+            <div className="tm-edit-items__group" key={group.module}>
+              <div className="tm-edit-items__group-head">
+                <span>{group.module}</span>
+                <span className="tm-edit-items__group-count">{group.items.length} 项</span>
+              </div>
+              {group.items.map((item) => (
+                <div className="tm-edit-items__item" key={item.item}>
+                  <span className="tm-edit-items__item-name">{item.item}</span>
+                  <span className="tm-edit-items__detail">
+                    {item.details.map((line) => (
+                      <span className="tm-edit-items__line" key={line}>{line}</span>
+                    ))}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+        <div className="tm-edit-items__footer">
+          <button type="button" className="tm-confirm__btn" onClick={onClose}>关闭</button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+};
+
+const FailureListDialog = ({ title, code, failures, onClose, onViewImage }: {
+  title: string;
+  code: string;
+  failures: TaskFailure[];
+  onClose: () => void;
+  onViewImage: (image: string, caption: string) => void;
+}) => {
+  return createPortal(
+    <div className="tm-failure-overlay" onClick={onClose}>
+      <div
+        className="tm-failure"
+        role="dialog"
+        aria-modal="true"
+        aria-label="失败原因"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="tm-failure__head">
+          <div className="tm-failure__title">失败原因</div>
+          <button type="button" className="tm-edit-items__close" aria-label="关闭" onClick={onClose}>×</button>
+          <div className="tm-failure__meta">
+            <span>{title}</span>
+            <span className="tm-failure__dot" aria-hidden="true">·</span>
+            <span>{code}</span>
+            <span className="tm-failure__dot" aria-hidden="true">·</span>
+            <span>共 {failures.length} 项失败</span>
+          </div>
+        </div>
+        <div className="tm-failure__body">
+          {failures.map((failure, index) => (
+            <div className="tm-failure__item" key={`${failure.item}-${index}`}>
+              <span className="tm-failure__item-name">{failure.item ?? '编辑'}</span>
+              <span className="tm-failure__reason">
+                {failure.reason}
+                {failure.image ? (
+                  <button
+                    type="button"
+                    className="tm-reason-view"
+                    onClick={() => onViewImage(failure.image!, failure.imageName ?? '失败图片')}
+                  >
+                    查看
+                  </button>
+                ) : null}
+              </span>
+            </div>
+          ))}
+        </div>
+        <div className="tm-failure__footer">
+          <button type="button" className="tm-confirm__btn" onClick={onClose}>关闭</button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+};
+
 const FilterSelect = <T extends string,>({ value, options, onChange, ariaLabel }: {
   value: T;
   options: readonly T[];
@@ -1232,6 +1401,20 @@ const TaskPanel = ({ kind, records, onNavigate }: { kind: TaskKind; records: Tas
   const [copyFeedback, setCopyFeedback] = useState<{ count: number; failed: boolean } | null>(null);
   const [terminated, setTerminated] = useState<Record<string, string>>({});
   const [terminatingId, setTerminatingId] = useState<string | null>(null);
+  const [editItemsId, setEditItemsId] = useState<string | null>(null);
+  const [failurePreview, setFailurePreview] = useState<{ image: string; caption: string } | null>(null);
+  const [failureList, setFailureList] = useState<{ title: string; code: string; failures: TaskFailure[] } | null>(null);
+
+  useEffect(() => {
+    if (!failurePreview && !failureList) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (failurePreview) setFailurePreview(null);
+      else setFailureList(null);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [failurePreview, failureList]);
 
   const recordStatusOf = (record: TaskRecord) => (terminated[record.id] ? '已终止' : taskCounts(record).status);
 
@@ -1369,6 +1552,7 @@ const TaskPanel = ({ kind, records, onNavigate }: { kind: TaskKind; records: Tas
 
   if (active && counts) {
     return (
+      <>
       <div className="tm-task-detail">
         <button type="button" className="tm-record-detail__back" onClick={backToList}>
           ← 返回{kindLabel}任务
@@ -1385,16 +1569,23 @@ const TaskPanel = ({ kind, records, onNavigate }: { kind: TaskKind; records: Tas
               {(active.cloneConfig ?? []).map((config) => <span className="tm-task-chip" key={config}>{config}</span>)}
             </>
           )}
-          <button
-            type="button"
-            className="tm-record-detail__copy"
-            disabled={detailRows.length === 0}
-            onClick={copyProductIds}
-          >
-            {copyFeedback
-              ? (copyFeedback.failed ? '复制失败' : `已复制 ${copyFeedback.count} 个`)
-              : '批量复制商品编号'}
-          </button>
+          <span className="tm-record-detail__actions">
+            {kind === 'batch-edit' ? (
+              <button type="button" className="tm-record-detail__copy" onClick={() => setEditItemsId(active.id)}>
+                查看编辑项
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="tm-record-detail__copy"
+              disabled={detailRows.length === 0}
+              onClick={copyProductIds}
+            >
+              {copyFeedback
+                ? (copyFeedback.failed ? '复制失败' : `已复制 ${copyFeedback.count} 个`)
+                : '批量复制商品编号'}
+            </button>
+          </span>
         </div>
         <div className="tm-task-stats">
           <span className="tm-task-stats__item">商品数 <b>{counts.total}</b></span>
@@ -1462,12 +1653,34 @@ const TaskPanel = ({ kind, records, onNavigate }: { kind: TaskKind; records: Tas
                 ) : null}
                 <span>{renderResult(row.result, Boolean(activeTerminatedAt))}</span>
                 <span className="tm-task-reason">
-                  {(row.failures?.length ?? 0) > 0 ? row.failures!.map((failure, index) => (
-                    <span className="tm-task-reason__line" key={`${failure.reason}-${index}`}>
-                      {failure.item ? <b>{failure.item}：</b> : null}
-                      {failure.reason}
-                    </span>
-                  )) : '-'}
+                  {(row.failures?.length ?? 0) > 0 ? (
+                    <>
+                      {row.failures!.slice(0, 2).map((failure, index) => (
+                        <span className="tm-task-reason__line" key={`${failure.reason}-${index}`}>
+                          {failure.item ? <b>{failure.item}：</b> : null}
+                          {failure.reason}
+                          {failure.image ? (
+                            <button
+                              type="button"
+                              className="tm-reason-view"
+                              onClick={() => setFailurePreview({ image: failure.image!, caption: failure.imageName ?? '失败图片' })}
+                            >
+                              查看
+                            </button>
+                          ) : null}
+                        </span>
+                      ))}
+                      {row.failures!.length > 2 ? (
+                        <button
+                          type="button"
+                          className="tm-reason-more"
+                          onClick={() => setFailureList({ title: info.title, code: info.id, failures: row.failures! })}
+                        >
+                          查看全部 {row.failures!.length} 项
+                        </button>
+                      ) : null}
+                    </>
+                  ) : '-'}
                 </span>
                 {kind === 'clone' ? <span>{renderPublish(row.publish)}</span> : null}
                 {kind === 'clone' ? (
@@ -1513,6 +1726,30 @@ const TaskPanel = ({ kind, records, onNavigate }: { kind: TaskKind; records: Tas
           </div>
         </div>
       </div>
+      <EditItemsDialog
+        record={kind === 'batch-edit' ? records.find((record) => record.id === editItemsId) ?? null : null}
+        onClose={() => setEditItemsId(null)}
+      />
+      {failureList ? (
+        <FailureListDialog
+          title={failureList.title}
+          code={failureList.code}
+          failures={failureList.failures}
+          onClose={() => setFailureList(null)}
+          onViewImage={(image, caption) => setFailurePreview({ image, caption })}
+        />
+      ) : null}
+      {failurePreview ? createPortal(
+        <div className="tm-img-preview" role="dialog" aria-modal="true" aria-label="查看失败图片" onClick={() => setFailurePreview(null)}>
+          <div className="tm-img-preview__panel" onClick={(event) => event.stopPropagation()}>
+            <img src={failurePreview.image} alt={failurePreview.caption} />
+            <span className="tm-img-preview__caption">{failurePreview.caption}</span>
+            <button type="button" className="tm-img-preview__close" aria-label="关闭" onClick={() => setFailurePreview(null)}>×</button>
+          </div>
+        </div>,
+        document.body,
+      ) : null}
+      </>
     );
   }
 
@@ -1616,7 +1853,19 @@ const TaskPanel = ({ kind, records, onNavigate }: { kind: TaskKind; records: Tas
                   <span className="tm-task-status-cell__time">{terminatedAt ?? record.finishTime}</span>
                 ) : null}
               </span>
-              <span className="tm-row-action">
+              <span className={`tm-row-action${kind === 'batch-edit' ? ' tm-row-action--stack' : ''}`}>
+                {kind === 'batch-edit' ? (
+                  <button
+                    type="button"
+                    className="tm-row-link"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setEditItemsId(record.id);
+                    }}
+                  >
+                    查看编辑项
+                  </button>
+                ) : null}
                 {recordCounts.status === '执行中' && !terminatedAt ? (
                   <button
                     type="button"
@@ -1628,7 +1877,7 @@ const TaskPanel = ({ kind, records, onNavigate }: { kind: TaskKind; records: Tas
                   >
                     终止任务
                   </button>
-                ) : '-'}
+                ) : kind === 'batch-edit' ? null : '-'}
               </span>
               <span className="tm-records__arrow">›</span>
             </div>
@@ -1676,6 +1925,10 @@ const TaskPanel = ({ kind, records, onNavigate }: { kind: TaskKind; records: Tas
           setTerminated((prev) => ({ ...prev, [terminatingId]: nowText() }));
           setTerminatingId(null);
         }}
+      />
+      <EditItemsDialog
+        record={kind === 'batch-edit' ? records.find((record) => record.id === editItemsId) ?? null : null}
+        onClose={() => setEditItemsId(null)}
       />
     </>
   );

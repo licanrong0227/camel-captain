@@ -1,0 +1,403 @@
+{
+  "documentVersion": 1,
+  "format": "axhub-annotation-source",
+  "presentation": {
+    "layerSelectors": [
+      ".ada-overlay"
+    ]
+  },
+  "data": {
+    "version": 2,
+    "prototypeName": "auto-distribution-admin",
+    "pageId": "auto-distribution-admin",
+    "nodes": [
+      {
+        "id": "adt-status-enable",
+        "index": 1,
+        "title": "审核状态与启用联动",
+        "pageId": "distribution-tenants",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"adt-status-enable\"]"
+          ],
+          "fingerprint": "th|data-annotation-id=adt-status-enable",
+          "path": []
+        },
+        "hasMarkdown": true,
+        "annotationText": "",
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1796810000001,
+        "updatedAt": 1796810000001
+      },
+      {
+        "id": "adt-row-actions",
+        "index": 2,
+        "title": "行操作显示条件",
+        "pageId": "distribution-tenants",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"adt-row-actions\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=adt-row-actions",
+          "path": []
+        },
+        "hasMarkdown": true,
+        "annotationText": "",
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1796810000002,
+        "updatedAt": 1796810000002
+      },
+      {
+        "id": "adt-tenant-scope",
+        "index": 3,
+        "title": "可选租户范围",
+        "pageId": "distribution-tenants",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"adt-tenant-scope\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=adt-tenant-scope",
+          "path": []
+        },
+        "hasMarkdown": true,
+        "annotationText": "",
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1796810000003,
+        "updatedAt": 1796810000003
+      },
+      {
+        "id": "ada-review-flow",
+        "index": 4,
+        "title": "审核流转与备注",
+        "pageId": "distribution-tenant-audit",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"ada-review-flow\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=ada-review-flow",
+          "path": []
+        },
+        "hasMarkdown": true,
+        "annotationText": "",
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1796810000005,
+        "updatedAt": 1796810000005
+      },
+      {
+        "id": "adp-global-config",
+        "index": 5,
+        "title": "全局配置范围",
+        "pageId": "product-pools",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"adp-global-config\"]"
+          ],
+          "fingerprint": "button|data-annotation-id=adp-global-config",
+          "path": []
+        },
+        "hasMarkdown": true,
+        "annotationText": "",
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1796810000006,
+        "updatedAt": 1796810000006
+      },
+      {
+        "id": "adp-counts",
+        "index": 6,
+        "title": "统计口径",
+        "pageId": "product-pools",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"adp-counts\"]"
+          ],
+          "fingerprint": "th|data-annotation-id=adp-counts",
+          "path": []
+        },
+        "hasMarkdown": true,
+        "annotationText": "",
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1796810000007,
+        "updatedAt": 1796810000007
+      },
+      {
+        "id": "adb-two-states",
+        "index": 7,
+        "title": "两套独立状态",
+        "pageId": "product-pool-batch",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"adb-two-states\"]"
+          ],
+          "fingerprint": "thead|data-annotation-id=adb-two-states",
+          "path": []
+        },
+        "hasMarkdown": true,
+        "annotationText": "",
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1796810000008,
+        "updatedAt": 1796810000008
+      },
+      {
+        "id": "adb-collection-actions",
+        "index": 8,
+        "title": "采集池操作条件",
+        "pageId": "product-pool-batch",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"adb-collection-actions\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=adb-collection-actions",
+          "path": []
+        },
+        "hasMarkdown": true,
+        "annotationText": "",
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1796810000009,
+        "updatedAt": 1796810000009
+      },
+      {
+        "id": "adb-fission-actions",
+        "index": 9,
+        "title": "裂变池操作条件",
+        "pageId": "product-pool-batch",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"adb-fission-actions\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=adb-fission-actions",
+          "path": []
+        },
+        "hasMarkdown": true,
+        "annotationText": "",
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1796810000010,
+        "updatedAt": 1796810000010
+      },
+      {
+        "id": "adb-concurrency",
+        "index": 10,
+        "title": "并发与排队",
+        "pageId": "product-pool-batch",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"adb-concurrency\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=adb-concurrency",
+          "path": []
+        },
+        "hasMarkdown": true,
+        "annotationText": "",
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1796810000011,
+        "updatedAt": 1796810000011
+      },
+      {
+        "id": "adb-publish-states",
+        "index": 11,
+        "title": "刊登四态含义",
+        "pageId": "product-pool-batch",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"adb-publish-states\"]"
+          ],
+          "fingerprint": "th|data-annotation-id=adb-publish-states",
+          "path": []
+        },
+        "hasMarkdown": true,
+        "annotationText": "",
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1796810000012,
+        "updatedAt": 1796810000012
+      },
+      {
+        "id": "adb-filters",
+        "index": 12,
+        "title": "筛选匹配规则",
+        "pageId": "product-pool-batch",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"adb-filters\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=adb-filters",
+          "path": []
+        },
+        "hasMarkdown": true,
+        "annotationText": "",
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1796810000013,
+        "updatedAt": 1796810000013
+      },
+      {
+        "id": "adb-waterline",
+        "index": 13,
+        "title": "水位计算",
+        "pageId": "product-pool-batch",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"adb-waterline\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=adb-waterline",
+          "path": []
+        },
+        "hasMarkdown": true,
+        "annotationText": "",
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1796810000014,
+        "updatedAt": 1796810000014
+      },
+      {
+        "id": "adc-auto-collect",
+        "index": 14,
+        "title": "自动采集默认与后果",
+        "pageId": "product-pools",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"adc-auto-collect\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=adc-auto-collect",
+          "path": []
+        },
+        "hasMarkdown": true,
+        "annotationText": "",
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1796810000015,
+        "updatedAt": 1796810000015
+      },
+      {
+        "id": "adc-auto-fission",
+        "index": 15,
+        "title": "自动裂变三场景",
+        "pageId": "product-pools",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"adc-auto-fission\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=adc-auto-fission",
+          "path": []
+        },
+        "hasMarkdown": true,
+        "annotationText": "",
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1796810000016,
+        "updatedAt": 1796810000016
+      },
+      {
+        "id": "adc-locked",
+        "index": 16,
+        "title": "锁定项与互斥规则",
+        "pageId": "product-pools",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"adc-locked\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=adc-locked",
+          "path": []
+        },
+        "hasMarkdown": true,
+        "annotationText": "",
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1796810000017,
+        "updatedAt": 1796810000017
+      },
+      {
+        "id": "adc-waterline",
+        "index": 17,
+        "title": "水位线口径",
+        "pageId": "product-pools",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"adc-waterline\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=adc-waterline",
+          "path": []
+        },
+        "hasMarkdown": true,
+        "annotationText": "",
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1796810000018,
+        "updatedAt": 1796810000018
+      }
+    ]
+  },
+  "markdownMap": {
+    "adt-status-enable": "审核按审核人配置的顺序串行流转，只有当前这一位能操作，后一位在轮到之前保持「未开始」；审核人与顺序以实际配置为准（演示数据为 admin、傅红相）。\n\n- 任意一位驳回，整条申请立即变为已驳回，后一位不会收到待审。\n- 全部审核人通过才算最终通过；通过后租户自动启用，驳回后保持停用。\n- 列表的启用开关只在「已通过」时可用，待审核、已驳回都不可点。",
+    "adt-row-actions": "操作列的按钮随状态出现：\n\n- 「重新发起」只在已驳回时出现。提交后会生成一条新的审核申请，原审核记录仍保留；租户回到待审核、启用被强制关闭，弹窗回填原申请备注并展示驳回原因。\n- 重新发起后，列表里原来的驳回原因不再显示。\n- 「日志」按时间倒序展示新增申请、重新提交、审核结果、启用/停用记录。",
+    "adt-tenant-scope": "可选范围只包含还没进入铺货的已注册租户。\n\n只要这个租户已经有一条铺货记录，不论当前是待审核、已通过还是已驳回，都不会再出现在选择列表里。同一租户重复提交也会按租户 ID 去重，不会产生第二条记录。",
+    "ada-review-flow": "审核按审核人顺序流转，只有当前审核人能操作。\n\n- 任意一位驳回，整单立即变为已驳回，后面的人保持「未开始」。\n- 全部审核人通过后申请才算通过。\n- 审核备注只保留最后一位审核人的意见；驳回必须填写备注，通过可以不填。\n- 列表的「x/y 已通过」按已通过人数统计，被驳回的申请会显示 0/2。",
+    "adp-global-config": "这里的配置是全局的：保存后对全部批次立即生效，也会作用于已经存在的采集池商品。\n\n没有按批次单独配置的入口。",
+    "adp-counts": "这几个统计不是同一类数据，不能相加对比：\n\n- 「采集池」是该批次所有采集条目，包含待采集和采集失败。\n- 「采集失败」「已采集」「已裂变」都是采集池的子集。\n- 「裂变池」来自另一份裂变商品数据，按批次单独统计。",
+    "adb-two-states": "采集状态和裂变状态是分开记录的两套状态，不要合并成一套。\n\n- 已采集的商品重新采集时，采集状态回到排队中或采集中，裂变状态仍保持原来的「已裂变」。\n- 还没采集出结果的商品，裂变状态显示「-」。\n- 裂变状态筛「未裂变」时，会命中所有没有裂变状态的行，包括待采集和采集失败。",
+    "adb-collection-actions": "采集池的操作按钮有状态门槛：\n\n- 链接编辑只对待采集和首次采集失败可用；待采集保存只修改链接，首次失败保存后会直接重新排队采集。成功采集过之后再失败、排队中、采集中、已采集都不能改链接。\n- 删除只对未采集的商品显示：待采集、首次采集失败。\n- 重新采集期间保留上一次的采集结果，新结果写回后才替换；每次成功采集版本号才 +1、最新采集时间才刷新，首次采集时间不变。",
+    "adb-fission-actions": "裂变池的操作按钮随刊登和裂变状态变化：\n\n- 删除只在「未刊登」和「刊登失败」时显示，刊登中、已刊登不显示。\n- 重新裂变只在刊登失败、裂变异常、裂变失败时可用；父商品正在裂变中或排队中时不可操作。\n- 只有已刊登的商品标题能跳转到线上页面，商品 IC 也只在已刊登后显示。",
+    "adb-concurrency": "采集和裂变都有并发上限：同时最多处理 2 个，超出的进入排队。\n\n- 排队中、裂变中的行不能勾选，也不能操作。\n- 取消裂变不会立刻停止：等最近一个子商品裂变完成后终止，尚未处理的子商品会被移除，已经生成的子商品保留。",
+    "adb-publish-states": "刊登状态有四态，含义不同：\n\n- 未刊登：还没提交刊登，可继续用于刊登。\n- 刊登中：商品已提交到敦煌，正在平台审核，显示目标店铺。\n- 已刊登：审核通过、刊登成功，显示「租户名 · 店铺名」。\n- 刊登失败：平台审核未通过，显示失败原因；平台会更换商品链接并让商品重新排队裂变，完成后回到未刊登，商户可用新链接重试刊登。\n\n已刊登后，列表保留的是刊登成功时的商品信息快照。商户之后重新编辑商品、下架或删除，都不会改变这里展示的信息。",
+    "adb-filters": "两个筛选的隐藏规则：\n\n- 类目级联任意一级都能选，按层级逐段匹配；选中间层会包含它下面的全部子类，不是文字包含。\n- 租户选项只来自本批次已经刊登的租户；未刊登的商品没有刊登租户，任何租户条件都不会命中它。",
+    "adb-waterline": "水位表示「还剩多少裂变商品可以用于刊登」。\n\n- 只统计未刊登的子商品，已刊登、刊登中、刊登失败都不计入。\n- 只对已采集的行展示；水位线是全局配置，默认 20，本页不能修改。\n- 实际值低于水位线才标红，等于水位线不标红。",
+    "adc-auto-collect": "默认开启。\n\n开启时，新导入的链接会直接进入排队采集；关闭时，导入后先停在待采集，需要手动发起采集。",
+    "adc-auto-fission": "三个场景各管各的，默认全部开启，任一满足都会触发自动裂变：\n\n- 每次采集完成时\n- 低于水位线时\n- 刊登失败时\n\n它们和「单个商品裂变数量」是叠加关系：命中场景后，按设置的数量生成裂变商品，不是从三个场景里只选一个。",
+    "adc-locked": "这一页有固定项、互斥项和隐藏默认值：\n\n- 标题裂变、价格裂变、自动删除产品模板、推广图、主图固定开启，不能关闭。\n- 开启「自动删除详情图片」会强制关闭并隐藏「自动删除尺码图片」。\n- 关键词裂变、短描裂变默认关闭，但保存时仍会写入数量 3 和 5；开启后立即按这个数量生效。短描选择追加时，超过 5 条的多余部分会被舍弃。\n- SKU 图、详情图默认关闭，但处理项已预选：SKU 图为转白底+去水印，详情图为转白底，开启即生效。",
+    "adc-waterline": "水位线默认 20，可以填 0。\n\n- 只用于判断未刊登的裂变商品数量，不统计已刊登、刊登中、刊登失败。\n- 修改后只影响之后的判断，不会回写已经提交的裂变任务。\n- 裂变弹窗里的裂变数量默认取当前水位线，可以再手改。"
+  },
+  "assetMap": {},
+  "directory": {
+    "nodes": [
+      {
+        "type": "folder",
+        "id": "folder-tenants",
+        "title": "租户管理",
+        "defaultExpanded": true,
+        "children": [
+          {
+            "type": "route",
+            "id": "route-tenants",
+            "title": "铺货租户",
+            "route": "distribution-tenants"
+          },
+          {
+            "type": "route",
+            "id": "route-tenant-audit",
+            "title": "铺货租户审核",
+            "route": "distribution-tenant-audit"
+          }
+        ]
+      },
+      {
+        "type": "folder",
+        "id": "folder-pools",
+        "title": "商品池管理",
+        "defaultExpanded": true,
+        "children": [
+          {
+            "type": "route",
+            "id": "route-pools",
+            "title": "商品池",
+            "route": "product-pools"
+          },
+          {
+            "type": "route",
+            "id": "route-pool-batch",
+            "title": "批次详情",
+            "route": "product-pool-batch"
+          }
+        ]
+      }
+    ]
+  }
+}

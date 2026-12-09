@@ -100,7 +100,7 @@ export function PunishmentDialog({
               平台处罚
               <MetricHelp tip={FILTER_TIP} />
             </span>
-            <span className="hd-rank-dialog-count">统计日期 {date} · 共 {records.length} 条</span>
+            <span className="hd-rank-dialog-count">同步时间 {date} · 共 {records.length} 条</span>
           </div>
           <div className="hd-rank-dialog-tools">
             <button type="button" className="hd-excl-close" onClick={onClose} aria-label="关闭"><X size={18} /></button>

@@ -113,7 +113,12 @@ export function ProductPoolsPage({ onNavigate }: PageProps) {
                         <div className="ada-muted">每个批次相当于一个包，包内默认包含采集池与裂变池。</div>
                     </div>
                     <div className="ada-inline-actions">
-                        <button type="button" className="ada-btn ada-btn-sm" onClick={() => setConfigOpen(true)}>
+                        <button
+                            type="button"
+                            className="ada-btn ada-btn-sm"
+                            data-annotation-id="adp-global-config"
+                            onClick={() => setConfigOpen(true)}
+                        >
                             <Settings size={13} /> 配置
                         </button>
                         <button type="button" className="ada-btn ada-btn-sm ada-btn-warning" onClick={openCreate}>
@@ -184,7 +189,7 @@ export function ProductPoolsPage({ onNavigate }: PageProps) {
                                 <thead>
                                     <tr>
                                         <th>批次</th>
-                                        <th className="is-right">采集池</th>
+                                        <th className="is-right" data-annotation-id="adp-counts">采集池</th>
                                         <th className="is-right">采集失败</th>
                                         <th className="is-right">已采集</th>
                                         <th className="is-right">已裂变</th>

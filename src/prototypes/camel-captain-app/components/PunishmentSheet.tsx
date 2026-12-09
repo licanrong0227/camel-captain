@@ -94,7 +94,7 @@ export function PunishmentSheet({
         onClose={onClose}
         subhead={
           <div className="cc-punish-subhead">
-            <span>统计日期 {date} · 共 {records.length} 条</span>
+            <span>同步时间 {date} · 共 {records.length} 条</span>
             <button type="button" className="cc-punish-sync" onClick={handleSync} disabled={syncing}>
               <RefreshCw size={12} className={syncing ? 'is-spinning' : undefined} />
               {syncing ? '同步中' : '同步'}

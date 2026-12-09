@@ -1,20 +1,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useDist, useToast } from '../store/store';
-import { Dialog, EmptyState, Field, Pagination, Tag, approverMeta, fmt, memberTone, reviewMeta } from '../components/ui';
+import { Dialog, EmptyState, Field, Pagination, Tag, approverMeta, memberTone, reviewMeta } from '../components/ui';
 import type { ReviewRequest } from '../store/types';
 
 export function DistributionTenantAuditPage() {
     const { state, dispatch } = useDist();
     const toast = useToast();
     const [keyword, setKeyword] = useState('');
-    const [typeFilter, setTypeFilter] = useState('');
     const [statusFilter, setStatusFilter] = useState('');
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
 
     useEffect(() => {
         setPage(1);
-    }, [keyword, typeFilter, statusFilter]);
+    }, [keyword, statusFilter]);
 
     const tenantMap = useMemo(() => new Map(state.tenants.map((tenant) => [tenant.id, tenant])), [state.tenants]);
 
@@ -33,7 +32,6 @@ export function DistributionTenantAuditPage() {
                     ) {
                         return false;
                     }
-                    if (typeFilter && review.type !== typeFilter) return false;
                     if (statusFilter && review.status !== statusFilter) return false;
                     return true;
                 })
@@ -42,7 +40,7 @@ export function DistributionTenantAuditPage() {
                     if (b.status === 'pending' && a.status !== 'pending') return 1;
                     return b.submittedAt.localeCompare(a.submittedAt);
                 }),
-        [state.reviews, tenantMap, keyword, typeFilter, statusFilter],
+        [state.reviews, tenantMap, keyword, statusFilter],
     );
 
     const [targetId, setTargetId] = useState<string | null>(null);
@@ -105,14 +103,6 @@ export function DistributionTenantAuditPage() {
                         />
                     </label>
                     <label className="ada-filter-item">
-                        <span className="ada-filter-label">申请类型</span>
-                        <select className="ada-select" style={{ width: 120 }} value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
-                            <option value="">全部</option>
-                            <option value="create">新增</option>
-                            <option value="change">修改</option>
-                        </select>
-                    </label>
-                    <label className="ada-filter-item">
                         <span className="ada-filter-label">审核状态</span>
                         <select className="ada-select" style={{ width: 130 }} value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
                             <option value="">全部</option>
@@ -126,7 +116,6 @@ export function DistributionTenantAuditPage() {
                         className="ada-btn ada-btn-sm"
                         onClick={() => {
                             setKeyword('');
-                            setTypeFilter('');
                             setStatusFilter('');
                         }}
                     >
@@ -135,13 +124,10 @@ export function DistributionTenantAuditPage() {
                 </div>
 
                 <div className="ada-table-wrap">
-                    <table className="ada-table is-compact" style={{ minWidth: 1360 }}>
+                    <table className="ada-table is-compact" style={{ minWidth: 1115 }}>
                         <colgroup>
                             <col style={{ width: 120 }} />
                             <col style={{ width: 175 }} />
-                            <col style={{ width: 70 }} />
-                            <col style={{ width: 110 }} />
-                            <col style={{ width: 140 }} />
                             <col style={{ width: 90 }} />
                             <col style={{ width: 140 }} />
                             <col style={{ width: 185 }} />
@@ -153,9 +139,6 @@ export function DistributionTenantAuditPage() {
                             <tr>
                                 <th>申请编号</th>
                                 <th>租户</th>
-                                <th>申请类型</th>
-                                <th>专用店铺</th>
-                                <th>专用算力点数</th>
                                 <th>审核状态</th>
                                 <th>申请信息</th>
                                 <th>审核人及状态</th>
@@ -167,8 +150,8 @@ export function DistributionTenantAuditPage() {
                         <tbody>
                             {rows.length === 0 && (
                                 <tr>
-                                    <td colSpan={11}>
-                                        <EmptyState title="暂无审核记录" desc="新增或修改铺货租户后会在这里生成审核申请。" />
+                                    <td colSpan={8}>
+                                        <EmptyState title="暂无审核记录" desc="新增铺货租户后会在这里生成审核申请。" />
                                     </td>
                                 </tr>
                             )}
@@ -185,17 +168,6 @@ export function DistributionTenantAuditPage() {
                                             <div className="ada-muted">
                                                 {item.id} · {item.username}
                                             </div>
-                                        </td>
-                                        <td>
-                                            <Tag tone={review.type === 'create' ? 'primary' : 'warning'}>
-                                                {review.type === 'create' ? '新增' : '修改'}
-                                            </Tag>
-                                        </td>
-                                        <td>
-                                            {review.previousShops} → {review.proposedShops}
-                                        </td>
-                                        <td>
-                                            {fmt(review.previousCompute)} → {fmt(review.proposedCompute)}
                                         </td>
                                         <td>
                                             <Tag tone={reviewMeta[review.status].tone}>{reviewMeta[review.status].label}</Tag>
@@ -253,7 +225,7 @@ export function DistributionTenantAuditPage() {
 
             <Dialog
                 open={target !== null}
-                title={target?.type === 'change' ? '铺货租户变更审核' : '铺货租户审核'}
+                title="铺货租户审核"
                 width={720}
                 onClose={() => setTargetId(null)}
                 footer={
@@ -277,48 +249,19 @@ export function DistributionTenantAuditPage() {
                     <div className="ada-stack">
                         <div className="ada-review-status">
                             <Tag tone={reviewMeta[target.status].tone}>{reviewMeta[target.status].label}</Tag>
-                            <Tag tone={target.type === 'create' ? 'primary' : 'warning'}>
-                                {target.type === 'create' ? '新增铺货租户' : '修改专用额度'}
-                            </Tag>
+                            <Tag tone="primary">新增铺货租户</Tag>
                         </div>
 
-                        <div className="ada-compare-grid">
-                            <div className="ada-compare-card">
-                                <div className="ada-compare-title">修改后的</div>
-                                <div className="ada-compare-row">
+                        <div className="ada-review-block">
+                            <div className="ada-compare-title">租户信息</div>
+                            <div className="ada-review-meta">
+                                <div className="is-full">
                                     <span className="ada-kv-label">租户</span>
                                     {tenant.nickname}（{tenant.id} · {tenant.username}）
                                 </div>
-                                <div className="ada-compare-row">
+                                <div>
                                     <span className="ada-kv-label">会员类型</span>
                                     <Tag tone={memberTone(tenant.memberType)}>{tenant.memberType}</Tag>
-                                </div>
-                                <div className="ada-compare-row">
-                                    <span className="ada-kv-label">专用店铺数</span>
-                                    <strong>{target.proposedShops}</strong>
-                                </div>
-                                <div className="ada-compare-row">
-                                    <span className="ada-kv-label">专用算力点数</span>
-                                    <strong>{fmt(target.proposedCompute)}</strong>
-                                </div>
-                            </div>
-                            <div className="ada-compare-card">
-                                <div className="ada-compare-title">原值</div>
-                                <div className="ada-compare-row">
-                                    <span className="ada-kv-label">租户</span>
-                                    {tenant.nickname}（{tenant.id} · {tenant.username}）
-                                </div>
-                                <div className="ada-compare-row">
-                                    <span className="ada-kv-label">会员类型</span>
-                                    <Tag tone={memberTone(tenant.memberType)}>{tenant.memberType}</Tag>
-                                </div>
-                                <div className="ada-compare-row">
-                                    <span className="ada-kv-label">专用店铺数</span>
-                                    {target.type === 'create' ? '未开通' : target.previousShops}
-                                </div>
-                                <div className="ada-compare-row">
-                                    <span className="ada-kv-label">专用算力点数</span>
-                                    {target.type === 'create' ? '未开通' : fmt(target.previousCompute)}
                                 </div>
                             </div>
                         </div>
@@ -341,7 +284,7 @@ export function DistributionTenantAuditPage() {
                             </div>
                         </div>
 
-                        <div className="ada-review-block">
+                        <div className="ada-review-block" data-annotation-id="ada-review-flow">
                             <div className="ada-compare-title ada-review-title-row">
                                 <span>审核信息</span>
                                 {!readonly && currentApprover && (

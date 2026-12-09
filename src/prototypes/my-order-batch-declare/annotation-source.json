@@ -1,178 +1,178 @@
 {
-  "documentVersion": 1,
-  "format": "axhub-annotation-source",
-  "presentation": {
-    "layerSelectors": [
-      ".mobd-dialog"
-    ]
-  },
-  "data": {
-    "version": 2,
-    "prototypeName": "my-order-batch-declare",
-    "pageId": "my-order-batch-declare",
-    "nodes": [
-      {
-        "id": "declare-required-fields",
-        "index": 1,
-        "title": "批处理申报信息新增申报项与运单校验",
-        "locator": {
-          "selectors": [
-            "[data-annotation-id=\"declare-required-fields\"]"
-          ],
-          "fingerprint": "section|data-annotation-id=declare-required-fields",
-          "path": []
-        },
-        "aiPrompt": "根据批处理申报信息弹窗标注生成选填编码、接口报错提示与引导逻辑的实现说明。",
-        "annotationText": "批处理申报信息新增 3 个字段（均为选填）：\n- 制造商产品识别码（nsPid）\n- 国际标准商品编码（sPid）\n- 商家产品识别码（mPid）\n订单列表-查看订单-信息编辑中的申报表格需要同步新增以上 3 项。\n\n申请运单号校验：\n这 3 项系统不强制要求填写，用户填什么就传什么，没填就传空值，申请运单号时不再由系统校验是否填全；改为以接口返回为准——如果申请运单号时接口返回错误信息要求填写，就把该错误信息 toast 展示给用户，并在提示的同时引导用户前往填写位置：\n- 单个订单申请运单号：自动打开「查看订单」弹窗，并定位到「信息编辑」页签；\n- 订单列表批量申请运单号：自动打开「批处理申请信息」弹窗。",
-        "hasMarkdown": false,
-        "color": "#D97706",
-        "images": [],
-        "createdAt": 1792405124890,
-        "updatedAt": 1792407075191
-      },
-      {
-        "id": "declare-col-nspid",
-        "index": 2,
-        "title": "制造商产品识别码（nsPid）",
-        "locator": {
-          "selectors": [
-            "[data-annotation-id=\"declare-col-nspid\"]"
-          ],
-          "fingerprint": "th|data-annotation-id=declare-col-nspid",
-          "path": []
-        },
-        "aiPrompt": "根据该列标注说明 nsPid 在下单接口中的参数传递。",
-        "annotationText": "选填项，系统不强制填写：填了按填写内容传递，没填传空值。申请运单号时随订单提交：\n- 敦煌接口「dh.online.order.place$2.0 (下单接口)」传递参数 nsPid，接口文档：https://open.dhgate.com/docs/api/detail/36c35c9cb3d0452a8991ffa6b548a689\n- 华磊接口「添加订单(UTF-8)」传递参数 invoice_nspid，接口文档：http://doc.sz56t.com:8090/doc-wiki#/page/share/view?space=23bdefb8e45248fcb5e4a98f54bb8416&pageId=232\n- 接口返回错误要求填写时，把接口返回的错误信息展示给用户，并引导到该字段填写。",
-        "hasMarkdown": false,
-        "color": "#2563EB",
-        "images": [],
-        "createdAt": 1792405124890,
-        "updatedAt": 1792407075191
-      },
-      {
-        "id": "declare-col-spid",
-        "index": 3,
-        "title": "国际标准商品编码（sPid）",
-        "locator": {
-          "selectors": [
-            "[data-annotation-id=\"declare-col-spid\"]"
-          ],
-          "fingerprint": "th|data-annotation-id=declare-col-spid",
-          "path": []
-        },
-        "aiPrompt": "根据该列标注说明 sPid 在下单接口中的参数传递。",
-        "annotationText": "选填项，系统不强制填写：填了按填写内容传递，没填传空值。申请运单号时随订单提交：\n- 敦煌接口「dh.online.order.place$2.0 (下单接口)」传递参数 sPid，接口文档：https://open.dhgate.com/docs/api/detail/36c35c9cb3d0452a8991ffa6b548a689\n- 华磊接口「添加订单(UTF-8)」传递参数 invoice_spid，接口文档：http://doc.sz56t.com:8090/doc-wiki#/page/share/view?space=23bdefb8e45248fcb5e4a98f54bb8416&pageId=232\n- 接口返回错误要求填写时，把接口返回的错误信息展示给用户，并引导到该字段填写。",
-        "hasMarkdown": false,
-        "color": "#2563EB",
-        "images": [],
-        "createdAt": 1792405124890,
-        "updatedAt": 1792407075191
-      },
-      {
-        "id": "declare-col-mpid",
-        "index": 4,
-        "title": "商家产品识别码（mPid）",
-        "locator": {
-          "selectors": [
-            "[data-annotation-id=\"declare-col-mpid\"]"
-          ],
-          "fingerprint": "th|data-annotation-id=declare-col-mpid",
-          "path": []
-        },
-        "aiPrompt": "根据该列标注说明 mPid 在下单接口中的参数传递。",
-        "annotationText": "选填项，系统不强制填写：填了按填写内容传递，没填传空值。申请运单号时随订单提交：\n- 敦煌接口「dh.online.order.place$2.0 (下单接口)」传递参数 mPid，接口文档：https://open.dhgate.com/docs/api/detail/36c35c9cb3d0452a8991ffa6b548a689\n- 华磊接口「添加订单(UTF-8)」传递参数 invoice_mpid，接口文档：http://doc.sz56t.com:8090/doc-wiki#/page/share/view?space=23bdefb8e45248fcb5e4a98f54bb8416&pageId=232\n- 接口返回错误要求填写时，把接口返回的错误信息展示给用户，并引导到该字段填写。",
-        "hasMarkdown": false,
-        "color": "#2563EB",
-        "images": [],
-        "createdAt": 1792405124890,
-        "updatedAt": 1792407075191
-      },
-      {
-        "id": "declare-import-mpid",
-        "index": 6,
-        "title": "导入Pid码与模板下载",
-        "locator": {
-          "selectors": [
-            "[data-annotation-id=\"declare-import-mpid\"]"
-          ],
-          "fingerprint": "button|data-annotation-id=declare-import-mpid",
-          "path": []
-        },
-        "aiPrompt": "根据该标注说明导入 Pid 码弹窗的文件上传、模板下载范围与模板表头。",
-        "annotationText": "增加一个导入Pid码按钮，点击弹窗，可以上传excel文件，并且支持下载模板，下载模板自动需要将当前的信息导出来，表头为：\n商品标题、SKU、制造商产品识别码（nsPid）、国际标准商品编码（sPid）、商家产品识别码（mPid）\npid码有值的会自动导出来",
-        "hasMarkdown": false,
-        "color": "#F5222D",
-        "images": [],
-        "createdAt": 1793635200000,
-        "updatedAt": 1793635200000
-      },
-      {
-        "id": "declare-mpid-disabled",
-        "index": 7,
-        "title": "mPid 输入框取消禁用",
-        "locator": {
-          "selectors": [
-            "[data-annotation-id=\"declare-mpid-disabled\"]"
-          ],
-          "fingerprint": "input|data-annotation-id=declare-mpid-disabled",
-          "path": []
-        },
-        "aiPrompt": "根据该标注说明 mPid 输入框取消禁用，恢复为普通选填输入框。",
-        "annotationText": "取消禁用",
-        "hasMarkdown": false,
-        "color": "#F5222D",
-        "images": [],
-        "createdAt": 1793635200000,
-        "updatedAt": 1793635200000
-      },
-      {
-        "id": "declare-template-skuid",
-        "index": 8,
-        "title": "模板新增 sku_id 列",
-        "locator": {
-          "selectors": [
-            "[data-annotation-id=\"declare-template-skuid\"]"
-          ],
-          "fingerprint": "button|data-annotation-id=declare-template-skuid",
-          "path": []
-        },
-        "aiPrompt": "根据该标注说明下载模板在 SKU 后新增 sku_id（请勿修改）列，自动导出 SKU id，并在导入时作为唯一匹配标识。",
-        "annotationText": "下载模板的sku后面新增一列：「sku_id（请勿修改）」，自动导出SKUid，在导入时作为唯一标识",
-        "hasMarkdown": false,
-        "color": "#F5222D",
-        "images": [],
-        "createdAt": 1793635200000,
-        "updatedAt": 1793635200000
-      },
-      {
-        "id": "declare-refresh-pid",
-        "index": 9,
-        "title": "新增刷新Pid码按钮",
-        "locator": {
-          "selectors": [
-            "[data-annotation-id=\"declare-refresh-pid\"]"
-          ],
-          "fingerprint": "button|data-annotation-id=declare-refresh-pid",
-          "path": []
-        },
-        "aiPrompt": "根据该标注说明工具栏新增刷新 Pid 码按钮，以及按钮上的提示文案。",
-        "annotationText": "新增按钮：刷新Pid码\n按钮要有提示文案：保存申报信息后，如果您修改了商品信息或渠道配置中的Pid码，请刷新Pid码并重新保存",
-        "hasMarkdown": false,
-        "color": "#F5222D",
-        "images": [],
-        "createdAt": 1793698941685,
-        "updatedAt": 1793699250263
-      }
-    ],
-    "updatedAt": 1793699250263
-  },
-  "markdownMap": {},
-  "assetMap": {},
-  "targets": [],
-  "directory": {
-    "nodes": []
-  },
-  "documents": {
-    "nodes": []
-  }
+ "documentVersion": 1,
+ "format": "axhub-annotation-source",
+ "presentation": {
+  "layerSelectors": [
+   ".mobd-dialog"
+  ]
+ },
+ "data": {
+  "version": 2,
+  "prototypeName": "my-order-batch-declare",
+  "pageId": "my-order-batch-declare",
+  "nodes": [
+   {
+    "id": "declare-required-fields",
+    "index": 1,
+    "title": "批处理申报信息新增申报项与运单校验",
+    "locator": {
+     "selectors": [
+      "[data-annotation-id=\"declare-required-fields\"]"
+     ],
+     "fingerprint": "section|data-annotation-id=declare-required-fields",
+     "path": []
+    },
+    "aiPrompt": "根据批处理申报信息弹窗标注生成选填编码、接口报错提示与引导逻辑的实现说明。",
+    "annotationText": "批处理申报信息新增 3 个字段（均为选填）：\n- 制造商产品识别码（nsPid）\n- 国际标准商品编码（sPid）\n- 商家产品识别码（mPid）\n订单列表-查看订单-信息编辑中的申报表格需要同步新增以上 3 项。\n\n申请运单号校验：\n这 3 项系统不强制要求填写，用户填什么就传什么，没填就传空值，申请运单号时不再由系统校验是否填全；改为以接口返回为准——如果申请运单号时接口返回错误信息要求填写，就把该错误信息 toast 展示给用户，并在提示的同时引导用户前往填写位置：\n- 单个订单申请运单号：自动打开「查看订单」弹窗，并定位到「信息编辑」页签；\n- 订单列表批量申请运单号：自动打开「批处理申请信息」弹窗。",
+    "hasMarkdown": false,
+    "color": "#D97706",
+    "images": [],
+    "createdAt": 1792405124890,
+    "updatedAt": 1792407075191
+   },
+   {
+    "id": "declare-col-nspid",
+    "index": 2,
+    "title": "制造商产品识别码（nsPid）",
+    "locator": {
+     "selectors": [
+      "[data-annotation-id=\"declare-col-nspid\"]"
+     ],
+     "fingerprint": "th|data-annotation-id=declare-col-nspid",
+     "path": []
+    },
+    "aiPrompt": "根据该列标注说明 nsPid 在下单接口中的参数传递。",
+    "annotationText": "选填项，系统不强制填写：填了按填写内容传递，没填传空值。申请运单号时随订单提交：\n- 敦煌接口「dh.online.order.place$2.0 (下单接口)」传递参数 nsPid，接口文档：https://open.dhgate.com/docs/api/detail/36c35c9cb3d0452a8991ffa6b548a689\n- 华磊接口「添加订单(UTF-8)」传递参数 invoice_nspid，接口文档：http://doc.sz56t.com:8090/doc-wiki#/page/share/view?space=23bdefb8e45248fcb5e4a98f54bb8416&pageId=232\n- 接口返回错误要求填写时，把接口返回的错误信息展示给用户，并引导到该字段填写。",
+    "hasMarkdown": false,
+    "color": "#2563EB",
+    "images": [],
+    "createdAt": 1792405124890,
+    "updatedAt": 1792407075191
+   },
+   {
+    "id": "declare-col-spid",
+    "index": 3,
+    "title": "国际标准商品编码（sPid）",
+    "locator": {
+     "selectors": [
+      "[data-annotation-id=\"declare-col-spid\"]"
+     ],
+     "fingerprint": "th|data-annotation-id=declare-col-spid",
+     "path": []
+    },
+    "aiPrompt": "根据该列标注说明 sPid 在下单接口中的参数传递。",
+    "annotationText": "选填项，系统不强制填写：填了按填写内容传递，没填传空值。申请运单号时随订单提交：\n- 敦煌接口「dh.online.order.place$2.0 (下单接口)」传递参数 sPid，接口文档：https://open.dhgate.com/docs/api/detail/36c35c9cb3d0452a8991ffa6b548a689\n- 华磊接口「添加订单(UTF-8)」传递参数 invoice_spid，接口文档：http://doc.sz56t.com:8090/doc-wiki#/page/share/view?space=23bdefb8e45248fcb5e4a98f54bb8416&pageId=232\n- 接口返回错误要求填写时，把接口返回的错误信息展示给用户，并引导到该字段填写。",
+    "hasMarkdown": false,
+    "color": "#2563EB",
+    "images": [],
+    "createdAt": 1792405124890,
+    "updatedAt": 1792407075191
+   },
+   {
+    "id": "declare-col-mpid",
+    "index": 4,
+    "title": "商家产品识别码（mPid）",
+    "locator": {
+     "selectors": [
+      "[data-annotation-id=\"declare-col-mpid\"]"
+     ],
+     "fingerprint": "th|data-annotation-id=declare-col-mpid",
+     "path": []
+    },
+    "aiPrompt": "根据该列标注说明 mPid 在下单接口中的参数传递。",
+    "annotationText": "选填项，系统不强制填写：填了按填写内容传递，没填传空值。申请运单号时随订单提交：\n- 敦煌接口「dh.online.order.place$2.0 (下单接口)」传递参数 mPid，接口文档：https://open.dhgate.com/docs/api/detail/36c35c9cb3d0452a8991ffa6b548a689\n- 华磊接口「添加订单(UTF-8)」传递参数 invoice_mpid，接口文档：http://doc.sz56t.com:8090/doc-wiki#/page/share/view?space=23bdefb8e45248fcb5e4a98f54bb8416&pageId=232\n- 接口返回错误要求填写时，把接口返回的错误信息展示给用户，并引导到该字段填写。",
+    "hasMarkdown": false,
+    "color": "#2563EB",
+    "images": [],
+    "createdAt": 1792405124890,
+    "updatedAt": 1792407075191
+   },
+   {
+    "id": "declare-import-mpid",
+    "index": 6,
+    "title": "导入Pid码与模板下载",
+    "locator": {
+     "selectors": [
+      "[data-annotation-id=\"declare-import-mpid\"]"
+     ],
+     "fingerprint": "button|data-annotation-id=declare-import-mpid",
+     "path": []
+    },
+    "aiPrompt": "根据该标注说明导入 Pid 码弹窗的文件上传、模板下载范围与模板表头。",
+    "annotationText": "增加一个导入Pid码按钮，点击弹窗，可以上传excel文件，并且支持下载模板，下载模板自动需要将当前的信息导出来，表头为：\n商品标题、SKU、制造商产品识别码（nsPid）、国际标准商品编码（sPid）、商家产品识别码（mPid）\npid码有值的会自动导出来",
+    "hasMarkdown": false,
+    "color": "#F5222D",
+    "images": [],
+    "createdAt": 1793635200000,
+    "updatedAt": 1793635200000
+   },
+   {
+    "id": "declare-mpid-disabled",
+    "index": 7,
+    "title": "mPid 输入框取消禁用",
+    "locator": {
+     "selectors": [
+      "[data-annotation-id=\"declare-mpid-disabled\"]"
+     ],
+     "fingerprint": "input|data-annotation-id=declare-mpid-disabled",
+     "path": []
+    },
+    "aiPrompt": "根据该标注说明 mPid 输入框取消禁用，恢复为普通选填输入框。",
+    "annotationText": "取消禁用",
+    "hasMarkdown": false,
+    "color": "#F5222D",
+    "images": [],
+    "createdAt": 1793635200000,
+    "updatedAt": 1793635200000
+   },
+   {
+    "id": "declare-template-skuid",
+    "index": 8,
+    "title": "模板新增 sku_id 列",
+    "locator": {
+     "selectors": [
+      "[data-annotation-id=\"declare-template-skuid\"]"
+     ],
+     "fingerprint": "button|data-annotation-id=declare-template-skuid",
+     "path": []
+    },
+    "aiPrompt": "根据该标注说明下载模板在 SKU 后新增 sku_id（请勿修改）列，自动导出 SKU id，并在导入时作为唯一匹配标识。",
+    "annotationText": "下载模板的sku后面新增一列：「sku_id（请勿修改）」，自动导出SKUid，在导入时作为唯一标识",
+    "hasMarkdown": false,
+    "color": "#F5222D",
+    "images": [],
+    "createdAt": 1793635200000,
+    "updatedAt": 1793635200000
+   },
+   {
+    "id": "declare-refresh-pid",
+    "index": 9,
+    "title": "刷新Pid码：选择刷新来源",
+    "locator": {
+     "selectors": [
+      "[data-annotation-id=\"declare-refresh-pid\"]"
+     ],
+     "fingerprint": "button|data-annotation-id=declare-refresh-pid",
+     "path": []
+    },
+    "aiPrompt": "根据该标注说明工具栏新增刷新 Pid 码按钮，以及按钮上的提示文案。",
+    "annotationText": "点击「刷新Pid码」先选择刷新依据：\n- 按商品刷新\n- 按渠道刷新\n- 按系统规则刷新（仅开启系统生成时可选）\n\n按钮保留说明提示：保存申报信息后，如果您修改了商品信息或渠道配置中的Pid码，请刷新Pid码并重新保存；按系统规则刷新按Pid码配置中的规则生成，仅开启系统生成时可选。\n\n按渠道刷新时：未选择渠道的订单不参与刷新，弹窗询问这些订单的 Pid 码要清空还是保留原值；选择清空时清除 nsPid、sPid，保留 mPid。",
+    "hasMarkdown": false,
+    "color": "#F5222D",
+    "images": [],
+    "createdAt": 1793698941685,
+    "updatedAt": 1796716728529
+   }
+  ],
+  "updatedAt": "2026-12-08T07:58:48.529Z"
+ },
+ "markdownMap": {},
+ "assetMap": {},
+ "targets": [],
+ "directory": {
+  "nodes": []
+ },
+ "documents": {
+  "nodes": []
+ }
 }

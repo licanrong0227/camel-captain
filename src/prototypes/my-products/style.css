@@ -556,7 +556,12 @@
   justify-content: center;
 }
 
-.mp-thead .mp-col-info,
+.mp-thead .mp-col-info {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+}
+
 .mp-thead .mp-col-time {
   justify-content: flex-start;
 }
@@ -648,7 +653,7 @@
   padding: 0;
 }
 
-/* ===== 行首展开箭头 ===== */
+/* ===== 行首展开按钮 ===== */
 .mp-col-expand {
   justify-content: center;
   padding: 0;
@@ -665,24 +670,6 @@
   border-radius: 4px;
   background: transparent;
   cursor: pointer;
-}
-
-.mp-expand-arrow {
-  width: 7px;
-  height: 7px;
-  border-right: 1.5px solid #c0c4cc;
-  border-bottom: 1.5px solid #c0c4cc;
-  transform: translateX(-1px) rotate(-45deg);
-  transition: transform 0.15s ease, border-color 0.15s ease;
-}
-
-.mp-tr:hover .mp-expand-arrow {
-  border-color: #909399;
-}
-
-.mp-tr.is-expanded .mp-expand-arrow {
-  border-color: var(--mp-primary);
-  transform: translateX(-1px) rotate(45deg);
 }
 
 .mp-col-img {
@@ -764,14 +751,25 @@
   white-space: nowrap;
 }
 
+.mp-state-pending {
+  color: #ff781f;
+  background: #fff5ef;
+}
+
+.mp-state-fail,
 .mp-state-off {
   color: #f44336;
   background: #ffebee;
 }
 
 .mp-state-on {
-  color: #67c23a;
-  background: #f0f9eb;
+  color: #4caf50;
+  background: #e8f5e9;
+}
+
+.mp-state-blue {
+  color: #409eff;
+  background: transparent;
 }
 
 .mp-store {
@@ -823,6 +821,18 @@
 .mp-source {
   font-size: 12px;
   color: var(--mp-primary);
+}
+
+.mp-source.is-empty {
+  color: var(--mp-text-placeholder, #c0c4cc);
+}
+
+/* 空状态 */
+.mp-empty {
+  padding: 80px 0;
+  font-size: 13px;
+  color: var(--mp-text-placeholder, #909399);
+  text-align: center;
 }
 
 /* 复选框 */
@@ -899,6 +909,15 @@
   background: #ecf5ff;
 }
 
+.mp-action-btn-danger {
+  border-color: #f56c6c;
+  color: #f56c6c;
+}
+
+.mp-action-btn-danger:hover {
+  background: #fef0f0;
+}
+
 .mp-qmark {
   display: inline-flex;
   align-items: center;
@@ -952,6 +971,17 @@
 .mp-batch-btn:hover {
   border-color: #ffc79f;
   color: var(--mp-primary);
+}
+
+.mp-batch-btn-danger {
+  border-color: #f56c6c;
+  color: #f56c6c;
+}
+
+.mp-batch-btn-danger:hover {
+  border-color: #f56c6c;
+  background: #fef0f0;
+  color: #f56c6c;
 }
 
 .mp-pagination {
@@ -1121,4 +1151,68 @@
   .mp-batch-btn {
     padding: 0 12px;
   }
+}
+
+/* ===== 删除确认弹窗 ===== */
+.mp-modal-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.mp-modal {
+  position: relative;
+  width: 420px;
+  padding: 20px 24px 16px;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+.mp-modal-close {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  border: 0;
+  background: transparent;
+  font-size: 18px;
+  line-height: 1;
+  color: #909399;
+  cursor: pointer;
+}
+
+.mp-modal-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.mp-modal-body {
+  margin-top: 14px;
+  font-size: 14px;
+  line-height: 22px;
+  color: #606266;
+}
+
+.mp-danger-text {
+  font-weight: 600;
+  color: #f56c6c;
+}
+
+.mp-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.mp-btn-danger,
+.mp-btn-danger:hover {
+  border-color: #f56c6c;
+  background: #f56c6c;
+  color: #fff;
 }

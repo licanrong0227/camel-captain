@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 3,
+  "kind": "document-edit-comments",
+  "resource": {
+    "id": "4e05875f505249b2008b78616f00e348244902007fcd9815026cb705df3280a9",
+    "targetPath": "src/prototypes/distribution-management/.spec/spec.md",
+    "filePath": ".axhub/make/comments/4e05875f505249b2008b78616f00e348244902007fcd9815026cb705df3280a9.json"
+  },
+  "comments": [],
+  "images": [],
+  "documentPath": "src/prototypes/distribution-management/.spec/spec.md"
+}
