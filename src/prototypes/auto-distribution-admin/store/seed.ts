@@ -860,11 +860,18 @@ export const seedState: DistState = {
     autoCollect: true,
     waterline: 20,
     listingLimit: 100,
+    cyclicListing: {
+        titleEnabled: true,
+        imageEnabled: true,
+        imageScope: 'first',
+        imageFeatures: ['换背景'],
+        shuffleOrder: false,
+        skuCollage: false,
+    },
     fissionConfig: {
         count: 10,
         autoOnComplete: true,
         autoOnLowWaterline: true,
-        autoOnPublishFailed: true,
         autoTitle: true,
         keyword: {
             enabled: false,
@@ -893,7 +900,8 @@ export const seedState: DistState = {
                 enabled: true,
                 scope: 'all',
                 features: ['转白底', '去水印'],
-                skuCollage: true,
+                shuffleOrder: false,
+                skuCollage: false,
             },
             sku: {
                 enabled: false,

@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useReducer } from 'react';
-import type { Activity, CollectionItem, DistState, FissionConfig, FissionItem, FissionResult, ReviewRequest } from './types';
+import type { Activity, CollectionItem, CyclicListingConfig, DistState, FissionConfig, FissionItem, FissionResult, ReviewRequest } from './types';
 import { mockCollectedInfo, seedState } from './seed';
 
 export type Action =
@@ -30,6 +30,7 @@ export type Action =
           type: 'SET_FISSION_CONFIG';
           config: FissionConfig;
       }
+    | { type: 'SET_CYCLIC_LISTING'; config: CyclicListingConfig }
     | { type: 'TICK' }
     | { type: 'TOAST'; text: string }
     | { type: 'CLEAR_TOAST'; id: number };
@@ -716,6 +717,9 @@ function reducer(state: DistState, action: Action): DistState {
                     count: Math.max(1, Math.floor(action.config.count)),
                 },
             };
+        }
+        case 'SET_CYCLIC_LISTING': {
+            return { ...state, cyclicListing: action.config };
         }
         case 'TOAST': {
             const seq = state.seq + 1;

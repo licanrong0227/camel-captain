@@ -1499,6 +1499,8 @@ input {
 
 .hd-alert-dialog-body {
   padding: 30px 20px;
+  max-height: calc(100vh - 220px);
+  overflow-y: auto;
 }
 
 .hd-alert-section {
@@ -1682,6 +1684,343 @@ input {
 .hd-btn.is-primary:hover {
   background: var(--hd-orange-deep);
   border-color: var(--hd-orange-deep);
+}
+
+.hd-btn.is-primary:disabled {
+  background: #ffc199;
+  border-color: #ffc199;
+  cursor: not-allowed;
+}
+
+/* 筛选状态设置 · 物流纠纷逻辑 */
+.hd-logic-sec {
+  border: 1px solid #e6e9ee;
+  border-radius: 8px;
+  padding: 13px 15px 15px;
+}
+
+.hd-logic-sec.is-premise {
+  border-left: 3px solid #2f6fed;
+}
+
+.hd-logic-sec.is-group {
+  border: 1.5px dashed #e0b56c;
+  border-radius: 10px;
+  background: #fffbf3;
+}
+
+.hd-logic-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+.hd-logic-step {
+  width: 19px;
+  height: 19px;
+  border-radius: 5px;
+  background: #2f6fed;
+  color: #fff;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.hd-logic-sec.is-group .hd-logic-step {
+  background: #b8730f;
+}
+
+.hd-logic-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #22262e;
+}
+
+.hd-logic-sec.is-group .hd-logic-title {
+  color: #6b4109;
+}
+
+.hd-logic-tag {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  line-height: 1.4;
+}
+
+.hd-logic-tag.is-blue {
+  background: #e8f0ff;
+  color: #2f6fed;
+}
+
+.hd-logic-tag.is-amber {
+  background: #fdf1dd;
+  color: #a2620d;
+}
+
+.hd-logic-all {
+  margin-left: auto;
+  font-size: 12px;
+  color: #5f6b7f;
+  gap: 4px;
+}
+
+.hd-logic-hint {
+  font-size: 12px;
+  color: #8992a0;
+  margin: 0 0 10px 27px;
+  line-height: 1.5;
+}
+
+.hd-logic-sec.is-group .hd-logic-hint {
+  color: #a07c46;
+}
+
+.hd-logic-join {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0;
+}
+
+.hd-logic-join::before,
+.hd-logic-join::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #e3e6ec;
+}
+
+.hd-logic-join span {
+  padding: 4px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  white-space: nowrap;
+  background: #f0f2f6;
+  border: 1px solid #dce0e8;
+  color: #4a505c;
+  cursor: help;
+}
+
+.hd-logic-orinner {
+  display: grid;
+  grid-template-columns: 1.35fr 46px 1fr;
+  align-items: stretch;
+}
+
+.hd-logic-cond {
+  background: #fff;
+  border: 1px solid #ecdfc6;
+  border-radius: 8px;
+  padding: 11px 12px;
+}
+
+.hd-logic-cond.is-disabled {
+  opacity: 0.45;
+}
+
+.hd-logic-cond-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 5px;
+}
+
+.hd-logic-cond-head b {
+  font-size: 13px;
+  color: #6b4109;
+  font-weight: 600;
+}
+
+.hd-logic-cond-hint {
+  font-size: 11px;
+  color: #a08a67;
+  line-height: 1.5;
+  margin: 0 0 9px;
+}
+
+.hd-logic-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: #8a8f99;
+  cursor: pointer;
+  margin-left: auto;
+}
+
+.hd-logic-switch input {
+  display: none;
+}
+
+.hd-logic-switch i {
+  width: 28px;
+  height: 16px;
+  border-radius: 9px;
+  background: #d5d9e0;
+  position: relative;
+  transition: 0.16s;
+  display: inline-block;
+}
+
+.hd-logic-switch i::after {
+  content: "";
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  top: 2px;
+  left: 2px;
+  transition: 0.16s;
+}
+
+.hd-logic-switch input:checked + i {
+  background: #b8730f;
+}
+
+.hd-logic-switch input:checked + i::after {
+  left: 14px;
+}
+
+.hd-logic-or {
+  position: relative;
+}
+
+.hd-logic-or::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  bottom: 8px;
+  border-left: 1px dashed #e0b56c;
+}
+
+.hd-logic-or span {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: #b8730f;
+  color: #fff;
+  font-size: 11px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  cursor: help;
+}
+
+.hd-logic-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px 10px;
+}
+
+.hd-logic-cond .hd-checkbox {
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 12px;
+  color: #5a5142;
+}
+
+.hd-logic-cond .hd-checkbox-box {
+  margin-top: 2px;
+}
+
+.hd-logic-cond .hd-checkbox.is-checked .hd-checkbox-box {
+  background: #b8730f;
+  border-color: #b8730f;
+}
+
+.hd-logic-cond .hd-checkbox:hover .hd-checkbox-box {
+  border-color: #b8730f;
+}
+
+.hd-logic-days {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #5a5142;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+
+.hd-logic-days b {
+  font-weight: 600;
+  color: #6b4109;
+}
+
+.hd-days-stepper {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #dfe3ea;
+  border-radius: 6px;
+  overflow: hidden;
+  height: 30px;
+  background: #fff;
+}
+
+.hd-days-stepper button {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background: #f7f8fa;
+  color: #5f6b7f;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.hd-days-stepper button:hover {
+  background: #eef1f6;
+}
+
+.hd-days-stepper input {
+  width: 42px;
+  height: 28px;
+  border: 0;
+  border-left: 1px solid #dfe3ea;
+  border-right: 1px solid #dfe3ea;
+  text-align: center;
+  font-size: 13px;
+  color: #22262e;
+  outline: none;
+}
+
+.hd-logic-days-hint {
+  margin: 10px 0 0;
+  color: #a08a67;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.hd-logic-alert {
+  margin-top: 12px;
+  font-size: 12px;
+  line-height: 1.6;
+  border-radius: 6px;
+  padding: 9px 12px;
+}
+
+.hd-logic-alert.is-err {
+  background: #fdf0f0;
+  border: 1px solid #f3cccc;
+  color: #a33a3a;
+}
+
+.hd-logic-alert.is-ok {
+  background: #eef8f1;
+  border: 1px solid #cbe8d5;
+  color: #2b7a4b;
+}
+
+.hd-logic-alert b {
+  display: block;
+  margin-bottom: 2px;
 }
 
 /* ===== 响应式 ===== */
@@ -2576,6 +2915,25 @@ input {
 
 .hd-table tbody tr.is-clickable {
   cursor: pointer;
+}
+
+.hd-table th.is-end,
+.hd-table td.is-end {
+  text-align: right;
+}
+
+.hd-row-enter {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: #86909c;
+  font-size: 12px;
+  white-space: nowrap;
+  transition: color 0.15s ease;
+}
+
+.hd-table tbody tr.is-clickable:hover .hd-row-enter {
+  color: var(--hd-orange);
 }
 
 .hd-table-subrow > td {

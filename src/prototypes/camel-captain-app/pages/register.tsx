@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, ChevronLeft, Lock, ShieldCheck, User } from 'lucide-react';
+import { Check, ChevronLeft, Lock, ShieldCheck, Ticket, User } from 'lucide-react';
 import { AuthField } from '../components/AuthField';
 import { Sheet } from '../components/Sheet';
 import type { DialogRequest } from '../dialog-route';
@@ -22,6 +22,15 @@ const PRIVACY_POLICY = [
 
 const STEPS = ['验证手机', '设置账号', '完成注册'];
 
+const INVITE_CODES = ['L0TS0C', 'CAMEL2026', 'VIP666'];
+
+function readInviteParam() {
+  if (typeof window === 'undefined') return '';
+  const fromSearch = new URLSearchParams(window.location.search).get('invite');
+  const fromHash = new URLSearchParams(window.location.hash.replace(/^#/, '')).get('invite');
+  return (fromHash || fromSearch || '').trim();
+}
+
 export function RegisterPage({
   dialogRequest,
   onDone,
@@ -39,6 +48,8 @@ export function RegisterPage({
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [code, setCode] = useState('');
+  const [lockedInvite] = useState(readInviteParam);
+  const [invite, setInvite] = useState(lockedInvite);
   const [agree, setAgree] = useState(false);
   const [agreement, setAgreement] = useState<'service' | 'privacy' | null>(null);
   const [countdown, setCountdown] = useState(0);
@@ -84,6 +95,9 @@ export function RegisterPage({
     const next: Record<string, string> = {};
     if (!/^1\d{10}$/u.test(phone)) next.phone = '请输入 11 位手机号';
     if (!/^\d{6}$/u.test(code)) next.code = '请输入 6 位验证码';
+    if (!lockedInvite && invite.trim() && !INVITE_CODES.includes(invite.trim())) {
+      next.invite = '邀请码不存在，请检查后重新输入';
+    }
     if (!agree) next.agree = '请先阅读并同意协议';
     setErrors(next);
     if (Object.keys(next).length) return;
@@ -113,7 +127,7 @@ export function RegisterPage({
             <ChevronLeft size={20} />
           </button>
           <div>
-            <h1 className="cc-auth-title">创建账号</h1>
+            <h1 className="cc-auth-title">注册账号</h1>
             <p className="cc-auth-sub">注册后即可进入智慧运营中台</p>
           </div>
         </div>
@@ -168,6 +182,29 @@ export function RegisterPage({
                   </button>
                 </div>
                 {errors.code ? <div className="cc-field-error">{errors.code}</div> : null}
+              </div>
+              <div className="cc-anno-wrap">
+                <AuthField
+                  label="邀请码"
+                  icon={<Ticket size={16} />}
+                  value={invite}
+                  onChange={(next) => {
+                    if (lockedInvite) return;
+                    setInvite(next.slice(0, 20));
+                    setErrors((prev) => ({ ...prev, invite: '' }));
+                  }}
+                  onBlur={() => {
+                    if (lockedInvite) return;
+                    const trimmed = invite.trim();
+                    const invalid = Boolean(trimmed) && !INVITE_CODES.includes(trimmed);
+                    setErrors((prev) => ({ ...prev, invite: invalid ? '邀请码不存在，请检查后重新输入' : '' }));
+                  }}
+                  placeholder="选填，请输入邀请码"
+                  maxLength={20}
+                  disabled={Boolean(lockedInvite)}
+                  error={errors.invite}
+                />
+                <span className="cc-anno-corner" data-annotation-id="register-invite-code" aria-hidden="true" />
               </div>
               <div className="cc-agreement">
                 <button
@@ -249,6 +286,7 @@ export function RegisterPage({
               <div className="cc-register-summary">
                 <div><span>手机号</span><strong>{phone}</strong></div>
                 <div><span>用户名</span><strong>{username}</strong></div>
+                {invite.trim() ? <div><span>邀请码</span><strong>{invite.trim()}</strong></div> : null}
               </div>
               <button type="button" className="cc-btn cc-btn--primary" onClick={submit}>去登录</button>
             </>

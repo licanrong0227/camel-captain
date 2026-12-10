@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-08T07:16:09.018Z",
+  "updatedAt": "2026-12-10T09:58:16.831Z",
   "prototypes": [
     {
       "id": "folder-1791797225251-v7bq5e",
@@ -284,16 +284,29 @@
               "itemKey": "prototypes/product-collection"
             },
             {
-              "id": "item:prototypes:distribution-management",
-              "kind": "item",
-              "title": "铺货管理",
-              "itemKey": "prototypes/distribution-management"
-            },
-            {
               "id": "item:prototypes:sub-account-management",
               "kind": "item",
               "title": "子账号管理",
               "itemKey": "prototypes/sub-account-management"
+            },
+            {
+              "id": "folder-1796870715747-slqtc3",
+              "kind": "folder",
+              "title": "铺货",
+              "children": [
+                {
+                  "id": "item:prototypes:distribution-management",
+                  "kind": "item",
+                  "title": "铺货管理",
+                  "itemKey": "prototypes/distribution-management"
+                },
+                {
+                  "id": "item:prototypes:ai-distribution",
+                  "kind": "item",
+                  "title": "AI铺货",
+                  "itemKey": "prototypes/ai-distribution"
+                }
+              ]
             }
           ]
         },

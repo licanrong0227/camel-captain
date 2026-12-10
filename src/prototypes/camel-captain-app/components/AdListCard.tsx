@@ -116,8 +116,7 @@ export function AdListCard({
         ))}
       </div>
       <div className="cc-ad-foot">
-        <span>明细</span>
-        <ChevronRight size={14} />
+        <span className="cc-ad-enter">查看详情<ChevronRight size={14} /></span>
       </div>
     </button>
   );

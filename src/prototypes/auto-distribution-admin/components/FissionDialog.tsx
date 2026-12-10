@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useDist } from '../store/store';
 import { Dialog, Field, Switch } from './ui';
+import { CategoryCascader } from './CategoryCascader';
+import { categoryOptions } from '../store/detailUtils';
 import type { CollectionItem, FissionConfig } from '../store/types';
 
 const imageFeatures = ['转白底', '去水印', '换背景'];
@@ -86,7 +88,22 @@ function RuleSummary({ config }: { config: FissionConfig }) {
                     {config.image.main.scope === 'first' && (
                         <span>
                             规格图随机拼图：
-                            {config.image.main.skuCollage ?? true ? '开启' : '关闭'}
+                            {config.image.main.skuCollage ?? false ? '开启' : '关闭'}
+                            {config.image.main.skuCollage ?? false
+                                ? `（${(() => {
+                                      const selected = config.image.main.skuCollageCategory ?? [];
+                                      if (selected.length === 0) return '全部类目';
+                                      return selected.length === 1
+                                          ? selected[0].join(' > ')
+                                          : `${selected[0].join(' > ')} 等 ${selected.length} 项`;
+                                  })()}）`
+                                : ''}
+                        </span>
+                    )}
+                    {config.image.main.scope === 'all' && (
+                        <span>
+                            随机打乱主图顺序：
+                            {config.image.main.shuffleOrder ?? false ? '开启' : '关闭'}
                         </span>
                     )}
                     <span>
@@ -385,21 +402,72 @@ function RuleEditor({
                         }
                     />
                     {config.image.main.scope === 'first' && (
+                        <div className="ada-toggle-rows is-joined">
+                            <div className="ada-toggle-row">
+                                <div className="ada-toggle-row-main">
+                                    <div className="ada-toggle-row-title">规格图随机拼图</div>
+                                    <div className="ada-toggle-row-desc">
+                                        根据规格数量从拼图模板中选择一个合适的模板。
+                                    </div>
+                                </div>
+                                <div className="ada-config-switch-row">
+                                    <Switch
+                                        checked={config.image.main.skuCollage ?? false}
+                                        onChange={(value) =>
+                                            update({
+                                                image: {
+                                                    ...config.image,
+                                                    main: { ...config.image.main, skuCollage: value },
+                                                },
+                                            })
+                                        }
+                                    />
+                                </div>
+                            </div>
+                            {(config.image.main.skuCollage ?? false) && (
+                                <div className="ada-toggle-row">
+                                    <div className="ada-toggle-row-main">
+                                        <div className="ada-toggle-row-title">生效类目</div>
+                                        <div className="ada-toggle-row-desc">不选时全部类目生效；选择后只对该类目及其全部下级生效。</div>
+                                    </div>
+                                    <div className="ada-config-switch-row">
+                                        <CategoryCascader
+                                            options={categoryOptions}
+                                            value={config.image.main.skuCollageCategory ?? []}
+                                            onChange={(next) =>
+                                                update({
+                                                    image: {
+                                                        ...config.image,
+                                                        main: {
+                                                            ...config.image.main,
+                                                            skuCollageCategory: next,
+                                                        },
+                                                    },
+                                                })
+                                            }
+                                            width={180}
+                                        />
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    )}
+                    {config.image.main.scope === 'all' && (
                         <div className="ada-toggle-row">
                             <div className="ada-toggle-row-main">
-                                <div className="ada-toggle-row-title">规格图随机拼图</div>
+                                <div className="ada-toggle-row-title">随机打乱主图顺序</div>
                                 <div className="ada-toggle-row-desc">
-                                    根据规格数量从拼图模板中选择一个合适的模板。
+                                    裂变后随机打乱主图的排列顺序。
                                 </div>
                             </div>
                             <div className="ada-config-switch-row">
                                 <Switch
-                                    checked={config.image.main.skuCollage ?? true}
+                                    checked={config.image.main.shuffleOrder ?? false}
                                     onChange={(value) =>
                                         update({
                                             image: {
                                                 ...config.image,
-                                                main: { ...config.image.main, skuCollage: value },
+                                                main: { ...config.image.main, shuffleOrder: value },
                                             },
                                         })
                                     }

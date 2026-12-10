@@ -80,7 +80,14 @@ const ALERT_STATUSES = [
 
 const DEFAULT_CHECKED = ['订单取消', '买家申请退款，等待协商结果', '退款/退货协商中，等待协议达成', '买家投诉到平台'];
 
-const INTL_STATUSES = ['未查询到物流信息', '物流商已收货', '运输中', '运输过久', '投递失败', '到达待取', '已妥投'];
+const LOGISTICS_STATUSES = [
+  '订单取消', '等待买家付款', '买家已付款，等待平台确认', '等待发货', '买家申请退款，等待协商结果',
+  '退款协议已达成', '部分退款后，等待发货', '买家取消退款申请', '已部分发货', '等待交易协商确认发货',
+  '退款：退货交寄中，等待协议达成', '超过预定期限，自动确认收货', '协议已达成，执行中', '人工确认收货',
+  '交易成功', '交易关闭',
+];
+
+const LOGISTICS_INTL_STATUSES = ['未查询到物流信息', '物流商已揽收', '运输中', '运输过久', '配送失败', '到达待取', '已妥投'];
 
 type AlertType = 'order' | 'delivery' | 'onnet' | 'logistics';
 
@@ -88,7 +95,7 @@ const ALERT_CONFIG: Record<AlertType, { statuses: string[]; intl: string[]; onli
   order: { statuses: DEFAULT_CHECKED, intl: [], online: 'offline', deliveryDays: 3, netDays: 7, staleDays: 5 },
   delivery: { statuses: ['等待发货'], intl: [], online: 'offline', deliveryDays: 3, netDays: 7, staleDays: 5 },
   onnet: { statuses: ['等待买家确认收货'], intl: [], online: 'offline', deliveryDays: 3, netDays: 7, staleDays: 5 },
-  logistics: { statuses: ['等待买家确认收货'], intl: ['投递失败', '到达待取'], online: 'offline', deliveryDays: 3, netDays: 7, staleDays: 5 },
+  logistics: { statuses: ['部分退款后，等待发货', '等待交易协商确认发货'], intl: ['配送失败', '到达待取'], online: 'offline', deliveryDays: 3, netDays: 7, staleDays: 5 },
 };
 
 const MEDALS = [rank1, rank2, rank3];
@@ -204,16 +211,38 @@ function Stepper({ value, onChange }: { value: number; onChange: (value: number)
   );
 }
 
+function DaysStepper({ value, onChange }: { value: number | ''; onChange: (value: number | '') => void }) {
+  return (
+    <div className="hd-days-stepper">
+      <button type="button" aria-label="减少" onClick={() => onChange(value === '' ? 0 : Math.max(0, Number(value) - 1))}>−</button>
+      <input
+        type="text"
+        inputMode="numeric"
+        value={value}
+        onChange={(event) => {
+          const raw = event.target.value.replace(/[^\d]/g, '');
+          onChange(raw === '' ? '' : Number(raw));
+        }}
+      />
+      <button type="button" aria-label="增加" onClick={() => onChange(value === '' ? 1 : Number(value) + 1)}>+</button>
+    </div>
+  );
+}
+
 function AlertSettingsDialog({ type, onClose }: { type: AlertType; onClose: () => void }) {
+  const isLogistics = type === 'logistics';
   const config = ALERT_CONFIG[type];
+  const premiseList = isLogistics ? LOGISTICS_STATUSES : ALERT_STATUSES;
   const [checked, setChecked] = useState<string[]>(config.statuses);
   const [intlChecked, setIntlChecked] = useState<string[]>(config.intl);
+  const [intlOn, setIntlOn] = useState(true);
+  const [staleOn, setStaleOn] = useState(true);
   const [online, setOnline] = useState<string>(config.online);
   const [deliveryDays, setDeliveryDays] = useState(config.deliveryDays);
   const [netDays, setNetDays] = useState(config.netDays);
-  const [staleDays, setStaleDays] = useState(config.staleDays);
+  const [staleDays, setStaleDays] = useState<number | ''>(config.staleDays);
 
-  const allChecked = checked.length === ALERT_STATUSES.length;
+  const allChecked = checked.length === premiseList.length;
   const mixed = checked.length > 0 && !allChecked;
 
   const toggle = (status: string) => {
@@ -221,12 +250,46 @@ function AlertSettingsDialog({ type, onClose }: { type: AlertType; onClose: () =
   };
 
   const toggleAll = () => {
-    setChecked(allChecked ? [] : [...ALERT_STATUSES]);
+    setChecked(allChecked ? [] : [...premiseList]);
   };
 
   const toggleIntl = (status: string) => {
     setIntlChecked((current) => (current.includes(status) ? current.filter((item) => item !== status) : [...current, status]));
   };
+
+  const daysValid = staleDays !== '' && Number(staleDays) >= 1 && Number(staleDays) <= 365;
+  const groupAActive = intlOn && intlChecked.length > 0;
+  const groupBActive = staleOn && daysValid;
+  const logisticsErrors: string[] = [];
+  if (isLogistics) {
+    if (!checked.length) logisticsErrors.push('大前提未设置：平台订单状态至少勾选 1 项。');
+    if (intlOn && !intlChecked.length) logisticsErrors.push('A 已启用但未勾选任何国际物流状态，请勾选或关闭「启用」。');
+    if (staleOn && !daysValid) logisticsErrors.push(`轨迹断更天数需在 1–365 之间，当前为 ${staleDays === '' ? '空' : staleDays}。`);
+    if (!groupAActive && !groupBActive) logisticsErrors.push('附加条件组为空：A、B 至少启用并配置一项。');
+  }
+  const hardBlock = logisticsErrors.length > 0;
+  const groupExpr = groupAActive && groupBActive
+    ? `( 物流状态(${intlChecked.length}项) 或 断更≥${staleDays}天 )`
+    : groupAActive
+      ? `物流状态(${intlChecked.length}项)`
+      : groupBActive
+        ? `断更≥${staleDays}天`
+        : '(附加条件未配置)';
+  const expr = `平台状态(${checked.length}项) 且 ${groupExpr}`;
+
+  const premiseGrid = (
+    <div className="hd-alert-grid">
+      {premiseList.map((status) => {
+        const isChecked = checked.includes(status);
+        return (
+          <span className={`hd-checkbox${isChecked ? ' is-checked' : ''}`} key={status} onClick={() => toggle(status)}>
+            <span className="hd-checkbox-box">{isChecked ? <Check size={10} strokeWidth={3} /> : null}</span>
+            <span className="hd-checkbox-text">{status}</span>
+          </span>
+        );
+      })}
+    </div>
+  );
 
   return (
     <div className="hd-modal-mask" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
@@ -236,91 +299,139 @@ function AlertSettingsDialog({ type, onClose }: { type: AlertType; onClose: () =
           <button type="button" className="hd-alert-dialog-close" aria-label="关闭" onClick={onClose}><X size={18} /></button>
         </div>
         <div className="hd-alert-dialog-body">
-          <div className="hd-alert-section">
-            <div className="hd-alert-section-head">
-              <span className="hd-alert-section-title">平台订单状态</span>
-              <span
-                className={`hd-checkbox${allChecked ? ' is-checked' : ''}${mixed ? ' is-indeterminate' : ''}`}
-                onClick={toggleAll}
-                role="checkbox"
-                aria-checked={mixed ? 'mixed' : allChecked}
-              >
-                <span className="hd-checkbox-box">{allChecked ? <Check size={10} strokeWidth={3} /> : mixed ? <i className="hd-checkbox-dash" /> : null}</span>
-                全选
-              </span>
-            </div>
-            <div className="hd-alert-grid">
-              {ALERT_STATUSES.map((status) => {
-                const isChecked = checked.includes(status);
-                return (
-                  <span className={`hd-checkbox${isChecked ? ' is-checked' : ''}`} key={status} onClick={() => toggle(status)}>
-                    <span className="hd-checkbox-box">{isChecked ? <Check size={10} strokeWidth={3} /> : null}</span>
-                    <span className="hd-checkbox-text">{status}</span>
+          {isLogistics ? (
+            <>
+              <section className="hd-logic-sec is-premise">
+                <div className="hd-logic-head">
+                  <span className="hd-logic-step">1</span>
+                  <span className="hd-logic-title">平台订单状态</span>
+                  <span className="hd-logic-tag is-blue" title="订单必须先命中这一组，才能进入下面的附加条件判断">必要前提</span>
+                  <span
+                    className={`hd-checkbox hd-logic-all${allChecked ? ' is-checked' : ''}${mixed ? ' is-indeterminate' : ''}`}
+                    onClick={toggleAll}
+                    role="checkbox"
+                    aria-checked={mixed ? 'mixed' : allChecked}
+                  >
+                    <span className="hd-checkbox-box">{allChecked ? <Check size={10} strokeWidth={3} /> : mixed ? <i className="hd-checkbox-dash" /> : null}</span>
+                    全选
                   </span>
-                );
-              })}
-            </div>
-          </div>
+                </div>
+                <p className="hd-logic-hint">订单必须先命中以下任一状态（组内多选为「或」）；这一组与下方所有条件为「且」</p>
+                {premiseGrid}
+              </section>
 
-          {type === 'logistics' ? (
-            <div className="hd-alert-section">
-              <div className="hd-alert-section-head">
-                <span className="hd-alert-section-title">国际物流状态</span>
-              </div>
-              <div className="hd-alert-grid">
-                {INTL_STATUSES.map((status) => {
-                  const isChecked = intlChecked.includes(status);
-                  return (
-                    <span className={`hd-checkbox${isChecked ? ' is-checked' : ''}`} key={status} onClick={() => toggleIntl(status)}>
-                      <span className="hd-checkbox-box">{isChecked ? <Check size={10} strokeWidth={3} /> : null}</span>
-                      <span className="hd-checkbox-text">{status}</span>
-                    </span>
-                  );
-                })}
-              </div>
-            </div>
-          ) : null}
+              <div className="hd-logic-join"><span title="大前提与附加条件组同时满足，订单才命中">且 AND</span></div>
 
-          {type === 'delivery' ? (
-            <div className="hd-alert-extra">
-              <span className="hd-alert-section-title">剩余发货天数</span>
-              <div className="hd-alert-extra-row">
-                <span className="hd-alert-extra-text">剩余几天内发货</span>
-                <Stepper value={deliveryDays} onChange={setDeliveryDays} />
-              </div>
-            </div>
-          ) : null}
+              <section className="hd-logic-sec is-group">
+                <div className="hd-logic-head">
+                  <span className="hd-logic-step">2</span>
+                  <span className="hd-logic-title">附加条件组</span>
+                  <span className="hd-logic-tag is-amber">满足任一即可</span>
+                </div>
+                <p className="hd-logic-hint">A、B 两组命中任意一条即算通过；两组都启用时取并集，不是交集</p>
+                <div className="hd-logic-orinner">
+                  <div className={`hd-logic-cond${intlOn ? '' : ' is-disabled'}`}>
+                    <div className="hd-logic-cond-head">
+                      <b>A · 国际物流状态</b>
+                      <label className="hd-logic-switch">
+                        <input type="checkbox" checked={intlOn} onChange={(event) => setIntlOn(event.target.checked)} />
+                        <i />
+                        <span>启用</span>
+                      </label>
+                    </div>
+                    <p className="hd-logic-cond-hint">命中任一勾选状态即算满足；不启用则本组不参与判断</p>
+                    <div className="hd-logic-grid">
+                      {LOGISTICS_INTL_STATUSES.map((status) => {
+                        const isChecked = intlChecked.includes(status);
+                        return (
+                          <span className={`hd-checkbox${isChecked ? ' is-checked' : ''}`} key={status} onClick={() => toggleIntl(status)}>
+                            <span className="hd-checkbox-box">{isChecked ? <Check size={10} strokeWidth={3} /> : null}</span>
+                            <span className="hd-checkbox-text">{status}</span>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div className="hd-logic-or" title="A 与 B 是「或」：命中任意一条即通过"><span>或 OR</span></div>
+                  <div className={`hd-logic-cond${staleOn ? '' : ' is-disabled'}`}>
+                    <div className="hd-logic-cond-head">
+                      <b>B · 轨迹断更天数</b>
+                      <label className="hd-logic-switch">
+                        <input type="checkbox" checked={staleOn} onChange={(event) => setStaleOn(event.target.checked)} />
+                        <i />
+                        <span>启用</span>
+                      </label>
+                    </div>
+                    <p className="hd-logic-cond-hint">只要轨迹断更天数达到该值，无论国际物流状态是什么都算满足</p>
+                    <div className="hd-logic-days">
+                      轨迹断更天数 <b>≥</b>
+                      <DaysStepper value={staleDays} onChange={setStaleDays} />
+                      天
+                    </div>
+                    <p className="hd-logic-days-hint">取值范围 1–365；0 或不填会在下方提示</p>
+                  </div>
+                </div>
+              </section>
 
-          {type === 'onnet' ? (
-            <div className="hd-alert-extra">
-              <span className="hd-alert-section-title">未上网天数</span>
-              <div className="hd-alert-extra-row">
-                <Select
-                  value={online}
-                  options={[{ value: 'online', label: '已上网' }, { value: 'offline', label: '未上网' }]}
-                  onChange={setOnline}
-                  width={140}
-                  placeholder="是否已上网"
-                />
-                <span className="hd-alert-extra-text">超过几天未上网</span>
-                <Stepper value={netDays} onChange={setNetDays} />
+              {hardBlock ? (
+                <div className="hd-logic-alert is-err">
+                  <b>还不能保存</b>
+                  {logisticsErrors.map((message) => <div key={message}>· {message}</div>)}
+                </div>
+              ) : (
+                <div className="hd-logic-alert is-ok">逻辑校验通过：{expr}。</div>
+              )}
+            </>
+          ) : (
+            <>
+              <div className="hd-alert-section">
+                <div className="hd-alert-section-head">
+                  <span className="hd-alert-section-title">平台订单状态</span>
+                  <span
+                    className={`hd-checkbox${allChecked ? ' is-checked' : ''}${mixed ? ' is-indeterminate' : ''}`}
+                    onClick={toggleAll}
+                    role="checkbox"
+                    aria-checked={mixed ? 'mixed' : allChecked}
+                  >
+                    <span className="hd-checkbox-box">{allChecked ? <Check size={10} strokeWidth={3} /> : mixed ? <i className="hd-checkbox-dash" /> : null}</span>
+                    全选
+                  </span>
+                </div>
+                {premiseGrid}
               </div>
-            </div>
-          ) : null}
 
-          {type === 'logistics' ? (
-            <div className="hd-alert-extra">
-              <span className="hd-alert-section-title">断更天数</span>
-              <div className="hd-alert-extra-row">
-                <span className="hd-alert-extra-text">轨迹断更天数</span>
-                <Stepper value={staleDays} onChange={setStaleDays} />
-              </div>
-            </div>
-          ) : null}
+              {type === 'delivery' ? (
+                <div className="hd-alert-extra">
+                  <span className="hd-alert-section-title">剩余发货天数</span>
+                  <div className="hd-alert-extra-row">
+                    <span className="hd-alert-extra-text">剩余几天内发货</span>
+                    <Stepper value={deliveryDays} onChange={setDeliveryDays} />
+                  </div>
+                </div>
+              ) : null}
+
+              {type === 'onnet' ? (
+                <div className="hd-alert-extra">
+                  <span className="hd-alert-section-title">未上网天数</span>
+                  <div className="hd-alert-extra-row">
+                    <Select
+                      value={online}
+                      options={[{ value: 'online', label: '已上网' }, { value: 'offline', label: '未上网' }]}
+                      onChange={setOnline}
+                      width={140}
+                      placeholder="是否已上网"
+                    />
+                    <span className="hd-alert-extra-text">超过几天未上网</span>
+                    <Stepper value={netDays} onChange={setNetDays} />
+                  </div>
+                </div>
+              ) : null}
+            </>
+          )}
         </div>
         <div className="hd-alert-dialog-footer">
           <button type="button" className="hd-btn is-default" onClick={onClose}>取消</button>
-          <button type="button" className="hd-btn is-primary" onClick={onClose}>保存</button>
+          <button type="button" className="hd-btn is-primary" onClick={onClose} disabled={hardBlock}>保存</button>
         </div>
       </div>
     </div>

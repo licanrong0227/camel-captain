@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { ChevronRight } from 'lucide-react';
 import {
   accOfProd,
   buildAdTrend,
@@ -341,6 +342,7 @@ export function AdMultiViewTable({
               <col />
               <col />
               <col />
+              <col style={{ width: 96 }} />
             </colgroup>
             <thead>
               <tr>
@@ -351,6 +353,7 @@ export function AdMultiViewTable({
                 <th className="is-num" onClick={() => toggleSort('storeGmv')}>整店 GMV <MetricHelp tip={METRIC_TIPS.storeGmv} /> {sortMark(sortKey === 'storeGmv', sortDir)}</th>
                 <th className="is-num" onClick={() => toggleSort('adRatio')}>广告 GMV 占比 <MetricHelp tip={METRIC_TIPS.ratio} /> {sortMark(sortKey === 'adRatio', sortDir)}</th>
                 <th className="is-num" onClick={() => toggleSort('roas')}>投产比 <MetricHelp tip={METRIC_TIPS.roas} /> {sortMark(sortKey === 'roas', sortDir)}</th>
+                <th className="is-end">详情</th>
               </tr>
             </thead>
             <tbody>
@@ -379,6 +382,9 @@ export function AdMultiViewTable({
                   <td className="is-num">{fmtMoney(row.storeGmv)}</td>
                   <td className="is-num">{fmtPct(row.adRatio, 1)}</td>
                   <td className={`is-num${row.roas !== null && row.roas < 1 ? ' is-danger' : ''}`}>{fmtRoas(row.roas)}</td>
+                  <td className="is-end">
+                    <span className="hd-row-enter">查看详情<ChevronRight size={14} /></span>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -395,6 +401,7 @@ export function AdMultiViewTable({
               <col />
               <col />
               <col />
+              <col style={{ width: 96 }} />
             </colgroup>
             <thead>
               <tr>
@@ -405,6 +412,7 @@ export function AdMultiViewTable({
                 <th className="is-num" onClick={() => toggleSort('itemCount')}>涉及商品数 <MetricHelp tip={METRIC_TIPS.wordItems} /> {sortMark(sortKey === 'itemCount', sortDir)}</th>
                 <th className="is-num" onClick={() => toggleSort('lastDate')}>最近成单日 <MetricHelp tip={METRIC_TIPS.wordLastDate} /> {sortMark(sortKey === 'lastDate', sortDir)}</th>
                 <th>来源广告</th>
+                <th className="is-end">详情</th>
               </tr>
             </thead>
             <tbody>
@@ -426,6 +434,9 @@ export function AdMultiViewTable({
                   <td className="is-num">{fmtInt(row.itemCount)}</td>
                   <td className="is-num">{row.lastDate}</td>
                   <td><AdTypeChips row={row} /></td>
+                  <td className="is-end">
+                    <span className="hd-row-enter">查看详情<ChevronRight size={14} /></span>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -442,6 +453,7 @@ export function AdMultiViewTable({
               <col />
               <col />
               <col />
+              <col style={{ width: 96 }} />
             </colgroup>
             <thead>
               <tr>
@@ -452,6 +464,7 @@ export function AdMultiViewTable({
                 <th className="is-num" onClick={() => toggleSort('productGmv')}>商品 GMV <MetricHelp tip={METRIC_TIPS.productGmv} /> {sortMark(sortKey === 'productGmv', sortDir)}</th>
                 <th className="is-num" onClick={() => toggleSort('adRatio')}>广告 GMV 占比 <MetricHelp tip={METRIC_TIPS.ratio} /> {sortMark(sortKey === 'adRatio', sortDir)}</th>
                 <th className="is-num" onClick={() => toggleSort('roas')}>投产比 <MetricHelp tip={METRIC_TIPS.roas} /> {sortMark(sortKey === 'roas', sortDir)}</th>
+                <th className="is-end">详情</th>
               </tr>
             </thead>
             <tbody>
@@ -478,6 +491,9 @@ export function AdMultiViewTable({
                   <td className="is-num">{fmtMoney(row.productGmv)}</td>
                   <td className="is-num">{fmtPct(row.adRatio, 1)}</td>
                   <td className={`is-num${row.lowRoas ? ' is-danger' : ''}`}>{fmtRoas(row.roas)}</td>
+                  <td className="is-end">
+                    <span className="hd-row-enter">查看详情<ChevronRight size={14} /></span>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -494,6 +510,7 @@ export function AdMultiViewTable({
               <col />
               <col />
               <col />
+              <col style={{ width: 96 }} />
             </colgroup>
             <thead>
               <tr>
@@ -504,6 +521,7 @@ export function AdMultiViewTable({
                 <th className="is-num" onClick={() => toggleSort('orders')}>广告订单数 <MetricHelp tip={METRIC_TIPS.orders} /> {sortMark(sortKey === 'orders', sortDir)}</th>
                 <th className="is-num" onClick={() => toggleSort('click')}>点击量 <MetricHelp tip={METRIC_TIPS.click} /> {sortMark(sortKey === 'click', sortDir)}</th>
                 <th className="is-num" onClick={() => toggleSort('roas')}>投产比 <MetricHelp tip={METRIC_TIPS.roas} /> {sortMark(sortKey === 'roas', sortDir)}</th>
+                <th className="is-end">详情</th>
               </tr>
             </thead>
             <tbody>
@@ -528,6 +546,9 @@ export function AdMultiViewTable({
                   <td className="is-num">{fmtInt(row.orders)}</td>
                   <td className="is-num">{fmtInt(row.click)}</td>
                   <td className={`is-num${row.lowRoas ? ' is-danger' : ''}`}>{fmtRoas(row.roas)}</td>
+                  <td className="is-end">
+                    <span className="hd-row-enter">查看详情<ChevronRight size={14} /></span>
+                  </td>
                 </tr>
               ))}
             </tbody>

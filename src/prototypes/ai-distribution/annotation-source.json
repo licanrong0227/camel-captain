@@ -1,0 +1,56 @@
+{
+  "documentVersion": 1,
+  "format": "axhub-annotation-source",
+  "data": {
+    "version": 2,
+    "prototypeName": "ai-distribution",
+    "pageId": "overview",
+    "updatedAt": 1796898083088,
+    "nodes": []
+  },
+  "markdownMap": {},
+  "assetMap": {},
+  "targets": [],
+  "directory": {
+    "nodes": [
+      {
+        "type": "folder",
+        "id": "ai-distribution-pages",
+        "title": "AI铺货",
+        "defaultExpanded": true,
+        "children": [
+          {
+            "type": "route",
+            "id": "route-ai-distribution",
+            "title": "AI铺货",
+            "route": "overview"
+          }
+        ]
+      }
+    ]
+  },
+  "documents": {
+    "nodes": [
+      {
+        "type": "folder",
+        "id": "ai-distribution-documents",
+        "title": "需求文档",
+        "defaultExpanded": true,
+        "children": [
+          {
+            "type": "markdown",
+            "id": "doc-ai-distribution-prd",
+            "title": "AI铺货需求说明（PRD）",
+            "markdownPath": "docs/ai-distribution-prd.md"
+          },
+          {
+            "type": "markdown",
+            "id": "doc-ai-distribution-process-flow",
+            "title": "AI铺货处理流程",
+            "markdownPath": "docs/ai-distribution-process-flow.md"
+          }
+        ]
+      }
+    ]
+  }
+}

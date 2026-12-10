@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useDist, useToast } from '../store/store';
 import { Dialog, Field, HelpTip, Switch } from '../components/ui';
+import { CategoryCascader } from '../components/CategoryCascader';
+import { categoryOptions } from '../store/detailUtils';
 
 const imageFissionFeatures = ['转白底', '去水印', '换背景'];
 const fissionConfigSections = [
@@ -22,15 +24,21 @@ export function FissionConfigDialog({ open, onClose }: { open: boolean; onClose:
 
     const [waterlineDraft, setWaterlineDraft] = useState('20');
     const [waterlineError, setWaterlineError] = useState('');
-    const [configTab, setConfigTab] = useState<'collection' | 'fission' | 'listing'>('collection');
+    const [configTab, setConfigTab] = useState<'collection' | 'fission' | 'listing' | 'cyclic'>('collection');
     const [listingDraft, setListingDraft] = useState('100');
     const [listingError, setListingError] = useState('');
+    const [cyclicTitleEnabled, setCyclicTitleEnabled] = useState(true);
+    const [cyclicImageEnabled, setCyclicImageEnabled] = useState(true);
+    const [cyclicImageScope, setCyclicImageScope] = useState<'all' | 'first'>('first');
+    const [cyclicImageFeatures, setCyclicImageFeatures] = useState<string[]>(['换背景']);
+    const [cyclicShuffleOrder, setCyclicShuffleOrder] = useState(false);
+    const [cyclicSkuCollage, setCyclicSkuCollage] = useState(false);
+    const [cyclicSkuCollageCategory, setCyclicSkuCollageCategory] = useState<string[][]>([]);
     const [autoCollect, setAutoCollect] = useState(true);
     const [fissionAnchor, setFissionAnchor] = useState('auto');
     const [fissionDraft, setFissionDraft] = useState('10');
     const [fissionAutoOnComplete, setFissionAutoOnComplete] = useState(true);
     const [fissionAutoOnLowWaterline, setFissionAutoOnLowWaterline] = useState(true);
-    const [fissionAutoOnPublishFailed, setFissionAutoOnPublishFailed] = useState(true);
     const [keywordFissionEnabled, setKeywordFissionEnabled] = useState(false);
     const [keywordCount, setKeywordCount] = useState(3);
     const [shortDescFissionEnabled, setShortDescFissionEnabled] = useState(false);
@@ -42,7 +50,9 @@ export function FissionConfigDialog({ open, onClose }: { open: boolean; onClose:
     const [imageSkuEnabled, setImageSkuEnabled] = useState(false);
     const [imageDetailEnabled, setImageDetailEnabled] = useState(false);
     const [mainImageScope, setMainImageScope] = useState<'all' | 'first'>('all');
-    const [mainSkuCollage, setMainSkuCollage] = useState(true);
+    const [mainShuffleOrder, setMainShuffleOrder] = useState(false);
+    const [mainSkuCollage, setMainSkuCollage] = useState(false);
+    const [skuCollageCategory, setSkuCollageCategory] = useState<string[][]>([]);
     const [promoMode, setPromoMode] = useState<'random' | 'auto'>('random');
     const [imageOps, setImageOps] = useState<Record<string, string[]>>({
         主图: ['转白底', '去水印'],
@@ -59,12 +69,18 @@ setWaterlineDraft(String(effectiveWaterline));
                                 setConfigTab('collection');
                                 setListingDraft(String(state.listingLimit ?? 100));
                                 setListingError('');
+                                setCyclicTitleEnabled(state.cyclicListing?.titleEnabled ?? true);
+                                setCyclicImageEnabled(state.cyclicListing?.imageEnabled ?? true);
+                                setCyclicImageScope(state.cyclicListing?.imageScope ?? 'first');
+                                setCyclicImageFeatures(state.cyclicListing?.imageFeatures ?? ['换背景']);
+                                setCyclicSkuCollage(state.cyclicListing?.skuCollage ?? false);
+                                setCyclicSkuCollageCategory(state.cyclicListing?.skuCollageCategory ?? []);
+                                setCyclicShuffleOrder(state.cyclicListing?.shuffleOrder ?? false);
                                 setFissionAnchor('waterline');
                                 setAutoCollect(state.autoCollect ?? true);
                                 setFissionDraft(String(state.fissionConfig?.count ?? 10));
                                 setFissionAutoOnComplete(state.fissionConfig?.autoOnComplete ?? true);
                                 setFissionAutoOnLowWaterline(state.fissionConfig?.autoOnLowWaterline ?? true);
-                                setFissionAutoOnPublishFailed(state.fissionConfig?.autoOnPublishFailed ?? true);
                                 setKeywordFissionEnabled(state.fissionConfig?.keyword?.enabled ?? false);
                                 setKeywordCount(state.fissionConfig?.keyword?.count ?? 3);
                                 setShortDescFissionEnabled(state.fissionConfig?.shortDesc?.enabled ?? false);
@@ -76,7 +92,9 @@ setWaterlineDraft(String(effectiveWaterline));
                                 setImageSkuEnabled(state.fissionConfig?.image?.sku?.enabled ?? false);
                                 setImageDetailEnabled(state.fissionConfig?.image?.detail?.enabled ?? false);
                                 setMainImageScope(state.fissionConfig?.image?.main?.scope ?? 'all');
-                                setMainSkuCollage(state.fissionConfig?.image?.main?.skuCollage ?? true);
+                                setMainShuffleOrder(state.fissionConfig?.image?.main?.shuffleOrder ?? false);
+                                setMainSkuCollage(state.fissionConfig?.image?.main?.skuCollage ?? false);
+                                setSkuCollageCategory(state.fissionConfig?.image?.main?.skuCollageCategory ?? []);
                                 setImageOps({
                                     主图: state.fissionConfig?.image?.main?.features ?? ['转白底', '去水印'],
                                     SKU图: state.fissionConfig?.image?.sku?.features ?? ['转白底', '去水印'],
@@ -154,12 +172,23 @@ setWaterlineDraft(String(effectiveWaterline));
         dispatch({ type: 'SET_WATERLINE', value: waterlineValue });
         dispatch({ type: 'SET_LISTING_LIMIT', value: listingValue });
         dispatch({
+            type: 'SET_CYCLIC_LISTING',
+            config: {
+                titleEnabled: cyclicTitleEnabled,
+                imageEnabled: cyclicImageEnabled,
+                imageScope: cyclicImageScope,
+                imageFeatures: cyclicImageFeatures,
+                shuffleOrder: cyclicShuffleOrder,
+                skuCollage: cyclicSkuCollage,
+                skuCollageCategory: cyclicSkuCollageCategory,
+            },
+        });
+        dispatch({
             type: 'SET_FISSION_CONFIG',
             config: {
                 count: fissionValue,
                 autoOnComplete: fissionAutoOnComplete,
                 autoOnLowWaterline: fissionAutoOnLowWaterline,
-                autoOnPublishFailed: fissionAutoOnPublishFailed,
                 autoTitle: true,
                 keyword: {
                     enabled: keywordFissionEnabled,
@@ -188,7 +217,9 @@ setWaterlineDraft(String(effectiveWaterline));
                         enabled: true,
                         scope: mainImageScope,
                         features: imageOps['主图'] || [],
+                        shuffleOrder: mainShuffleOrder,
                         skuCollage: mainSkuCollage,
+                        skuCollageCategory,
                     },
                     sku: {
                         enabled: imageSkuEnabled,
@@ -309,6 +340,13 @@ setWaterlineDraft(String(effectiveWaterline));
                         >
                             铺货设置
                         </button>
+                        <button
+                            type="button"
+                            className={`ada-tab ${configTab === 'cyclic' ? 'is-active' : ''}`}
+                            onClick={() => setConfigTab('cyclic')}
+                        >
+                            循环裂变配置
+                        </button>
                     </div>
                     <div className="ada-config-pane">
                         {configTab === 'collection' ? (
@@ -395,20 +433,6 @@ setWaterlineDraft(String(effectiveWaterline));
                                             <Switch
                                                 checked={fissionAutoOnLowWaterline}
                                                 onChange={setFissionAutoOnLowWaterline}
-                                            />
-                                        </div>
-                                    </div>
-                                    <div className="ada-config-scenario">
-                                        <div className="ada-config-card-main">
-                                            <div className="ada-config-scenario-title">刊登失败时</div>
-                                            <div className="ada-config-card-desc">
-                                                商户刊登失败后，自动重新排队补充裂变。
-                                            </div>
-                                        </div>
-                                        <div className="ada-config-switch-row">
-                                            <Switch
-                                                checked={fissionAutoOnPublishFailed}
-                                                onChange={setFissionAutoOnPublishFailed}
                                             />
                                         </div>
                                     </div>
@@ -771,16 +795,53 @@ setWaterlineDraft(String(effectiveWaterline));
                                                 </div>
                                             ),
                                             true,
-                                            mainImageScope === 'first' && (
-                                                <div className="ada-toggle-row">
-                                                    <div className="ada-toggle-row-main">
-                                                        <div className="ada-toggle-row-title">规格图随机拼图</div>
-                                                        <div className="ada-toggle-row-desc">
-                                                            根据规格数量从拼图模板中选择一个合适的模板。
+                                            mainImageScope === 'first' ? (
+                                                <div className="ada-toggle-rows is-joined">
+                                                    <div className="ada-toggle-row">
+                                                        <div className="ada-toggle-row-main">
+                                                            <div className="ada-toggle-row-title">规格图随机拼图</div>
+                                                            <div className="ada-toggle-row-desc">
+                                                                根据规格数量从拼图模板中选择一个合适的模板。
+                                                            </div>
+                                                        </div>
+                                                        <div className="ada-config-switch-row">
+                                                            <Switch checked={mainSkuCollage} onChange={setMainSkuCollage} />
                                                         </div>
                                                     </div>
-                                                    <div className="ada-config-switch-row">
-                                                        <Switch checked={mainSkuCollage} onChange={setMainSkuCollage} />
+                                                    {mainSkuCollage && (
+                                                        <div className="ada-toggle-row">
+                                                            <div className="ada-toggle-row-main">
+                                                                <div className="ada-toggle-row-title">生效类目</div>
+                                                                <div className="ada-toggle-row-desc">
+                                                                    不选时全部类目生效；选择后只对该类目及其全部下级生效。
+                                                                </div>
+                                                            </div>
+                                                            <div className="ada-config-switch-row">
+                                                                <CategoryCascader
+                                                                    options={categoryOptions}
+                                                                    value={skuCollageCategory}
+                                                                    onChange={setSkuCollageCategory}
+                                                                    width={200}
+                                                                />
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            ) : (
+                                                <div className="ada-toggle-rows is-joined">
+                                                    <div className="ada-toggle-row">
+                                                        <div className="ada-toggle-row-main">
+                                                            <div className="ada-toggle-row-title">随机打乱主图顺序</div>
+                                                            <div className="ada-toggle-row-desc">
+                                                                裂变后随机打乱主图的排列顺序。
+                                                            </div>
+                                                        </div>
+                                                        <div className="ada-config-switch-row">
+                                                            <Switch
+                                                                checked={mainShuffleOrder}
+                                                                onChange={setMainShuffleOrder}
+                                                            />
+                                                        </div>
                                                     </div>
                                                 </div>
                                             ),
@@ -822,7 +883,7 @@ setWaterlineDraft(String(effectiveWaterline));
                                 </div>
                                 </div>
                             </div>
-                        ) : (
+                        ) : configTab === 'listing' ? (
                             <div className="ada-config-cards">
                                 <div className="ada-config-card is-stacked">
                                     <Field
@@ -843,6 +904,162 @@ setWaterlineDraft(String(effectiveWaterline));
                                             }}
                                         />
                                     </Field>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="ada-config-cards">
+                                <div className="ada-hint-box is-highlight">
+                                    仅对刊登失败的商品生效，刊登失败后，按以下策略对当前商品对应项重新裂变。
+                                </div>
+                                <div className="ada-image-subcards">
+                                    <div className="ada-image-subcard">
+                                        <div className="ada-config-card-head-row">
+                                            <div className="ada-config-card-main">
+                                                <div className="ada-config-subcard-title">标题裂变</div>
+                                                <div className="ada-config-card-desc">AI 自动生成标题。</div>
+                                            </div>
+                                            <div className="ada-config-switch-row">
+                                                <Switch checked onChange={() => {}} disabled />
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div className="ada-image-subcard">
+                                        <div className="ada-config-card-head-row">
+                                            <div className="ada-config-card-main">
+                                                <div className="ada-config-subcard-title">主图裂变</div>
+                                                <div className="ada-config-card-desc">按范围重新处理主图。</div>
+                                            </div>
+                                            <div className="ada-config-switch-row">
+                                                <Switch
+                                                    checked={cyclicImageEnabled}
+                                                    onChange={setCyclicImageEnabled}
+                                                />
+                                            </div>
+                                        </div>
+                                        {cyclicImageEnabled && (
+                                            <>
+                                                <div className="ada-config-group">
+                                                    <div className="ada-config-group-label">改图范围</div>
+                                                    <div className="ada-check-options">
+                                                        <label
+                                                            className={`ada-check-option ${cyclicImageScope === 'all' ? 'is-checked' : ''}`}
+                                                        >
+                                                            <input
+                                                                type="radio"
+                                                                name="cyclic-main-image-scope"
+                                                                checked={cyclicImageScope === 'all'}
+                                                                onChange={() => setCyclicImageScope('all')}
+                                                            />
+                                                            <span>全部主图</span>
+                                                        </label>
+                                                        <label
+                                                            className={`ada-check-option ${cyclicImageScope === 'first' ? 'is-checked' : ''}`}
+                                                        >
+                                                            <input
+                                                                type="radio"
+                                                                name="cyclic-main-image-scope"
+                                                                checked={cyclicImageScope === 'first'}
+                                                                onChange={() => setCyclicImageScope('first')}
+                                                            />
+                                                            <span>仅首图</span>
+                                                        </label>
+                                                    </div>
+                                                </div>
+                                                <div className="ada-config-group">
+                                                    <div className="ada-config-group-label">处理项</div>
+                                                    <div className="ada-check-options">
+                                                        {imageFissionFeatures.map((option) => {
+                                                            const checked = cyclicImageFeatures.includes(option);
+                                                            return (
+                                                                <label
+                                                                    key={option}
+                                                                    className={`ada-check-option ${checked ? 'is-checked' : ''}`}
+                                                                >
+                                                                    <input
+                                                                        type="checkbox"
+                                                                        checked={checked}
+                                                                        onChange={(event) => {
+                                                                            const next = event.target.checked
+                                                                                ? [...cyclicImageFeatures, option]
+                                                                                : cyclicImageFeatures.filter(
+                                                                                      (item) => item !== option,
+                                                                                  );
+                                                                            next.sort(
+                                                                                (a, b) =>
+                                                                                    imageFissionFeatures.indexOf(a) -
+                                                                                    imageFissionFeatures.indexOf(b),
+                                                                            );
+                                                                            setCyclicImageFeatures(next);
+                                                                        }}
+                                                                    />
+                                                                    <span>{option}</span>
+                                                                </label>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                </div>
+                                                {cyclicImageScope === 'first' ? (
+                                                    <div className="ada-toggle-rows is-joined">
+                                                        <div className="ada-toggle-row">
+                                                            <div className="ada-toggle-row-main">
+                                                                <div className="ada-toggle-row-title">
+                                                                    规格图随机拼图
+                                                                </div>
+                                                                <div className="ada-toggle-row-desc">
+                                                                    根据规格数量从拼图模板中选择一个合适的模板。
+                                                                </div>
+                                                            </div>
+                                                            <div className="ada-config-switch-row">
+                                                                <Switch
+                                                                    checked={cyclicSkuCollage}
+                                                                    onChange={setCyclicSkuCollage}
+                                                                />
+                                                            </div>
+                                                        </div>
+                                                        {cyclicSkuCollage && (
+                                                            <div className="ada-toggle-row">
+                                                                <div className="ada-toggle-row-main">
+                                                                    <div className="ada-toggle-row-title">
+                                                                        生效类目
+                                                                    </div>
+                                                                    <div className="ada-toggle-row-desc">
+                                                                        不选时全部类目生效；选择后只对该类目及其全部下级生效。
+                                                                    </div>
+                                                                </div>
+                                                                <div className="ada-config-switch-row">
+                                                                    <CategoryCascader
+                                                                        options={categoryOptions}
+                                                                        value={cyclicSkuCollageCategory}
+                                                                        onChange={setCyclicSkuCollageCategory}
+                                                                        width={200}
+                                                                    />
+                                                                </div>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                ) : (
+                                                    <div className="ada-toggle-rows is-joined">
+                                                        <div className="ada-toggle-row">
+                                                            <div className="ada-toggle-row-main">
+                                                                <div className="ada-toggle-row-title">
+                                                                    随机打乱主图顺序
+                                                                </div>
+                                                                <div className="ada-toggle-row-desc">
+                                                                    裂变后随机打乱主图的排列顺序。
+                                                                </div>
+                                                            </div>
+                                                            <div className="ada-config-switch-row">
+                                                                <Switch
+                                                                    checked={cyclicShuffleOrder}
+                                                                    onChange={setCyclicShuffleOrder}
+                                                                />
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                )}
+                                            </>
+                                        )}
+                                    </div>
                                 </div>
                             </div>
                         )}

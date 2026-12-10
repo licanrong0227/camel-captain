@@ -22,6 +22,19 @@ const NEW_WINDOW_MS = NEW_WINDOW_DAYS * 24 * 60 * 60 * 1000;
 
 const PUBLISHED_PROTOTYPES: PublishedPrototype[] = [
   {
+    name: 'AI铺货',
+    id: 'ai-distribution',
+    summary: [
+      '任务列表按状态、创建时间筛选，展示店铺、类目、计划数量、已上架与进度，进行中任务进度自动推进',
+      '发起铺货弹窗：按分组多选店铺、类目多级级联多选，逐店配置运费 / 售后模板、折扣率与计划数量，超出剩余可铺数拦截',
+      '任务详情展示店铺进度与成功上架商品，支持终止任务；有在审商品时先进入终止中，结果返回后转已终止',
+      '标注面板提供页面目录，并挂载需求说明（PRD）与处理流程图两份文档',
+    ],
+    createdAt: '2026-12-10T10:26:04.208Z',
+    updatedAt: '2026-12-10T10:39:13.148Z',
+    url: 'https://licanrong0227.github.io/camel-captain/ai-distribution/',
+  },
+  {
     name: '商品合规检测（第 1 版）',
     id: 'dhgate-compliance-check-copy-copy',
     summary: [

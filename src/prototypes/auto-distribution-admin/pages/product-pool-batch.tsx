@@ -19,10 +19,10 @@ const collectionMeta: Record<CollectionStatus, { label: string; tone: 'info' | '
     failed: { label: '采集失败', tone: 'danger' },
 };
 
-const matchesCategoryPath = (category: string | undefined, selected: string[]) => {
+const matchesCategoryPath = (category: string | undefined, selected: string[][]) => {
     if (selected.length === 0) return true;
     const parts = buildCategoryPath(category).split(' > ');
-    return selected.every((segment, index) => parts[index] === segment);
+    return selected.some((path) => path.every((segment, index) => parts[index] === segment));
 };
 
 const fissionMeta: Record<FissionStatus, { label: string; tone: 'info' | 'warning' | 'success' | 'primary' | 'muted' }> = {
@@ -206,7 +206,7 @@ function buildFissionLogs(item: FissionItem, parentTitle: string) {
             time: item.publishingAt || '-',
             action: '刊登中',
             actor: item.publisherName || '系统',
-            detail: `刊登店铺：${item.storeName || '-'} · 平台审核中`,
+            detail: `刊登店铺：${[item.publisherName, item.storeName].filter(Boolean).join(' · ') || '-'}`,
             url: '',
         });
     }
@@ -245,8 +245,8 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
     const [importOpen, setImportOpen] = useState(false);
     const [collectionStatus, setCollectionStatus] = useState('');
     const [fissionStatusFilter, setFissionStatusFilter] = useState('');
-    const [collectionCategory, setCollectionCategory] = useState<string[]>([]);
-    const [fissionCategory, setFissionCategory] = useState<string[]>([]);
+    const [collectionCategory, setCollectionCategory] = useState<string[][]>([]);
+    const [fissionCategory, setFissionCategory] = useState<string[][]>([]);
     const [collectionKeyword, setCollectionKeyword] = useState('');
     const [waterlineFilter, setWaterlineFilter] = useState('');
     const [publishFilter, setPublishFilter] = useState('');
@@ -1439,7 +1439,9 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                                                         <>
                                                             <Tag tone="primary">刊登中</Tag>
                                                             <div className="ada-muted">
-                                                                {item.storeName || '-'} · 平台审核中
+                                                                {[item.publisherName, item.storeName]
+                                                                    .filter(Boolean)
+                                                                    .join(' · ') || '-'}
                                                             </div>
                                                         </>
                                                     ) : item.publishFailed ? (
@@ -1733,7 +1735,9 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                                             ? ` · 店铺：${fissionDetail.storeName}`
                                             : ''}
                                         {fissionDetail.publishing
-                                            ? ` · 刊登中：${fissionDetail.storeName || '-'}（平台审核中）`
+                                            ? ` · 刊登中：${[fissionDetail.publisherName, fissionDetail.storeName]
+                                                  .filter(Boolean)
+                                                  .join(' · ')}`
                                             : ''}
                                         {fissionDetail.publishFailed
                                             ? ` · 刊登失败：${fissionDetail.publishFailReason || '平台审核未通过'}`

@@ -3580,10 +3580,20 @@ body {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 2px;
   margin-top: 8px;
+}
+
+.cc-ad-enter {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--cc-primary-1);
   color: var(--cc-primary-5);
-  font-size: 11px;
+  font-size: 12px;
+  line-height: 1;
 }
 
 .cc-load-more {
@@ -6530,4 +6540,359 @@ body {
   display: flex;
   flex-direction: column;
   margin-top: 4px;
+}
+
+/* ===== 筛选状态设置 · 物流纠纷逻辑 ===== */
+.cc-logic-sec {
+  border: 1px solid #e6e9ee;
+  border-radius: 10px;
+  padding: 12px 12px 13px;
+}
+
+.cc-logic-sec.is-premise {
+  border-left: 3px solid #2f6fed;
+}
+
+.cc-logic-sec.is-group {
+  border: 1.5px dashed #e0b56c;
+  background: #fffbf3;
+}
+
+.cc-logic-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+.cc-logic-step {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: #2f6fed;
+  color: #fff;
+  font-size: 11px;
+}
+
+.cc-logic-sec.is-group .cc-logic-step {
+  background: #b8730f;
+}
+
+.cc-logic-title {
+  color: #22262e;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cc-logic-sec.is-group .cc-logic-title {
+  color: #6b4109;
+}
+
+.cc-logic-tag {
+  padding: 1px 7px;
+  border-radius: 9px;
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.cc-logic-tag.is-blue {
+  background: #e8f0ff;
+  color: #2f6fed;
+}
+
+.cc-logic-tag.is-amber {
+  background: #fdf1dd;
+  color: #a2620d;
+}
+
+.cc-logic-all {
+  margin-left: auto;
+  color: #5f6b7f;
+  font-size: 11px;
+  gap: 4px;
+}
+
+.cc-logic-all .cc-check-box {
+  flex-basis: 16px;
+  width: 16px;
+  height: 16px;
+}
+
+.cc-logic-hint {
+  margin: 0 0 9px 24px;
+  color: #8992a0;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.cc-logic-sec.is-group > .cc-logic-hint {
+  color: #a07c46;
+}
+
+.cc-logic-join {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.cc-logic-join::before,
+.cc-logic-join::after {
+  flex: 1;
+  height: 1px;
+  background: #e3e6ec;
+  content: "";
+}
+
+.cc-logic-join span {
+  padding: 3px 12px;
+  border: 1px solid #dce0e8;
+  border-radius: 999px;
+  background: #f0f2f6;
+  color: #4a505c;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.cc-logic-cond {
+  padding: 10px 11px;
+  border: 1px solid #ecdfc6;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.cc-logic-cond.is-disabled {
+  opacity: 0.45;
+}
+
+.cc-logic-cond-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.cc-logic-cond-head b {
+  color: #6b4109;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.cc-logic-cond-hint {
+  margin: 0 0 8px;
+  color: #a08a67;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.cc-logic-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  color: #8a8f99;
+  font-size: 10px;
+}
+
+.cc-logic-switch input {
+  display: none;
+}
+
+.cc-logic-switch i {
+  position: relative;
+  display: inline-block;
+  width: 26px;
+  height: 15px;
+  border-radius: 8px;
+  background: #d5d9e0;
+  transition: 0.16s;
+}
+
+.cc-logic-switch i::after {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #fff;
+  content: "";
+  transition: 0.16s;
+}
+
+.cc-logic-switch input:checked + i {
+  background: #b8730f;
+}
+
+.cc-logic-switch input:checked + i::after {
+  left: 13px;
+}
+
+.cc-logic-or {
+  position: relative;
+  height: 28px;
+}
+
+.cc-logic-or::before {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  left: 8px;
+  border-top: 1px dashed #e0b56c;
+  content: "";
+}
+
+.cc-logic-or span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #b8730f;
+  color: #fff;
+  font-size: 10px;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+}
+
+.cc-logic-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 6px;
+}
+
+.cc-logic-grid .cc-check {
+  align-items: flex-start;
+  gap: 5px;
+  color: #5a5142;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.cc-logic-grid .cc-check-box {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+}
+
+.cc-logic-cond .cc-check.is-checked .cc-check-box {
+  border-color: #b8730f;
+  background: #b8730f;
+}
+
+.cc-logic-days {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  color: #5a5142;
+  font-size: 11px;
+}
+
+.cc-logic-days b {
+  color: #6b4109;
+  font-weight: 600;
+}
+
+.cc-days-stepper {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  overflow: hidden;
+  border: 1px solid #dfe3ea;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.cc-days-stepper button {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  background: #f7f8fa;
+  color: #5f6b7f;
+  font-size: 14px;
+}
+
+.cc-days-stepper button:active {
+  background: #eef1f6;
+}
+
+.cc-days-stepper input {
+  width: 38px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid #dfe3ea;
+  border-left: 1px solid #dfe3ea;
+  background: #fff;
+  color: #22262e;
+  font-size: 12px;
+  text-align: center;
+  outline: none;
+}
+
+.cc-logic-days-hint {
+  margin: 8px 0 0;
+  color: #a08a67;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.cc-logic-alert {
+  margin-top: 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.cc-sheet-foot .cc-logic-alert {
+  margin: 0 0 10px;
+}
+
+.cc-logic-alert.is-err {
+  border: 1px solid #f3cccc;
+  background: #fdf0f0;
+  color: #a33a3a;
+}
+
+.cc-logic-alert.is-ok {
+  border: 1px solid #cbe8d5;
+  background: #eef8f1;
+  color: #2b7a4b;
+}
+
+.cc-logic-alert b {
+  display: block;
+  margin-bottom: 2px;
+}
+
+/* ===== 注册页邀请码 ===== */
+.cc-field-box.is-disabled {
+  background: #f5f6f8;
+}
+
+.cc-field-box.is-disabled .cc-input {
+  color: var(--cc-text-3);
+}
+
+.cc-anno-wrap {
+  position: relative;
+}
+
+.cc-anno-corner {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 16px;
+  height: 16px;
 }

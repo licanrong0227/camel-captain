@@ -141,7 +141,6 @@ export interface FissionConfig {
     count: number;
     autoOnComplete: boolean;
     autoOnLowWaterline: boolean;
-    autoOnPublishFailed: boolean;
     autoTitle: boolean;
     keyword: {
         enabled: boolean;
@@ -170,7 +169,9 @@ export interface FissionConfig {
             enabled: boolean;
             scope: 'all' | 'first';
             features: string[];
+            shuffleOrder?: boolean;
             skuCollage?: boolean;
+            skuCollageCategory?: string[][];
         };
         sku: {
             enabled: boolean;
@@ -184,6 +185,16 @@ export interface FissionConfig {
     video: {
         enabled: boolean;
     };
+}
+
+export interface CyclicListingConfig {
+    titleEnabled: boolean;
+    imageEnabled: boolean;
+    imageScope: 'all' | 'first';
+    imageFeatures: string[];
+    shuffleOrder?: boolean;
+    skuCollage?: boolean;
+    skuCollageCategory?: string[][];
 }
 
 export interface DistState {
@@ -200,6 +211,7 @@ export interface DistState {
     waterline: number;
     listingLimit: number;
     fissionConfig: FissionConfig;
+    cyclicListing: CyclicListingConfig;
     tick: number;
     toast: ToastState | null;
 }
