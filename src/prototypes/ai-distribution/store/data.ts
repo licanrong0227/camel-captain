@@ -579,11 +579,29 @@ export function advanceData(state: DistData): DistData {
             if (entry.status !== 'terminating' || entry.holdReview) return entry;
             taskChanged = true;
             changed = true;
+            let products = entry.products;
+            if (entry.reviewingCount > 0 && products.length < entry.planCount) {
+                const store = stores.find((item) => item.id === entry.storeId);
+                if (store) store.cumulativeListed += 1;
+                const index = products.length;
+                const poolIndex = (task.id.length + index * 3) % TITLE_POOL.length;
+                products = [
+                    ...products,
+                    {
+                        id: `${task.id}-${entry.storeId}-P${pad(index + 1)}`,
+                        title: TITLE_POOL[poolIndex],
+                        category: PRODUCT_CATEGORIES[poolIndex],
+                        image: GOODS[(index + 2) % GOODS.length],
+                        listedAt: now,
+                        url: `https://www.dhgate.com/product/${task.id.toLowerCase()}-${entry.storeId.toLowerCase()}-${index + 1}.html`,
+                    },
+                ];
+            }
             const reviewingCount = Math.max(0, entry.reviewingCount - 1);
             if (reviewingCount === 0) {
-                return { ...entry, reviewingCount, status: 'terminated' as TaskStatus, finishedAt: now };
+                return { ...entry, products, reviewingCount, status: 'terminated' as TaskStatus, finishedAt: now };
             }
-            return { ...entry, reviewingCount };
+            return { ...entry, products, reviewingCount };
         });
         return taskChanged ? { ...task, stores: entries } : task;
     });

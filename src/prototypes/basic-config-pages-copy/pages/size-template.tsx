@@ -1,4 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { CategoryCascader, CategoryCascaderMulti, CategoryTreeNode } from '../components/CategoryCascader';
+import { ShopSelect, ShopDef, ShopGroupDef } from '../components/ShopSelect';
 import { Modal, Select, showToast } from '../components/ui';
 
 type Head = {
@@ -24,6 +26,7 @@ type CellValues = Record<string, { val1: string; val2: string }>;
 
 type SizeTemplate = {
   sizeTemplateId: string;
+  shopId: string;
   templateName: string;
   templateNameCn: string;
   catePubId: string;
@@ -38,8 +41,9 @@ type SizeTemplate = {
 };
 
 type Draft = {
+  shopId: string;
   catePubId: string;
-  cls: SizeClass;
+  cls: SizeClass | null;
   templateName: string;
   errorStart: string;
   errorEnd: string;
@@ -51,20 +55,30 @@ type Draft = {
 
 type SeriesKey = 'men' | 'women' | 'shoes' | 'sports' | 'wedding';
 
-const SERIES: { key: SeriesKey; label: string }[] = [
-  { key: 'men', label: '男装' },
-  { key: 'women', label: '女装' },
-  { key: 'shoes', label: '鞋和鞋配件' },
-  { key: 'sports', label: '运动户外' },
-  { key: 'wedding', label: '婚纱' },
-];
-
 type Category = {
   value: string;
   label: string;
   series: SeriesKey;
   defaultClassId: string;
 };
+
+const SHOPS: ShopDef[] = [
+  { id: 'S1001', name: 'LuckyBag 箱包旗舰店' },
+  { id: 'S1002', name: 'UrbanStep 鞋靴专营店' },
+  { id: 'S1003', name: 'ChicWear 女装精品店' },
+  { id: 'S1004', name: 'GadgetGo 数码配件店' },
+  { id: 'S1005', name: 'HomeEase 家居生活馆' },
+  { id: 'S1006', name: 'TrendyBox 潮流集合店' },
+];
+
+const SHOP_GROUPS: ShopGroupDef[] = [
+  { id: 'g1', name: '分组1', shopIds: ['S1001', 'S1002'] },
+  { id: 'g2', name: '分组2', shopIds: ['S1003', 'S1006'] },
+  { id: 'test', name: '测试分组', shopIds: ['S1004'] },
+  { id: 'none', name: '未分组', shopIds: ['S1005'] },
+];
+
+const shopLabel = (shopId: string): string => SHOPS.find((shop) => shop.id === shopId)?.name ?? '-';
 
 const CATEGORIES: Category[] = [
   { value: '100001', label: '男装T恤（100001）', series: 'men', defaultClassId: '1326741662036353024' },
@@ -78,7 +92,79 @@ const CATEGORIES: Category[] = [
   { value: '100008', label: '婚纱礼服（100008）', series: 'wedding', defaultClassId: '145217226177011712' },
 ];
 
-const categoriesOfSeries = (key: SeriesKey) => CATEGORIES.filter((item) => item.series === key);
+const CATEGORY_TREE: CategoryTreeNode[] = [
+  {
+    label: '服装',
+    children: [
+      {
+        label: '男装',
+        children: [
+          { label: '男装T恤（100001）', value: '100001' },
+          { label: '男装长裤（100002）', value: '100002' },
+        ],
+      },
+      {
+        label: '女装',
+        children: [
+          { label: '女装T恤（100009）', value: '100009' },
+          { label: '女装连衣裙（100003）', value: '100003' },
+        ],
+      },
+      { label: '婚纱礼服（100008）', value: '100008' },
+    ],
+  },
+  {
+    label: '鞋和鞋配件',
+    children: [
+      { label: '女鞋（100004）', value: '100004' },
+      { label: '男鞋（100005）', value: '100005' },
+    ],
+  },
+  {
+    label: '运动户外',
+    children: [
+      { label: '运动户外服装（100006）', value: '100006' },
+      { label: '运动户外鞋（100007）', value: '100007' },
+    ],
+  },
+];
+
+function pruneCategoryTree(nodes: CategoryTreeNode[], allowed: Set<string>): CategoryTreeNode[] {
+  return nodes.flatMap((node) => {
+    if (node.children && node.children.length > 0) {
+      const children = pruneCategoryTree(node.children, allowed);
+      return children.length > 0 ? [{ ...node, children }] : [];
+    }
+    return node.value && allowed.has(node.value) ? [node] : [];
+  });
+}
+
+function pathOfCategory(catePubId: string): string[] | null {
+  const walk = (nodes: CategoryTreeNode[], prefix: string[]): string[] | null => {
+    for (const node of nodes) {
+      const path = [...prefix, node.label];
+      if (node.value === catePubId) return path;
+      if (node.children) {
+        const found = walk(node.children, path);
+        if (found) return found;
+      }
+    }
+    return null;
+  };
+  return walk(CATEGORY_TREE, []);
+}
+
+function categoryOfPath(path: string[]): string | null {
+  let nodes: CategoryTreeNode[] = CATEGORY_TREE;
+  let node: CategoryTreeNode | undefined;
+  for (const label of path) {
+    node = nodes.find((item) => item.label === label);
+    if (!node) return null;
+    nodes = node.children ?? [];
+  }
+  return node?.value ?? null;
+}
+
 const seriesOfCategory = (catePubId: string) => CATEGORIES.find((item) => item.value === catePubId)?.series;
 
 const hid = (n: number) => `1320000000000${String(n).padStart(6, '0')}`;
@@ -303,6 +389,24 @@ function resolveClass(template: SizeTemplate): SizeClass {
     ?? list[0];
 }
 
+function copyCompatibleClass(catePubId: string, template: SizeTemplate): SizeClass | undefined {
+  const sourceClass = resolveClass(template);
+  const sourceCols = sourceClass.colHeads.filter((col) => template.colHeadIds.includes(col.headId));
+  const sourceRows = sourceClass.rowHeads.filter((row) => template.rowHeadIds.includes(row.headId));
+  const target = defaultClass(catePubId);
+  if (!target) return undefined;
+  const coverCols = sourceCols.every((col) => target.colHeads.some(
+    (item) => item.headNameCn === col.headNameCn && item.valType === col.valType,
+  ));
+  const coverRequired = target.colHeads.filter((col) => col.required).every((col) => sourceCols.some(
+    (source) => source.headNameCn === col.headNameCn,
+  ));
+  const coverRows = sourceRows.every((row) => target.rowHeads.some(
+    (item) => item.headNameCn === row.headNameCn,
+  ));
+  return coverCols && coverRequired && coverRows ? target : undefined;
+}
+
 function buildValues(cls: SizeClass, colIds: string[], rowIds: string[]): CellValues {
   const rows = cls.rowHeads.filter((row) => rowIds.includes(row.headId));
   const cols = cls.colHeads.filter((col) => colIds.includes(col.headId));
@@ -388,11 +492,12 @@ const REMOTE_ONLY_SEEDS: Seed[] = [
 ];
 
 function buildTemplates(seeds: Seed[]): SizeTemplate[] {
-  return seeds.flatMap((seed) => {
+  return seeds.flatMap((seed, index) => {
     const cls = classOf(seed.catePubId, seed.classId);
     if (!cls) return [];
     return [{
       sizeTemplateId: seed.sizeTemplateId,
+      shopId: SHOPS[index % SHOPS.length].id,
       templateName: seed.templateName,
       templateNameCn: seed.templateNameCn,
       catePubId: seed.catePubId,
@@ -411,9 +516,8 @@ function buildTemplates(seeds: Seed[]): SizeTemplate[] {
 const INITIAL_TEMPLATES: SizeTemplate[] = buildTemplates(SEEDS);
 const REMOTE_TEMPLATES: SizeTemplate[] = buildTemplates([...SEEDS, ...REMOTE_ONLY_SEEDS]);
 
-const ALL_CATEGORIES = 'all';
-const STORAGE_KEY = 'camel-size-templates-v1';
-const REMOTE_STORAGE_KEY = 'camel-size-templates-remote-v1';
+const STORAGE_KEY = 'camel-size-templates-v4';
+const REMOTE_STORAGE_KEY = 'camel-size-templates-remote-v4';
 const SYNCED_AT_KEY = 'camel-size-templates-synced-at-v1';
 const PAGE_SIZE_KEY = 'camel-size-templates-page-size-v1';
 const DEFAULT_SYNCED_AT = new Date(2026, 9, 22, 18, 30).toISOString();
@@ -427,12 +531,18 @@ function readStorage(key: string): string | null {
   }
 }
 
+function normalizeShopIds(list: SizeTemplate[]): SizeTemplate[] {
+  return list.map((template, index) => (
+    template.shopId ? template : { ...template, shopId: SHOPS[index % SHOPS.length].id }
+  ));
+}
+
 function loadTemplates(): SizeTemplate[] {
   const raw = readStorage(STORAGE_KEY);
   if (!raw) return INITIAL_TEMPLATES;
   try {
     const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) return parsed as SizeTemplate[];
+    if (Array.isArray(parsed) && parsed.length > 0) return normalizeShopIds(parsed as SizeTemplate[]);
   } catch {
     // 本地数据损坏时回退到演示数据
   }
@@ -499,24 +609,27 @@ function Spinner() {
   );
 }
 
-function createDraft(catePubId: string, cls: SizeClass): Draft {
-  const colIds = cls.colHeads.filter((col) => col.required).map((col) => col.headId);
-  const rowIds = cls.rowHeads.slice(0, 3).map((row) => row.headId);
+function emptyDraft(): Draft {
   return {
-    catePubId,
-    cls,
+    shopId: '',
+    catePubId: '',
+    cls: null,
     templateName: '',
     errorStart: '',
     errorEnd: '',
-    colIds,
-    rowIds,
+    colIds: [],
+    rowIds: [],
     customRows: [],
-    values: buildValues(cls, colIds, rowIds),
+    values: {},
   };
 }
 
-function isNumeric(value: string): boolean {
+function isCellNumber(value: string): boolean {
   return /^\d+(\.\d{1,2})?$/.test(value.trim());
+}
+
+function isErrorNumber(value: string): boolean {
+  return /^\d+(\.\d+)?$/.test(value.trim());
 }
 
 function genTemplateId(): string {
@@ -524,6 +637,8 @@ function genTemplateId(): string {
 }
 
 function categoryLabel(catePubId: string): string {
+  const path = pathOfCategory(catePubId);
+  if (path) return path.join(' > ');
   return CATEGORIES.find((item) => item.value === catePubId)?.label ?? catePubId;
 }
 
@@ -536,8 +651,8 @@ export default function SizeTemplatePage() {
   const [mode, setMode] = useState<'list' | 'editor'>('list');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [seriesKey, setSeriesKey] = useState<SeriesKey>('men');
-  const [category, setCategory] = useState(ALL_CATEGORIES);
+  const [categoryPath, setCategoryPath] = useState<string[] | null>(null);
+  const [shopFilter, setShopFilter] = useState<string[]>([]);
   const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(loadPageSize);
@@ -549,8 +664,13 @@ export default function SizeTemplatePage() {
   const [customName, setCustomName] = useState('');
   const [customError, setCustomError] = useState('');
   const [copyTarget, setCopyTarget] = useState<SizeTemplate | null>(null);
+  const [copyShop, setCopyShop] = useState('');
   const [copyCategory, setCopyCategory] = useState('100001');
   const [copyName, setCopyName] = useState('');
+  const [syncOpen, setSyncOpen] = useState(false);
+  const [syncMode, setSyncMode] = useState<'custom' | 'existing'>('custom');
+  const [syncShop, setSyncShop] = useState('');
+  const [syncCategoryIds, setSyncCategoryIds] = useState<string[]>([]);
 
   useEffect(() => {
     loadRemoteTemplates();
@@ -581,38 +701,74 @@ export default function SizeTemplatePage() {
   }, [pageSize]);
 
   const resetSearch = () => {
-    setCategory(ALL_CATEGORIES);
+    setCategoryPath(null);
+    setShopFilter([]);
     setKeyword('');
     setPage(1);
   };
 
-  const changeCategory = (value: string) => {
-    setCategory(value);
+  const localCategories = useMemo(
+    () => Array.from(new Set(templates.map((template) => template.catePubId))),
+    [templates],
+  );
+
+  const localCategoryTree = useMemo(
+    () => pruneCategoryTree(CATEGORY_TREE, new Set(localCategories)),
+    [localCategories],
+  );
+
+  const matchesCategoryPath = (catePubId: string) => {
+    if (!categoryPath) return true;
+    const path = pathOfCategory(catePubId);
+    return !!path && categoryPath.every((segment, index) => path[index] === segment);
+  };
+
+  const changeCategoryPath = (path: string[] | null) => {
+    setCategoryPath(path);
     setPage(1);
   };
 
-  const changeSeries = (key: SeriesKey) => {
-    if (key === seriesKey) return;
-    setSeriesKey(key);
-    setCategory(ALL_CATEGORIES);
-    setKeyword('');
-    setPage(1);
+  const changeDraftCategoryPath = (path: string[] | null) => {
+    changeDraftCategory(path ? (categoryOfPath(path) ?? '') : '');
   };
 
-  const syncTemplates = (announce = true) => {
-    if (syncing) return;
+  const changeDraftCategory = (value: string | string[]) => {
+    if (!draft) return;
+    const catePubId = Array.isArray(value) ? value[0] : value;
+    setDraft({
+      ...draft,
+      catePubId,
+      cls: null,
+      colIds: [],
+      rowIds: [],
+      customRows: [],
+      values: {},
+    });
+    setErrors({});
+    setCellErrors({});
+  };
+
+  const runSync = (shopId: string, scope: string[], announce = true) => {
+    if (syncing || !shopId) return;
+    const scopeSet = new Set(scope);
+    if (scopeSet.size === 0) return;
     setSyncing(true);
     window.setTimeout(() => {
       const remote = loadRemoteTemplates();
-      const localMap = new Map(templates.map((item) => [item.sizeTemplateId, item]));
-      const remoteIds = new Set(remote.map((item) => item.sizeTemplateId));
-      const added = remote.filter((item) => !localMap.has(item.sizeTemplateId)).length;
-      const updated = remote.filter((item) => {
+      const remoteInScope = remote.filter((item) => item.shopId === shopId && scopeSet.has(item.catePubId));
+      const remoteIds = new Set(remoteInScope.map((item) => item.sizeTemplateId));
+      const localInScope = templates.filter((item) => item.shopId === shopId && scopeSet.has(item.catePubId));
+      const localMap = new Map(localInScope.map((item) => [item.sizeTemplateId, item]));
+      const added = remoteInScope.filter((item) => !localMap.has(item.sizeTemplateId)).length;
+      const updated = remoteInScope.filter((item) => {
         const local = localMap.get(item.sizeTemplateId);
         return local ? JSON.stringify(local) !== JSON.stringify(item) : false;
       }).length;
-      const removed = templates.filter((item) => !remoteIds.has(item.sizeTemplateId)).length;
-      setTemplates(remote.map((item) => cloneTemplate(item)));
+      const removed = localInScope.filter((item) => !remoteIds.has(item.sizeTemplateId)).length;
+      setTemplates([
+        ...templates.filter((item) => !(item.shopId === shopId && scopeSet.has(item.catePubId))),
+        ...remoteInScope.map((item) => cloneTemplate(item)),
+      ]);
       setSyncedAt(new Date().toISOString());
       setSyncing(false);
       if (announce) {
@@ -627,14 +783,31 @@ export default function SizeTemplatePage() {
     }, 900);
   };
 
+  const openSyncDialog = () => {
+    setSyncMode('custom');
+    setSyncShop('');
+    setSyncCategoryIds([]);
+    setSyncOpen(true);
+  };
+
+  const shopCategories = Array.from(new Set(
+    templates.filter((item) => item.shopId === syncShop).map((item) => item.catePubId),
+  ));
+  const syncScope = syncMode === 'custom' ? syncCategoryIds : shopCategories;
+  const syncScopeEmpty = !syncShop || syncScope.length === 0;
+
+  const confirmSync = () => {
+    if (syncScopeEmpty) return;
+    setSyncOpen(false);
+    runSync(syncShop, syncScope, true);
+  };
+
   const startAdd = () => {
-    const targetCategory = category === ALL_CATEGORIES
-      ? categoriesOfSeries(seriesKey)[0]?.value
-      : category;
-    if (!targetCategory) return;
-    const cls = defaultClass(targetCategory);
-    if (!cls) return;
-    setDraft(createDraft(targetCategory, cls));
+    if (localCategories.length === 0) {
+      showToast('请先同步尺码模板，获取可用的发布类目');
+      return;
+    }
+    setDraft(emptyDraft());
     setEditingId(null);
     setErrors({});
     setCellErrors({});
@@ -646,9 +819,10 @@ export default function SizeTemplatePage() {
 
   const startEdit = (template: SizeTemplate) => {
     setDraft({
+      shopId: template.shopId,
       catePubId: template.catePubId,
       cls: resolveClass(template),
-      templateName: template.templateNameCn || template.templateName,
+      templateName: template.templateName,
       errorStart: template.errorValueStart,
       errorEnd: template.errorValueEnd,
       colIds: [...template.colHeadIds],
@@ -717,17 +891,19 @@ export default function SizeTemplatePage() {
 
   const addCustom = () => {
     if (!draft) return;
+    const cls = draft.cls;
+    if (!cls) return;
     const name = customName.trim();
     if (!name) {
       setCustomError('请输入自定义尺码名称');
       return;
     }
-    const existing = [...draft.cls.rowHeads, ...draft.customRows].map((row) => row.headNameCn.toLowerCase());
+    const existing = [...cls.rowHeads, ...draft.customRows].map((row) => row.headNameCn.toLowerCase());
     if (existing.includes(name.toLowerCase())) {
       setCustomError('自定义尺码不能与已有尺码重复');
       return;
     }
-    const used = new Set([...draft.cls.rowHeads, ...draft.customRows].map((row) => row.headId));
+    const used = new Set([...cls.rowHeads, ...draft.customRows].map((row) => row.headId));
     let nextId = 10000;
     while (used.has(String(nextId))) nextId += 1;
     setDraft({
@@ -772,8 +948,16 @@ export default function SizeTemplatePage() {
     const nextErrors: Record<string, string> = {};
     const nextCellErrors: Record<string, string> = {};
     const name = draft.templateName.trim();
+    if (!draft.shopId) nextErrors.shop = '请选择店铺';
+    if (!draft.catePubId) nextErrors.category = '请选择发布类目';
+    if (!cls) nextErrors.class = '请选择尺码表类型';
     if (!name) nextErrors.name = '请输入模板名称';
-    else if (name.length > 128) nextErrors.name = '模板名称不能超过 128 个字符';
+    if (!cls) {
+      setErrors(nextErrors);
+      setCellErrors({});
+      showToast(nextErrors.shop ?? nextErrors.category ?? nextErrors.class ?? '请检查填写内容');
+      return;
+    }
     if (draft.colIds.length === 0) nextErrors.cols = '请至少保留一个测量项';
 
     const rowHeads: Head[] = [
@@ -786,7 +970,7 @@ export default function SizeTemplatePage() {
     const end = draft.errorEnd.trim();
     if (start || end) {
       if (!start || !end) nextErrors.error = '尺码误差的起始值和结束值需同时填写';
-      else if (!isNumeric(start) || !isNumeric(end)) nextErrors.error = '尺码误差请输入 0~5 的数字，最多两位小数';
+      else if (!isErrorNumber(start) || !isErrorNumber(end)) nextErrors.error = '尺码误差请输入 0~5 的数字';
       else if (Number(start) < 0 || Number(start) > 5 || Number(end) < 0 || Number(end) > 5) {
         nextErrors.error = '尺码误差需在 0~5 之间';
       } else if (Number(start) > Number(end)) {
@@ -803,7 +987,7 @@ export default function SizeTemplatePage() {
         const cell = draft.values[key] ?? { val1: '', val2: '' };
         const val1 = cell.val1.trim();
         const val2 = col.valType === 2 ? cell.val2.trim() : '';
-        if (!isNumeric(val1) || (col.valType === 2 && !isNumeric(val2))) {
+        if (!isCellNumber(val1) || (col.valType === 2 && !isCellNumber(val2))) {
           nextCellErrors[key] = '请填写数值';
           return;
         }
@@ -825,10 +1009,14 @@ export default function SizeTemplatePage() {
       return;
     }
 
+    const currentCnName = editingId
+      ? (templates.find((item) => item.sizeTemplateId === editingId)?.templateNameCn ?? '')
+      : '';
     const template: SizeTemplate = {
       sizeTemplateId: editingId ?? genTemplateId(),
+      shopId: draft.shopId,
       templateName: name,
-      templateNameCn: name,
+      templateNameCn: currentCnName,
       catePubId: draft.catePubId,
       classId: cls.classId,
       errorValueStart: start,
@@ -849,8 +1037,7 @@ export default function SizeTemplatePage() {
     saveRemoteTemplates(exists
       ? remote.map((item) => (item.sizeTemplateId === template.sizeTemplateId ? cloneTemplate(template) : item))
       : [...remote, cloneTemplate(template)]);
-    const templateSeries = seriesOfCategory(template.catePubId);
-    if (templateSeries) setSeriesKey(templateSeries);
+    setCategoryPath(pathOfCategory(template.catePubId));
     setKeyword('');
     setPage(1);
     setMode('list');
@@ -859,14 +1046,25 @@ export default function SizeTemplatePage() {
     setErrors({});
     setCellErrors({});
     showToast(editingId ? '尺码模板已更新' : '尺码模板已创建');
-    syncTemplates(false);
+    runSync(template.shopId, Array.from(new Set([
+      ...templates.filter((item) => item.shopId === template.shopId).map((item) => item.catePubId),
+      template.catePubId,
+    ])), false);
   };
 
   const startCopy = (template: SizeTemplate) => {
+    const defaultCategory = localCategories.find((catePubId) => Boolean(copyCompatibleClass(catePubId, template)));
     setCopyTarget(template);
-    setCopyCategory(template.catePubId);
-    setCopyName(`${template.templateNameCn || template.templateName}-副本`);
+    setCopyShop(template.shopId);
+    setCopyCategory(defaultCategory ?? template.catePubId);
+    setCopyName(`${template.templateName}-副本`);
   };
+
+  const copyCategoryTree = useMemo(() => {
+    if (!copyTarget) return [] as CategoryTreeNode[];
+    const allowed = new Set(localCategories.filter((catePubId) => Boolean(copyCompatibleClass(catePubId, copyTarget))));
+    return pruneCategoryTree(CATEGORY_TREE, allowed);
+  }, [copyTarget, localCategories]);
 
   const confirmCopy = () => {
     if (!copyTarget) return;
@@ -875,41 +1073,71 @@ export default function SizeTemplatePage() {
       showToast('请输入新模板名称');
       return;
     }
-    if (name.length > 128) {
-      showToast('模板名称不能超过 128 个字符');
+    if (!copyCategory) {
+      showToast('请选择目标发布类目');
       return;
     }
+    if (!copyShop) {
+      showToast('请选择店铺');
+      return;
+    }
+    const targetClass = copyCompatibleClass(copyCategory, copyTarget);
+    if (!targetClass) {
+      showToast('目标类目的尺码表结构与源模板不一致，不能复制');
+      return;
+    }
+    const sourceClass = resolveClass(copyTarget);
+    const sourceCols = sourceClass.colHeads.filter((col) => copyTarget.colHeadIds.includes(col.headId));
+    const sourceRows = sourceClass.rowHeads.filter((row) => copyTarget.rowHeadIds.includes(row.headId));
+    const colIdMap = new Map(sourceCols.map((col) => [
+      col.headId,
+      targetClass.colHeads.find((target) => target.headNameCn === col.headNameCn && target.valType === col.valType)!.headId,
+    ]));
+    const rowIdMap = new Map(sourceRows.map((row) => [
+      row.headId,
+      targetClass.rowHeads.find((target) => target.headNameCn === row.headNameCn)!.headId,
+    ]));
+    const values: CellValues = {};
+    Object.entries(copyTarget.values).forEach(([key, cell]) => {
+      const [rowId, colId] = key.split('|');
+      const nextRowId = rowIdMap.get(rowId) ?? rowId;
+      const nextColId = colIdMap.get(colId) ?? colId;
+      values[`${nextRowId}|${nextColId}`] = { ...cell };
+    });
     const copied: SizeTemplate = {
       ...copyTarget,
       sizeTemplateId: genTemplateId(),
+      shopId: copyShop,
       templateName: name,
-      templateNameCn: name,
+      templateNameCn: '',
       catePubId: copyCategory,
-      colHeadIds: [...copyTarget.colHeadIds],
-      rowHeadIds: [...copyTarget.rowHeadIds],
+      classId: targetClass.classId,
+      colHeadIds: sourceCols.map((col) => colIdMap.get(col.headId)!),
+      rowHeadIds: sourceRows.map((row) => rowIdMap.get(row.headId)!),
       customRows: copyTarget.customRows.map((row) => ({ ...row })),
-      values: cloneValues(copyTarget.values),
-      classSnapshot: resolveClass(copyTarget),
+      values,
+      classSnapshot: targetClass,
     };
     setTemplates((prev) => [...prev, copied]);
     saveRemoteTemplates([...loadRemoteTemplates(), cloneTemplate(copied)]);
-    const copySeries = seriesOfCategory(copyCategory);
-    if (copySeries) setSeriesKey(copySeries);
-    if (category !== ALL_CATEGORIES) setCategory(copyCategory);
+    setCategoryPath(pathOfCategory(copyCategory));
     setKeyword('');
     setPage(1);
     setCopyTarget(null);
     showToast('尺码模板已复制');
-    syncTemplates(false);
+    runSync(copyShop, Array.from(new Set([
+      ...templates.filter((item) => item.shopId === copyShop).map((item) => item.catePubId),
+      copyCategory,
+    ])), false);
   };
 
   if (mode === 'editor' && draft) {
     const cls = draft.cls;
-    const colHeads = cls.colHeads.filter((col) => draft.colIds.includes(col.headId));
-    const rowHeads: Head[] = [
+    const colHeads = cls ? cls.colHeads.filter((col) => draft.colIds.includes(col.headId)) : [];
+    const rowHeads: Head[] = cls ? [
       ...cls.rowHeads.filter((row) => draft.rowIds.includes(row.headId)),
       ...draft.customRows.map((row) => ({ ...row, required: false, valType: 1 as const })),
-    ];
+    ] : [];
     const customIds = new Set(draft.customRows.map((row) => row.headId));
 
     return (
@@ -921,21 +1149,57 @@ export default function SizeTemplatePage() {
             </svg>
             返回模板列表
           </button>
-          <div>
-            <h2 className="bcp-st-title">{editingId ? '编辑尺码模板' : '新增尺码模板'}</h2>
-            <p className="bcp-st-sub">
-              {editingId ? `模板 ID ${editingId} · ${categoryLabel(draft.catePubId)}` : categoryLabel(draft.catePubId)}
-            </p>
-          </div>
         </div>
 
+        <div className="bcp-st-editor-body">
         <section className="bcp-card bcp-st-card">
           <div className="bcp-section-title">基础信息</div>
           <div className="bcp-st-form">
             <div className="bcp-field">
-              <span className="bcp-field__label" style={{ width: 110 }}>发布类目</span>
+              <span className="bcp-field__label is-required" style={{ width: 110 }}>店铺</span>
               <span className="bcp-field__content">
-                <span className="bcp-st-readonly">{categoryLabel(draft.catePubId)}</span>
+                <span className="bcp-st-anchor" data-annotation-id="size-form-shop">
+                  {editingId ? (
+                    <span className="bcp-st-readonly">
+                      {shopLabel(draft.shopId)}
+                    </span>
+                  ) : (
+                    <ShopSelect
+                      width={300}
+                      shops={SHOPS}
+                      groups={SHOP_GROUPS}
+                      value={draft.shopId ? [draft.shopId] : []}
+                      placeholder="请选择店铺"
+                      onChange={(next) => {
+                        setDraft({ ...draft, shopId: next[0] ?? '' });
+                        if (errors.shop) setErrors(({ shop, ...rest }) => rest);
+                      }}
+                    />
+                  )}
+                </span>
+                {errors.shop ? <span className="bcp-st-error">{errors.shop}</span> : null}
+              </span>
+            </div>
+            <div className="bcp-field">
+              <span className="bcp-field__label is-required" style={{ width: 110 }}>发布类目</span>
+              <span className="bcp-field__content">
+                <span className="bcp-st-anchor" data-annotation-id="size-form-category">
+                  {editingId ? (
+                    <span className="bcp-st-readonly">
+                      {categoryLabel(draft.catePubId)}
+                    </span>
+                  ) : (
+                    <CategoryCascader
+                      width={300}
+                      leafOnly
+                      placeholder="请选择末级类目"
+                      options={localCategoryTree}
+                      value={pathOfCategory(draft.catePubId)}
+                      onChange={changeDraftCategoryPath}
+                    />
+                  )}
+                </span>
+                {errors.category ? <span className="bcp-st-error">{errors.category}</span> : null}
               </span>
             </div>
             <div className="bcp-field">
@@ -944,21 +1208,25 @@ export default function SizeTemplatePage() {
                 <span className="bcp-st-anchor" data-annotation-id="size-form-class">
                   {editingId ? (
                     <span className="bcp-st-readonly">
-                      {cls.classNameCn} · {cls.seriesName}
-                      <em className="bcp-st-lock">类型创建后不可修改</em>
+                      {cls?.classNameCn}
                     </span>
                   ) : (
                     <Select
                       width={300}
-                      value={cls.classId}
-                      options={classList(draft.catePubId).map((item) => ({
-                        value: item.classId,
-                        label: `${item.classNameCn} · ${item.seriesName}`,
-                      }))}
+                      value={draft.catePubId ? (cls?.classId ?? '') : ''}
+                      placeholder={draft.catePubId ? '请选择尺码表类型' : '请先选择发布类目'}
+                      disabled={!draft.catePubId}
+                      options={draft.catePubId
+                        ? classList(draft.catePubId).map((item) => ({
+                          value: item.classId,
+                          label: item.classNameCn,
+                        }))
+                        : []}
                       onChange={changeClass}
                     />
                   )}
                 </span>
+                {errors.class ? <span className="bcp-st-error">{errors.class}</span> : null}
               </span>
             </div>
             <div className="bcp-field">
@@ -968,11 +1236,9 @@ export default function SizeTemplatePage() {
                   <input
                     className={`bcp-input bcp-st-name-input${errors.name ? ' is-error' : ''}`}
                     placeholder="请输入模板名称"
-                    maxLength={128}
                     value={draft.templateName}
                     onChange={(e) => setDraft({ ...draft, templateName: e.target.value })}
                   />
-                  <span className="bcp-st-counter">{draft.templateName.length}/128</span>
                 </span>
                 {errors.name ? <span className="bcp-st-error">{errors.name}</span> : null}
               </span>
@@ -994,8 +1260,7 @@ export default function SizeTemplatePage() {
                     value={draft.errorEnd}
                     onChange={(e) => setDraft({ ...draft, errorEnd: e.target.value })}
                   />
-                  <span className="bcp-st-unit">cm</span>
-                  <span className="bcp-st-inline-hint">选填，范围 0~5，最多两位小数</span>
+                  <span className="bcp-st-inline-hint">选填，范围 0~5</span>
                 </span>
                 {errors.error ? <span className="bcp-st-error">{errors.error}</span> : null}
               </span>
@@ -1003,6 +1268,8 @@ export default function SizeTemplatePage() {
           </div>
         </section>
 
+        {cls ? (
+        <>
         <section className="bcp-card bcp-st-card">
           <div className="bcp-section-title">
             尺码表结构
@@ -1054,8 +1321,13 @@ export default function SizeTemplatePage() {
                   <button type="button" className="bcp-st-chip__x" aria-label={`删除${row.headNameCn}`} onClick={() => removeCustom(row.headId)}>×</button>
                 </span>
               ))}
-              {customAdding ? (
-                <span className="bcp-st-custom-form">
+              {customAdding ? null : (
+                <button type="button" className="bcp-st-chip bcp-st-chip--add" onClick={() => setCustomAdding(true)}>＋ 自定义尺码</button>
+              )}
+            </div>
+            {customAdding ? (
+              <div className="bcp-st-custom-form">
+                <div className="bcp-st-custom-form__row">
                   <input
                     className={`bcp-input${customError ? ' is-error' : ''}`}
                     style={{ width: 120 }}
@@ -1067,12 +1339,10 @@ export default function SizeTemplatePage() {
                   />
                   <button type="button" className="bcp-btn bcp-btn--primary bcp-st-btn-sm" onClick={addCustom}>添加</button>
                   <button type="button" className="bcp-btn bcp-st-btn-sm" onClick={() => { setCustomAdding(false); setCustomName(''); setCustomError(''); }}>取消</button>
-                </span>
-              ) : (
-                <button type="button" className="bcp-st-chip bcp-st-chip--add" onClick={() => setCustomAdding(true)}>＋ 自定义尺码</button>
-              )}
-            </div>
-            {customError ? <span className="bcp-st-error">{customError}</span> : null}
+                </div>
+                {customError ? <span className="bcp-st-error">{customError}</span> : null}
+              </div>
+            ) : null}
             {errors.rows ? <span className="bcp-st-error">{errors.rows}</span> : null}
           </div>
         </section>
@@ -1091,7 +1361,7 @@ export default function SizeTemplatePage() {
                     <th key={col.headId}>
                       {col.headNameCn}
                       {col.required ? <b className="bcp-st-chip__req">*</b> : null}
-                      <span className="bcp-st-matrix__sub">{col.unit} · {col.valType === 2 ? '区间值' : '单值'}</span>
+                      <span className="bcp-st-matrix__sub">{col.valType === 2 ? '区间值' : '单值'}</span>
                     </th>
                   ))}
                 </tr>
@@ -1148,25 +1418,24 @@ export default function SizeTemplatePage() {
             </table>
           </div>
           {errors.cells ? <div className="bcp-st-error">{errors.cells}</div> : null}
-          <div className="bcp-st-form-foot">
-            <button type="button" className="bcp-btn" onClick={backToList}>取消</button>
-            <button type="button" className="bcp-btn bcp-btn--primary" data-annotation-id="size-form-save" onClick={save}>
-              {editingId ? '保存修改' : '创建模板'}
-            </button>
-          </div>
         </section>
+        </>
+        ) : null}
+        </div>
+        <div className="bcp-st-form-foot">
+          <button type="button" className="bcp-btn" onClick={backToList}>取消</button>
+          <button type="button" className="bcp-btn bcp-btn--primary" data-annotation-id="size-form-save" onClick={save}>
+            {editingId ? '保存修改' : '创建模板'}
+          </button>
+        </div>
       </div>
     );
   }
 
   const normalizedKeyword = keyword.trim().toLowerCase();
-  const categoryOptions = [
-    { value: ALL_CATEGORIES, label: '全部类目' },
-    ...categoriesOfSeries(seriesKey),
-  ];
   const filteredTemplates = templates.filter((template) => (
-    seriesOfCategory(template.catePubId) === seriesKey
-    && (category === ALL_CATEGORIES || template.catePubId === category)
+    (shopFilter.length === 0 || shopFilter.includes(template.shopId))
+    && matchesCategoryPath(template.catePubId)
     && (!normalizedKeyword
       || template.templateName.toLowerCase().includes(normalizedKeyword)
       || template.templateNameCn.toLowerCase().includes(normalizedKeyword))
@@ -1182,30 +1451,28 @@ export default function SizeTemplatePage() {
         <h2 className="bcp-st-title">尺码模板设置</h2>
       </div>
 
-      <div className="bcp-st-series" role="tablist" aria-label="尺码系列" data-annotation-id="size-series-tabs">
-        {SERIES.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            role="tab"
-            aria-selected={seriesKey === item.key}
-            className={`bcp-st-series__tab${seriesKey === item.key ? ' is-active' : ''}`}
-            onClick={() => changeSeries(item.key)}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-
       <div className="bcp-toolbar">
         <div className="bcp-toolbar__left">
+          <span className="bcp-toolbar__label">店铺</span>
+          <span className="bcp-st-anchor" data-annotation-id="size-shop-filter">
+            <ShopSelect
+              width={190}
+              multiple
+              shops={SHOPS}
+              groups={SHOP_GROUPS}
+              value={shopFilter}
+              placeholder="全部店铺"
+              onChange={(next) => { setShopFilter(next); setPage(1); }}
+            />
+          </span>
           <span className="bcp-toolbar__label">发布类目</span>
           <span className="bcp-st-anchor" data-annotation-id="size-category-filter">
-            <Select
+            <CategoryCascader
               width={200}
-              value={category}
-              options={categoryOptions}
-              onChange={(value) => changeCategory(String(value))}
+              options={localCategoryTree}
+              value={categoryPath}
+              placeholder="全部类目"
+              onChange={changeCategoryPath}
             />
           </span>
           <span className="bcp-toolbar__label">模板名称</span>
@@ -1221,7 +1488,7 @@ export default function SizeTemplatePage() {
           <button type="button" className="bcp-btn" data-annotation-id="size-reset-btn" onClick={resetSearch}>重置</button>
         </div>
         <div className="bcp-toolbar__right">
-          <button type="button" className="bcp-btn" data-annotation-id="size-sync-btn" disabled={syncing} onClick={() => syncTemplates()}>
+          <button type="button" className="bcp-btn" data-annotation-id="size-sync-btn" disabled={syncing} onClick={openSyncDialog}>
             {syncing ? (
               <>
                 <Spinner />
@@ -1233,7 +1500,7 @@ export default function SizeTemplatePage() {
                   <path d="M11.6 5.1A4.8 4.8 0 1 0 12 8" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
                   <path d="M12.2 2.4v2.8H9.4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
-                同步敦煌模板
+                同步尺码模板
               </>
             )}
           </button>
@@ -1245,21 +1512,26 @@ export default function SizeTemplatePage() {
       <table className="bcp-table bcp-st-table">
         <thead>
           <tr>
-            <th data-annotation-id="size-name-col" style={{ width: '38%', textAlign: 'left', paddingLeft: 16 }}>模板名称</th>
-            <th data-annotation-id="size-id-col" style={{ width: '32%', textAlign: 'left' }}>模板 ID</th>
-            <th data-annotation-id="size-delete-note" style={{ width: '30%' }}>操作</th>
+            <th data-annotation-id="size-name-col" style={{ width: '22%', textAlign: 'left', paddingLeft: 16 }}>模板名称</th>
+            <th data-annotation-id="size-id-col" style={{ width: '18%', textAlign: 'left' }}>模板 ID</th>
+            <th data-annotation-id="size-shop-col" style={{ width: '14%', textAlign: 'left' }}>店铺</th>
+            <th data-annotation-id="size-cate-col" style={{ width: '22%', textAlign: 'left' }}>发布类目</th>
+            <th data-annotation-id="size-class-col" style={{ width: '12%', textAlign: 'left' }}>尺码表类型</th>
+            <th data-annotation-id="size-delete-note" style={{ width: '12%' }}>操作</th>
           </tr>
         </thead>
         <tbody>
           {pageTemplates.length === 0 ? (
             <tr>
-              <td colSpan={3}>
+              <td colSpan={6}>
                 <div className="bcp-empty">
                   {normalizedKeyword
                     ? '未找到匹配的尺码模板，请调整模板名称'
-                    : category === ALL_CATEGORIES
-                      ? '当前系列暂无本地模板，可点击「同步敦煌模板」获取'
-                      : '该发布类目下暂无本地模板，可点击「同步敦煌模板」获取'}
+                    : shopFilter.length > 0
+                      ? '所选店铺下暂无尺码模板，可点击「同步尺码模板」获取'
+                      : !categoryPath
+                        ? '暂无尺码模板，可点击「同步尺码模板」获取'
+                        : '该发布类目下暂无尺码模板，可点击「同步尺码模板」获取'}
                 </div>
               </td>
             </tr>
@@ -1267,12 +1539,23 @@ export default function SizeTemplatePage() {
             <tr key={template.sizeTemplateId}>
               <td style={{ textAlign: 'left', paddingLeft: 16 }}>
                 <span className="bcp-st-name">
-                  <span className="bcp-st-name__cn">{template.templateNameCn}</span>
-                  <span className="bcp-st-name__en">{template.templateName}</span>
+                  <span className="bcp-st-name__cn">{template.templateName}</span>
+                  {template.templateNameCn && template.templateNameCn !== template.templateName
+                    ? <span className="bcp-st-name__en">{template.templateNameCn}</span>
+                    : null}
                 </span>
               </td>
               <td style={{ textAlign: 'left' }}>
                 <span className="bcp-st-id">{template.sizeTemplateId}</span>
+              </td>
+              <td style={{ textAlign: 'left' }}>
+                <span className="bcp-st-type">{shopLabel(template.shopId)}</span>
+              </td>
+              <td style={{ textAlign: 'left' }}>
+                <span className="bcp-st-type">{categoryLabel(template.catePubId)}</span>
+              </td>
+              <td style={{ textAlign: 'left' }}>
+                <span className="bcp-st-type">{resolveClass(template).classNameCn}</span>
               </td>
               <td>
                 <span className="bcp-ops">
@@ -1348,6 +1631,77 @@ export default function SizeTemplatePage() {
         </div>
       </div>
 
+      {syncOpen ? (
+        <Modal
+          title="同步尺码模板"
+          width={560}
+          onClose={() => setSyncOpen(false)}
+          footer={
+            <>
+              <button type="button" className="bcp-btn" onClick={() => setSyncOpen(false)}>取消</button>
+              <button type="button" className="bcp-btn bcp-btn--primary" disabled={syncScopeEmpty} onClick={confirmSync}>开始同步</button>
+            </>
+          }
+        >
+          <div className="bcp-st-sync-tip" data-annotation-id="size-sync-dialog">
+            同步会按所选店铺、发布类目逐个获取尺码模板，类目越多耗时越长。请选择店铺和需要同步的类目。
+          </div>
+          <div className="bcp-field">
+            <span className="bcp-field__label is-required" style={{ width: 110 }}>店铺</span>
+            <span className="bcp-field__content">
+              <span className="bcp-st-anchor" data-annotation-id="size-sync-shop">
+                <ShopSelect
+                  width={300}
+                  shops={SHOPS}
+                  groups={SHOP_GROUPS}
+                  value={syncShop ? [syncShop] : []}
+                  placeholder="请选择店铺"
+                  onChange={(next) => setSyncShop(next[0] ?? '')}
+                />
+              </span>
+            </span>
+          </div>
+          <div className="bcp-st-sync-modes">
+            <label className={`bcp-st-sync-mode${syncMode === 'custom' ? ' is-active' : ''}`}>
+              <input
+                type="radio"
+                name="bcp-sync-mode"
+                checked={syncMode === 'custom'}
+                onChange={() => setSyncMode('custom')}
+              />
+              指定类目
+            </label>
+            <label className={`bcp-st-sync-mode${syncMode === 'existing' ? ' is-active' : ''}`}>
+              <input
+                type="radio"
+                name="bcp-sync-mode"
+                checked={syncMode === 'existing'}
+                onChange={() => setSyncMode('existing')}
+              />
+              仅更新已有模板
+              <em>只按当前已有模板的发布类目同步，速度更快</em>
+            </label>
+          </div>
+          {syncMode === 'custom' ? (
+            <CategoryCascaderMulti
+              width={480}
+              options={CATEGORY_TREE}
+              values={syncCategoryIds}
+              onChange={setSyncCategoryIds}
+              placeholder="请选择需要同步的类目"
+            />
+          ) : (
+            <div className="bcp-st-sync-scope">
+              {!syncShop
+                ? '请先选择店铺'
+                : shopCategories.length > 0
+                  ? <>将同步 {shopCategories.length} 个类目：{shopCategories.map(categoryLabel).join('、')}</>
+                  : '该店铺还没有尺码模板，请改用指定类目同步或更换店铺'}
+            </div>
+          )}
+        </Modal>
+      ) : null}
+
       {copyTarget ? (
         <Modal
           title="复制尺码模板"
@@ -1361,19 +1715,43 @@ export default function SizeTemplatePage() {
           }
         >
           <div className="bcp-st-copy-info">
-            <div className="bcp-st-copy-info__row"><span>源模板</span><b>{copyTarget.templateNameCn}</b><em>{copyTarget.templateName}</em></div>
+            <div className="bcp-st-copy-info__row">
+              <span>源模板</span>
+              <b>{copyTarget.templateName}</b>
+              {copyTarget.templateNameCn ? <em>{copyTarget.templateNameCn}</em> : null}
+            </div>
             <div className="bcp-st-copy-info__row"><span>模板 ID</span><b className="bcp-st-id">{copyTarget.sizeTemplateId}</b></div>
-            <div className="bcp-st-copy-info__row"><span>尺码表类型</span><b>{resolveClass(copyTarget).classNameCn} · {resolveClass(copyTarget).seriesName}</b></div>
+            <div className="bcp-st-copy-info__row"><span>所属店铺</span><b>{shopLabel(copyTarget.shopId)}</b></div>
+            <div className="bcp-st-copy-info__row"><span>发布类目</span><b>{categoryLabel(copyTarget.catePubId)}</b></div>
+            <div className="bcp-st-copy-info__row"><span>尺码表类型</span><b>{resolveClass(copyTarget).classNameCn}</b></div>
+          </div>
+          <div className="bcp-field">
+            <span className="bcp-field__label is-required" style={{ width: 110 }}>复制到目标店铺</span>
+            <span className="bcp-field__content">
+              <span className="bcp-st-anchor" data-annotation-id="size-copy-shop">
+                <ShopSelect
+                  width={300}
+                  shops={SHOPS}
+                  groups={SHOP_GROUPS}
+                  markId={copyTarget.shopId}
+                  value={copyShop ? [copyShop] : []}
+                  placeholder="请选择店铺"
+                  onChange={(next) => setCopyShop(next[0] ?? '')}
+                />
+              </span>
+            </span>
           </div>
           <div className="bcp-field">
             <span className="bcp-field__label is-required" style={{ width: 110 }}>目标发布类目</span>
             <span className="bcp-field__content">
               <span className="bcp-st-anchor" data-annotation-id="size-copy-target">
-                <Select
+                <CategoryCascader
                   width={300}
-                  value={copyCategory}
-                  options={CATEGORIES.filter((item) => item.series === seriesOfCategory(copyTarget.catePubId))}
-                  onChange={(value) => setCopyCategory(String(value))}
+                  leafOnly
+                  placeholder="请选择目标末级类目"
+                  options={copyCategoryTree}
+                  value={pathOfCategory(copyCategory)}
+                  onChange={(path) => setCopyCategory(path ? (categoryOfPath(path) ?? '') : '')}
                 />
               </span>
             </span>
@@ -1385,7 +1763,6 @@ export default function SizeTemplatePage() {
                 <input
                   className="bcp-input"
                   style={{ width: 300 }}
-                  maxLength={128}
                   placeholder="请输入新模板名称"
                   value={copyName}
                   onChange={(e) => setCopyName(e.target.value)}
@@ -1393,7 +1770,6 @@ export default function SizeTemplatePage() {
               </span>
             </span>
           </div>
-          <div className="bcp-st-copy-hint">复制会沿用源模板的尺码表结构，新模板归属到目标发布类目。</div>
         </Modal>
       ) : null}
     </section>

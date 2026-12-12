@@ -82,6 +82,7 @@ interface ProductRow {
   state: ProductState;
   store: string;
   code: string;
+  itemCode?: string;
   price: string;
   group: string;
   claimAt: string;
@@ -176,6 +177,7 @@ const ROWS: ProductRow[] = [
     state: '已上架',
     store: 'A8HH',
     code: '1138854574',
+    itemCode: '1138854574',
     price: '42.39',
     group: '待分组',
     claimAt: '-',
@@ -196,6 +198,7 @@ const ROWS: ProductRow[] = [
     state: '已上架',
     store: 'urbanvog',
     code: '1138161425',
+    itemCode: '1138161425',
     price: '5.27',
     group: '待分组',
     claimAt: '-',
@@ -214,6 +217,7 @@ const ROWS: ProductRow[] = [
     state: '已下架',
     store: 'A8HH',
     code: '1138853631',
+    itemCode: '1138853631',
     price: '68.08',
     group: '待分组',
     claimAt: '-',
@@ -232,6 +236,7 @@ const ROWS: ProductRow[] = [
     state: '已下架',
     store: 'A8HH',
     code: '1138853614',
+    itemCode: '1138853614',
     price: '82.38',
     group: '待分组',
     claimAt: '-',
@@ -288,6 +293,7 @@ const ROWS: ProductRow[] = [
     state: '审核未通过',
     store: 'A8HH',
     code: '1127845182',
+    itemCode: '1127845182',
     price: '73.63',
     group: '蔻家',
     claimAt: '-',
@@ -305,6 +311,7 @@ const ROWS: ProductRow[] = [
     state: '内容违规',
     store: 'urbanvog',
     code: '1138191378',
+    itemCode: '1138191378',
     price: '500',
     group: '待分组',
     claimAt: '-',
@@ -829,6 +836,8 @@ function DeleteConfirmDialog({
 }) {
   const permanent = rows.every((row) => row.inRecycle);
   const multiple = rows.length > 1;
+  const listedCount = rows.filter((row) => Boolean(row.itemCode)).length;
+  const localCount = rows.length - listedCount;
   return (
     <div className="mp-modal-mask" onClick={onCancel}>
       <div className="mp-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
@@ -841,10 +850,18 @@ function DeleteConfirmDialog({
             multiple
               ? `所选 ${rows.length} 个商品位于回收站，彻底删除后，商品数据将无法恢复。`
               : '该商品位于回收站，彻底删除后，商品数据将无法恢复。'
-          ) : (
+          ) : listedCount === 0 ? (
+            multiple ? `所选 ${rows.length} 个商品删除后不可恢复。` : '该商品删除后不可恢复。'
+          ) : listedCount === rows.length ? (
             <>
               {multiple ? `所选 ${rows.length} 个商品将` : '该商品将'}
-              <strong className="mp-danger-text">同步从线上店铺删除</strong>，且操作不可逆。
+              <strong className="mp-danger-text">同步从线上店铺删除</strong>，且删除后不可恢复。
+            </>
+          ) : (
+            <>
+              所选 {rows.length} 个商品中，有 {listedCount} 个已上架成功的商品将
+              <strong className="mp-danger-text">同步从线上店铺删除</strong>，其余 {localCount}{' '}
+              个尚未上架成功的商品仅从本地删除，删除后均不可恢复。
             </>
           )}
         </div>

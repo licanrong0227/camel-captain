@@ -2,7 +2,7 @@
  * @name 基础配置-渠道定价/上新价模板/店铺模板
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AnnotationViewer } from '@axhub/annotation';
 import type {
   AnnotationDirectoryRouteNode,
@@ -110,6 +110,37 @@ function Breadcrumb({ page }: { page: string }) {
 export default function BasicConfigPages() {
   const { page: hashPage, setPage } = useHashPage(ROUTE);
   const page = ROUTE.pages.some((p) => p.id === hashPage) ? hashPage : ROUTE.defaultPageId;
+
+  // 标注层默认在弹窗遮罩（z-index 1000）下面，提到最上层保证弹窗内的标注点可见
+  useEffect(() => {
+    let stopped = false;
+    let timer: number | undefined;
+    const apply = () => {
+      const host = document.getElementById('__axhub_annotation_host__');
+      const root = host?.shadowRoot;
+      if (!root) return false;
+      if (root.querySelector('style[data-annotation-zfix]')) return true;
+      const style = document.createElement('style');
+      style.setAttribute('data-annotation-zfix', '');
+      style.textContent = '#__axhub_annotation_overlay__ { z-index: 2147483600 !important; }';
+      root.appendChild(style);
+      return true;
+    };
+    if (!apply()) {
+      timer = window.setInterval(() => {
+        if (stopped || apply()) {
+          if (timer) window.clearInterval(timer);
+        }
+      }, 200);
+    }
+    const observer = new MutationObserver(() => apply());
+    observer.observe(document.documentElement, { childList: true });
+    return () => {
+      stopped = true;
+      observer.disconnect();
+      if (timer) window.clearInterval(timer);
+    };
+  }, []);
 
   const options = useMemo<AnnotationViewerOptions>(() => ({
     showToolbar: true,

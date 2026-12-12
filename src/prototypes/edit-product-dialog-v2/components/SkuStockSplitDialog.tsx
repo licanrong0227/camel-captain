@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Minus, Pencil, Plus, X } from 'lucide-react';
 import type { SkuRow } from './SkuBatchEditDialog';
 import './../sku-stock-split.css';
@@ -121,7 +121,28 @@ export default function SkuStockSplitDialog({
     sellableRows.reduce((acc, row) => acc + (Number(splits[row.row]?.[location.id]) || 0), 0),
   );
 
-  const columns = `minmax(184px, 1.4fr) 72px repeat(${locations.length}, minmax(112px, 1fr)) 88px`;
+  const columns = `minmax(172px, 1.2fr) 64px repeat(${locations.length}, minmax(112px, 1fr)) 88px`;
+
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [stuck, setStuck] = useState({ left: false, right: false });
+
+  const syncStuck = useCallback(() => {
+    const body = bodyRef.current;
+    if (!body) return;
+    const overflow = body.scrollWidth - body.clientWidth;
+    const left = body.scrollLeft > 1;
+    const right = overflow - body.scrollLeft > 1;
+    setStuck((prev) => (prev.left === left && prev.right === right ? prev : { left, right }));
+  }, []);
+
+  useEffect(() => {
+    syncStuck();
+    const body = bodyRef.current;
+    if (!body || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(syncStuck);
+    observer.observe(body);
+    return () => observer.disconnect();
+  }, [syncStuck, locations.length, rows.length]);
 
   const apply = () => {
     const nextSplits: StockSplitMap = {};
@@ -151,7 +172,11 @@ export default function SkuStockSplitDialog({
           </button>
         </header>
 
-        <div className="ss-body">
+        <div
+          className={`ss-body${stuck.left ? ' is-stuck-left' : ''}${stuck.right ? ' is-stuck-right' : ''}`}
+          ref={bodyRef}
+          onScroll={syncStuck}
+        >
           <div className="ss-grid ss-grid--head" style={{ gridTemplateColumns: columns }}>
             <span>规格</span>
             <span>可售</span>

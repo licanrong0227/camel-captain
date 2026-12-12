@@ -11,7 +11,9 @@
 .ss-dialog {
   display: flex;
   flex-direction: column;
-  width: 720px;
+  /* 3 个备货地时刚好放得下（规格 + 可售 + 3 仓 + 备货合计），不产生横向滚动；
+     4 个及以上才需要横向滚动，此时首尾列冻结 */
+  width: min(920px, calc(100vw - 48px));
   max-width: calc(100vw - 48px);
   max-height: 78vh;
   border-radius: 10px;
@@ -65,14 +67,17 @@
 .ss-body {
   flex: 1;
   min-height: 0;
+  /* 横向滚动交给 body 本身，左右留白下放到每一行，
+     这样冻结列吸附时可以贴到容器边缘、不留缝隙 */
   overflow: auto;
-  padding: 0 20px;
+  padding: 0;
 }
 
 .ss-grid {
   display: grid;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  padding: 0 18px;
 }
 
 .ss-grid--head {
@@ -80,7 +85,6 @@
   top: 0;
   z-index: 2;
   height: 38px;
-  padding: 0 6px;
   font-size: 12px;
   font-weight: 700;
   color: #606266;
@@ -94,10 +98,56 @@
 
 .ss-grid--row {
   height: 42px;
-  padding: 0 6px;
   border-bottom: 1px solid #f2f3f5;
   font-size: 13px;
   color: #303133;
+  background: #fff;
+}
+
+/* 横向滚动时冻结首列（规格）与尾列（备货合计） */
+.ss-grid > :first-child,
+.ss-grid > :last-child {
+  position: sticky;
+  z-index: 1;
+  /* 必须铺满整行高度并有不透明底色，否则滚动时会透出后面列的输入框 */
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  background: #fff;
+}
+
+.ss-grid--head > :first-child,
+.ss-grid--head > :last-child {
+  background: #f5f7fa;
+}
+
+.ss-grid--total > :first-child,
+.ss-grid--total > :last-child {
+  background: #fafbfc;
+}
+
+.ss-grid--head > :last-child,
+.ss-grid--row > .ss-total {
+  justify-content: center;
+}
+
+.ss-grid > :first-child {
+  left: 0;
+}
+
+.ss-grid > :last-child {
+  right: 0;
+}
+
+/* 只在真的横向滚开时给冻结列加分隔线 + 轻微阴影，正常状态保持干净 */
+.ss-body.is-stuck-left .ss-grid > :first-child {
+  /* 冻结列吸到容器左边缘后补回行内留白，文字不会贴边 */
+  padding-left: 18px;
+  box-shadow: inset -1px 0 0 #ebeef5, 8px 0 10px -8px rgba(0, 0, 0, 0.18);
+}
+
+.ss-body.is-stuck-right .ss-grid > :last-child {
+  box-shadow: inset 1px 0 0 #ebeef5, -8px 0 10px -8px rgba(0, 0, 0, 0.18);
 }
 
 .ss-spec {

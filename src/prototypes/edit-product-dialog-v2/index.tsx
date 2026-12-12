@@ -12,14 +12,18 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  CircleCheck,
+  CircleX,
   Coins,
   FileText,
+  Filter,
   FolderCheck,
   GripVertical,
   Headphones,
   HelpCircle,
   Image as ImageIcon,
   ImagePlus,
+  Info,
   LayoutGrid,
   Link2,
   List,
@@ -50,10 +54,7 @@ import SpecValueEditDialog from './components/SpecValueEditDialog';
 import BatchAddSpecValueDialog, { INITIAL_SPEC_TEMPLATES, type SpecTemplate } from './components/BatchAddSpecValueDialog';
 import SkuPidEditDialog from './components/SkuPidEditDialog';
 import BatchEditSpecTextDialog, { type BatchTextPayload } from './components/BatchEditSpecTextDialog';
-import SkuStockSplitDialog, {
-  type StockBatchPatch,
-  type StockSplitMap,
-} from './components/SkuStockSplitDialog';
+import type { StockSplitMap } from './components/SkuStockSplitDialog';
 import RelateTemplateDialog from './components/RelateTemplateDialog';
 import { AnnotationViewer, setProtoDevState, useProtoDevState, type AnnotationSourceDocument } from '@axhub/annotation';
 import { ITEM_DEFS, type ComplianceItemCode, type ComplianceScenario, type ItemPreview } from './lib/compliance';
@@ -185,9 +186,9 @@ const MENU: MenuItem[] = [
   { id: 'main', label: '主图', icon: <ImageIcon size={14} />, target: 'main' },
   { id: 'promo', label: '站外推广图', icon: <ImagePlus size={14} />, target: 'promo' },
   { id: 'spec', label: '产品规格', icon: <List size={14} />, target: 'spec' },
-  { id: 'price', label: '价格 USD', icon: <Coins size={14} />, target: 'price' },
-  { id: 'custom', label: '定制商品', icon: <ShoppingBag size={14} />, target: 'custom' },
   { id: 'sales', label: '销售方案', icon: <BarChart3 size={14} />, target: 'sales' },
+  { id: 'custom', label: '定制商品', icon: <ShoppingBag size={14} />, target: 'custom' },
+  { id: 'price', label: '价格 USD', icon: <Coins size={14} />, target: 'price' },
   { id: 'service', label: '服务', icon: <Headphones size={14} />, target: 'service' },
   { id: 'weight', label: '重量/包装', icon: <Package size={14} />, target: 'weight' },
   { id: 'source', label: '货源/系统信息', icon: <Link2 size={14} />, target: 'source' },
@@ -435,7 +436,7 @@ const INITIAL_SKU_ROWS: SkuRow[] = SKU_ROWS.map((item) => ({
 }));
 
 const INITIAL_SKU_SPLITS: StockSplitMap = Object.fromEntries(
-  INITIAL_SKU_ROWS.map((row) => [row.row, { 'loc-cn': '900' }]),
+  INITIAL_SKU_ROWS.map((row) => [row.row, { 'loc-cn': row.inventory }]),
 );
 
 type SpecKey = 'color' | 'option';
@@ -578,6 +579,118 @@ function PriceSubmitButton({ onToast }: { onToast: (message: string) => void }) 
         </span>
       </button>
     </span>
+  );
+}
+
+function SkuFilterButton({
+  label,
+  values,
+  selected,
+  onChange,
+}: {
+  label: string;
+  values: string[];
+  selected: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!pos) return;
+    const closeOnOutside = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (popRef.current?.contains(target) || btnRef.current?.contains(target)) return;
+      setPos(null);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPos(null);
+    };
+    const closeOnScroll = () => setPos(null);
+    document.addEventListener('mousedown', closeOnOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    window.addEventListener('scroll', closeOnScroll, true);
+    return () => {
+      document.removeEventListener('mousedown', closeOnOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+      window.removeEventListener('scroll', closeOnScroll, true);
+    };
+  }, [pos]);
+
+  const toggle = (value: string) => {
+    onChange(selected.includes(value) ? selected.filter((item) => item !== value) : [...selected, value]);
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        ref={btnRef}
+        className={selected.length ? 'ep-sku-filter-btn is-active' : 'ep-sku-filter-btn'}
+        aria-label={`筛选${label}`}
+        aria-expanded={Boolean(pos)}
+        onClick={() => {
+          const rect = btnRef.current?.getBoundingClientRect();
+          if (!rect) return;
+          setPos(
+            pos
+              ? null
+              : { top: rect.bottom + 6, left: Math.max(8, Math.min(rect.left, window.innerWidth - 216)) },
+          );
+        }}
+      >
+        <Filter size={12} />
+        {selected.length > 0 && <span className="ep-sku-filter-btn__count">{selected.length}</span>}
+      </button>
+      {pos &&
+        createPortal(
+          <div
+            className="ep-sku-filter-pop"
+            ref={popRef}
+            style={{ top: pos.top, left: pos.left }}
+            role="dialog"
+            aria-label={`筛选${label}`}
+          >
+            <div className="ep-sku-filter-pop__head">
+              <span>筛选{label}</span>
+              <button
+                type="button"
+                className="ep-sku-filter-pop__reset"
+                disabled={selected.length === 0}
+                onClick={() => onChange([])}
+              >
+                重置
+              </button>
+            </div>
+            <div className="ep-sku-filter-pop__list">
+              {values.map((value) => (
+                <label className="ep-sku-filter-pop__item" key={value}>
+                  <input
+                    type="checkbox"
+                    checked={selected.includes(value)}
+                    onChange={() => toggle(value)}
+                  />
+                  <span>{value}</span>
+                </label>
+              ))}
+            </div>
+            <div className="ep-sku-filter-pop__foot">
+              <button type="button" className="ep-sku-filter-pop__link" onClick={() => onChange(values)}>
+                全选
+              </button>
+              <button
+                type="button"
+                className="ep-sku-filter-pop__done"
+                onClick={() => setPos(null)}
+              >
+                完成
+              </button>
+            </div>
+          </div>,
+          document.body,
+        )}
+    </>
   );
 }
 
@@ -886,6 +999,7 @@ function Stepper({
   step = 1,
   precision,
   disabled,
+  placeholder,
 }: {
   value?: string;
   unit?: string;
@@ -893,6 +1007,7 @@ function Stepper({
   step?: number;
   precision?: number;
   disabled?: boolean;
+  placeholder?: string;
 }) {
   const bump = (direction: number) => {
     if (!onChange || disabled) return;
@@ -917,6 +1032,7 @@ function Stepper({
         <input
           className="ep-stepper__input"
           value={value}
+          placeholder={placeholder}
           disabled={disabled}
           onChange={(event) => onChange(event.target.value)}
         />
@@ -987,51 +1103,6 @@ function HelpTip({
           : text}
       </span>
     </span>
-  );
-}
-
-function OversellConfirmDialog({
-  total,
-  onCancel,
-  onConfirm,
-}: {
-  total: string;
-  onCancel: () => void;
-  onConfirm: () => void;
-}) {
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onCancel();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onCancel]);
-
-  return (
-    <div
-      className="ep-confirm-mask"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onCancel();
-      }}
-    >
-      <div className="ep-confirm" role="dialog" aria-modal="true" aria-labelledby="oversell-confirm-title">
-        <h4 className="ep-confirm__title" id="oversell-confirm-title">
-          关闭允许超卖？
-        </h4>
-        <p className="ep-confirm__text">
-          关闭后可售库存会按各仓备货合计重新赋值（当前 {total} 件），SKU 库存不可再手动编辑；修改分仓备货时会自动同步可售库存。
-        </p>
-        <div className="ep-confirm__actions">
-          <button type="button" className="ep-btn ep-btn--default" onClick={onCancel}>
-            取消
-          </button>
-          <button type="button" className="ep-btn ep-btn--primary" onClick={onConfirm}>
-            确定关闭
-          </button>
-        </div>
-      </div>
-    </div>
   );
 }
 
@@ -1252,7 +1323,11 @@ export default function EditProductDialogV2() {
   const [activeMenu, setActiveMenu] = useState('status');
   const [navCollapsed, setNavCollapsed] = useState(false);
   const [shortTexts, setShortTexts] = useState(SHORT_TEXTS);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{
+    message: string;
+    target?: string;
+    type: 'error' | 'success' | 'info';
+  } | null>(null);
   const [skuRows, setSkuRows] = useState<SkuRow[]>(INITIAL_SKU_ROWS);
   const [batchField, setBatchField] = useState<SkuBatchField | null>(null);
   const [pidOpen, setPidOpen] = useState(false);
@@ -1271,16 +1346,12 @@ export default function EditProductDialogV2() {
   const [customEnabled, setCustomEnabled] = useState(false);
   const [customTypes, setCustomTypes] = useState<string[]>([]);
   const [customConfig, setCustomConfig] = useState<CustomConfig>(DEFAULT_CUSTOM_CONFIG);
-  const [stockSplitOpen, setStockSplitOpen] = useState(false);
   const [skuSplits, setSkuSplits] = useState<StockSplitMap>(INITIAL_SKU_SPLITS);
-  const [allowOversell, setAllowOversell] = useState(true);
-  const [oversellConfirmOpen, setOversellConfirmOpen] = useState(false);
-  const [locationBatch, setLocationBatch] = useState<{
-    id: string;
-    country: string;
-    seed: StockSplitMap;
-  } | null>(null);
-  const [locationBatchPatch, setLocationBatchPatch] = useState<StockBatchPatch | null>(null);
+  const [skuLocPrices, setSkuLocPrices] = useState<Record<number, Record<string, string>>>({});
+  const [skuLocCodes, setSkuLocCodes] = useState<Record<number, Record<string, string>>>({});
+  const [skuColorFilter, setSkuColorFilter] = useState<string[]>([]);
+  const [skuOptionFilter, setSkuOptionFilter] = useState<string[]>([]);
+  const [skuLocFilter, setSkuLocFilter] = useState<string[]>([]);
   const [productTags, setProductTags] = useState<Record<number, Record<SpecKey, SpecTag[]>>>({});
   const [specPicked, setSpecPicked] = useState<Record<SpecKey, string[]>>({ color: [], option: [] });
   const [specImages, setSpecImages] = useState<SpecImages>(INITIAL_SPEC_IMAGES);
@@ -1345,13 +1416,40 @@ export default function EditProductDialogV2() {
   const [aiPanelPos, setAiPanelPos] = useState({ top: 0, left: 0 });
   const aiCaretRef = useRef<HTMLButtonElement>(null);
   const toastTimer = useRef<number>();
+  const flashTimer = useRef<number>();
   const scrollRef = useRef<HTMLDivElement>(null);
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
 
-  const showToast = (message: string) => {
+  const showToast = (
+    message: string,
+    target?: string,
+    type: 'error' | 'success' | 'info' = target ? 'error' : 'info',
+  ) => {
     window.clearTimeout(toastTimer.current);
-    setToast(message);
-    toastTimer.current = window.setTimeout(() => setToast(null), 1800);
+    setToast({ message, target, type });
+    toastTimer.current = window.setTimeout(() => setToast(null), target ? 8000 : 3000);
+  };
+
+  const locateError = (targetId: string) => {
+    setToast(null);
+    setActiveMenu(targetId);
+    const reveal = () => {
+      const container = scrollRef.current;
+      const el = sectionRefs.current[targetId];
+      if (!container || !el) return;
+      const top =
+        container.scrollTop +
+        el.getBoundingClientRect().top -
+        container.getBoundingClientRect().top -
+        2;
+      container.scrollTo({ top, behavior: 'auto' });
+      window.clearTimeout(flashTimer.current);
+      el.classList.remove('is-flash');
+      void el.offsetWidth;
+      el.classList.add('is-flash');
+      flashTimer.current = window.setTimeout(() => el.classList.remove('is-flash'), 1700);
+    };
+    reveal();
   };
 
   const openBatchImage = () => {
@@ -1432,43 +1530,26 @@ export default function EditProductDialogV2() {
     setSkuRows((list) => list.map((item) => (item.row === row ? { ...item, ...patch } : item)));
   };
 
-  const physicalStockOf = (row: number) =>
-    Object.values(skuSplits[row] ?? {}).reduce((sum, value) => sum + (Number(value) || 0), 0);
-
-  const splitTotalOf = (splits: StockSplitMap, row: number) =>
-    Object.values(splits[row] ?? {}).reduce((sum, value) => sum + (Number(value) || 0), 0);
-
-  const syncSellableToPhysical = (splits: StockSplitMap) => {
-    setSkuRows((rows) => rows.map((row) => ({ ...row, inventory: String(splitTotalOf(splits, row.row)) })));
+  const setSkuLocQty = (row: number, locationId: string, raw: string) => {
+    setSkuSplits((current) => ({
+      ...current,
+      [row]: { ...(current[row] ?? {}), [locationId]: raw },
+    }));
   };
 
-  const toggleOversell = () => {
-    if (allowOversell) {
-      setOversellConfirmOpen(true);
-      return;
-    }
-    setAllowOversell(true);
+  const setSkuLocPrice = (row: number, locationId: string, raw: string) => {
+    setSkuLocPrices((current) => ({
+      ...current,
+      [row]: { ...(current[row] ?? {}), [locationId]: raw },
+    }));
   };
 
-  const confirmDisableOversell = () => {
-    setAllowOversell(false);
-    syncSellableToPhysical(skuSplits);
-    setOversellConfirmOpen(false);
+  const setSkuLocCode = (row: number, locationId: string, raw: string) => {
+    setSkuLocCodes((current) => ({
+      ...current,
+      [row]: { ...(current[row] ?? {}), [locationId]: raw },
+    }));
   };
-
-  const sellableSkuRows = useMemo(() => skuRows.filter((row) => row.saleStatus === 1), [skuRows]);
-
-  const sellableStockTotal = useMemo(
-    () => sellableSkuRows.reduce((sum, row) => sum + (Number(row.inventory) || 0), 0),
-    [sellableSkuRows],
-  );
-
-  const physicalStockTotal = useMemo(
-    () => sellableSkuRows.reduce((sum, row) => sum + physicalStockOf(row.row), 0),
-    [sellableSkuRows, skuSplits],
-  );
-
-  const stockGap = sellableStockTotal - physicalStockTotal;
 
   const leadTimeRange: [number, number] =
     stockStatus === 'stock' ? [1, 4] : stockStatus === 'incoming' ? [5, 10] : [1, 90];
@@ -1524,15 +1605,33 @@ export default function EditProductDialogV2() {
 
   const removeStockLocation = (id: string) => {
     setStockLocations((current) => current.filter((location) => location.id !== id));
-    const nextSplits = Object.fromEntries(
-      Object.entries(skuSplits).map(([row, map]) => {
-        const next = { ...map };
-        delete next[id];
-        return [row, next];
-      }),
-    ) as StockSplitMap;
-    setSkuSplits(nextSplits);
-    if (!allowOversell) syncSellableToPhysical(nextSplits);
+    setSkuSplits((current) =>
+      Object.fromEntries(
+        Object.entries(current).map(([row, map]) => {
+          const next = { ...map };
+          delete next[id];
+          return [row, next];
+        }),
+      ),
+    );
+    setSkuLocPrices((current) =>
+      Object.fromEntries(
+        Object.entries(current).map(([row, map]) => {
+          const next = { ...map };
+          delete next[id];
+          return [row, next];
+        }),
+      ),
+    );
+    setSkuLocCodes((current) =>
+      Object.fromEntries(
+        Object.entries(current).map(([row, map]) => {
+          const next = { ...map };
+          delete next[id];
+          return [row, next];
+        }),
+      ),
+    );
   };
 
   const addPriceTier = () => {
@@ -1561,33 +1660,15 @@ export default function EditProductDialogV2() {
     setCustomConfig((current) => ({ ...current, ...patch }));
   };
 
-  const openStockSplit = () => {
-    if (stockLocations.length === 0) {
-      showToast('请先添加备货所在地');
-      return;
-    }
-    setLocationBatch(null);
-    setLocationBatchPatch(null);
-    setStockSplitOpen(true);
-  };
-
-  const applyStockSplit = (splits: StockSplitMap) => {
-    setSkuSplits(splits);
-    if (!allowOversell) syncSellableToPhysical(splits);
-    setLocationBatch(null);
-    setLocationBatchPatch(null);
-    setStockSplitOpen(false);
-  };
-
-  const validateAndSave = (successMessage: string) => {
+  const validateAndPublish = (successMessage: string) => {
     if (stockStatus !== 'none') {
       if (leadTimeInvalid) {
-        showToast(`备货期需在 ${leadTimeRange[0]}–${leadTimeRange[1]} 个工作日之间`);
+        showToast(`备货期需在 ${leadTimeRange[0]}–${leadTimeRange[1]} 个工作日之间`, 'sales');
         return;
       }
       const invalid = stockLocations.find((location) => locationInvalid(location));
       if (invalid) {
-        showToast(`${invalid.country}仓的备货期需在 1–${stockLeadTimeMax(invalid.country)} 个工作日之间`);
+        showToast(`${invalid.country}仓的备货期需在 1–${stockLeadTimeMax(invalid.country)} 个工作日之间`, 'sales');
         return;
       }
     } else if (
@@ -1595,21 +1676,25 @@ export default function EditProductDialogV2() {
       maxSaleQtyNumber < 1 ||
       maxSaleQtyNumber > 10000
     ) {
-      showToast('一次最大购买数量需在 1–10000 之间');
+      showToast('一次最大购买数量需在 1–10000 之间', 'sales');
       return;
     }
     const invalidTier = priceTiers
       .slice(1)
       .find((tier, index) => Number(tier.qty) <= Number(priceTiers[index].qty));
     if (invalidTier) {
-      showToast('价格区间的购买数量需要递增');
+      showToast('价格区间的购买数量需要递增', 'sales');
       return;
     }
     if (customEnabled && customTypes.length === 0) {
-      showToast('请选择定制选项');
+      showToast('请选择定制选项', 'custom');
       return;
     }
-    showToast(successMessage);
+    if (skuRows.some((row) => !String(row.purchasePrice).trim())) {
+      showToast('有 SKU 未填写采集价/采购价，请补充后再发布', 'price');
+      return;
+    }
+    showToast(successMessage, undefined, 'success');
   };
 
   const skuSpecs = useMemo(
@@ -1643,6 +1728,13 @@ export default function EditProductDialogV2() {
     setSpecPicked((list) => ({
       ...list,
       [key]: list[key].includes(name) ? list[key].filter((item) => item !== name) : [...list[key], name],
+    }));
+  };
+
+  const toggleSpecPickAll = (key: SpecKey) => {
+    setSpecPicked((list) => ({
+      ...list,
+      [key]: list[key].length === specValueNames[key].length ? [] : [...specValueNames[key]],
     }));
   };
 
@@ -2093,7 +2185,14 @@ export default function EditProductDialogV2() {
           </span>
         )}
         <span className="ep-spec-tag-actions">
-          {picked.length > 0 && <span className="ep-spec-picked">已选 {picked.length} 个</span>}
+          {picked.length > 0 && (
+            <>
+              <span className="ep-spec-picked">已选 {picked.length} 个</span>
+              <button type="button" className="ep-spec-pickall" onClick={() => toggleSpecPickAll(key)}>
+                {picked.length === specValueNames[key].length ? '取消全选' : '全选'}
+              </button>
+            </>
+          )}
           <button type="button" className="ep-order" title="调整规格值顺序">
             <GripVertical size={13} />
             调整顺序
@@ -2395,10 +2494,72 @@ export default function EditProductDialogV2() {
     if (selectedId === id) selectProduct(products.find((item) => item.id !== id)?.id ?? 1);
   };
 
+  const tableLocations = stockStatus === 'none' ? [] : stockLocations;
+  const colorFilterOptions = [...new Set(skuRows.map((row) => row.color).filter(Boolean))];
+  const optionFilterOptions = [...new Set(skuRows.map((row) => row.option).filter(Boolean))];
+  const activeColorFilter = skuColorFilter.filter((value) => colorFilterOptions.includes(value));
+  const activeOptionFilter = skuOptionFilter.filter((value) => optionFilterOptions.includes(value));
+  const activeLocFilter = skuLocFilter.filter((value) =>
+    tableLocations.some((location) => location.country === value),
+  );
+  const viewLocations = activeLocFilter.length
+    ? tableLocations.filter((location) => activeLocFilter.includes(location.country))
+    : tableLocations;
+  const visibleSkuRows = skuRows.filter(
+    (row) =>
+      (activeColorFilter.length === 0 || activeColorFilter.includes(row.color)) &&
+      (activeOptionFilter.length === 0 || activeOptionFilter.includes(row.option)),
+  );
+  const batchSkuSpecs = skuSpecs.map((spec) => {
+    const filter = spec.key === 'color' ? activeColorFilter : activeOptionFilter;
+    return filter.length
+      ? { ...spec, values: spec.values.filter((value) => filter.includes(value)) }
+      : spec;
+  });
+  const skuTableColumns = [
+    ...(specEnabled.color || specEnabled.option ? ['72px'] : []),
+    ...(specEnabled.color ? ['130px'] : []),
+    ...(specEnabled.option ? ['120px'] : []),
+    ...(viewLocations.length ? ['84px'] : []),
+    '116px',
+    '150px',
+    '96px',
+    ...(viewLocations.length ? ['172px'] : []),
+    '130px',
+    '130px',
+    '150px',
+  ];
+  const skuTableMinWidth = skuTableColumns.reduce((sum, width) => sum + parseInt(width, 10), 0);
+  const rowPriceOf = (row: SkuRow, location?: StockLocation) =>
+    location ? skuLocPrices[row.row]?.[location.id] ?? row.retailPrice : row.retailPrice;
+  const rowCodeOf = (row: SkuRow, location?: StockLocation) =>
+    location ? skuLocCodes[row.row]?.[location.id] ?? row.skuCode : row.skuCode;
+  const buyerPriceOf = (value: string) =>
+    Number.isFinite(Number(value)) ? Number(value).toFixed(2) : '0.00';
+  const applyBatchRows = (next: SkuRow[]) => {
+    const byRow = new Map(next.map((row) => [row.row, row]));
+    setSkuRows((current) => current.map((row) => byRow.get(row.row) ?? row));
+  };
+
+  const ToastIcon = toast
+    ? { error: CircleX, success: CircleCheck, info: Info }[toast.type]
+    : Info;
+  const toastNode = toast && (
+    <div className={`ep-toast ep-toast--${toast.type}`} role="alert">
+      <ToastIcon size={16} className="ep-toast__icon" />
+      <span className="ep-toast__text">{toast.message}</span>
+      {toast.target && (
+        <button type="button" className="ep-toast__locate" onClick={() => locateError(toast.target!)}>
+          定位报错位置
+        </button>
+      )}
+    </div>
+  );
+
   if (!visible) {
     return (
       <>
-        {toast && <div className="ep-toast">{toast}</div>}
+        {toastNode}
         <div className="ep-closed">
           <span className="ep-closed__text">弹窗已关闭（原型演示）</span>
           <button type="button" className="ep-btn ep-btn--primary" onClick={() => setVisible(true)}>
@@ -2411,7 +2572,7 @@ export default function EditProductDialogV2() {
 
   return (
     <>
-      {toast && <div className="ep-toast">{toast}</div>}
+      {toastNode}
       <div className="ep-overlay">
         <div className="ep-dialog" role="dialog" aria-modal="true" aria-label="编辑产品">
           <header className="ep-dialog__header">
@@ -3320,296 +3481,27 @@ export default function EditProductDialogV2() {
                           )}
                         </Section>
 
-                        <Section
-                          title="价格 USD"
-                          count={`SKU 数量 ${skuRows.length}`}
-                          required
-                          innerRef={setSectionRef('price')}
-                          extra={
-                            <span className="ep-sku-head-actions">
-                              <button
-                                type="button"
-                                className="ep-btn ep-btn--default"
-                                onClick={() => setPidOpen(true)}
-                              >
-                                <Pencil size={12} />
-                                编辑Pid编码
-                              </button>
-                              <PriceSubmitButton onToast={showToast} />
-                            </span>
-                          }
-                        >
-                          <div className="ep-table-wrap">
-                            <div
-                              className={`ep-sku-table${specEnabled.color ? '' : ' is-no-color'}${
-                                specEnabled.option ? '' : ' is-no-option'
-                              }${!specEnabled.color && !specEnabled.option ? ' is-no-spec' : ''}`}
-                            >
-                              <div className="ep-sku-head">
-                                {(specEnabled.color || specEnabled.option) && <span>图片</span>}
-                                {specEnabled.color && <span>Color（颜色）</span>}
-                                {specEnabled.option && <span>Options</span>}
-                                <button
-                                  type="button"
-                                  className="ep-sku-head__edit"
-                                  onClick={() => setBatchField('saleStatus')}
-                                >
-                                  是否可售
-                                  <Pencil size={12} />
-                                </button>
-                                <button
-                                  type="button"
-                                  className="ep-sku-head__edit"
-                                  onClick={() => setBatchField('retailPrice')}
-                                >
-                                  实际收入
-                                  <Pencil size={12} />
-                                </button>
-                                <span className="ep-sku-head__est">
-                                  买家价格
-                                  <SkuHeadTip
-                                    label="买家价格说明"
-                                    text="若与卖家后台有差异，以卖家后台为准"
-                                  />
-                                </span>
-                                <button
-                                  type="button"
-                                  className={allowOversell ? 'ep-sku-head__edit' : 'ep-sku-head__edit is-disabled'}
-                                  onClick={() => {
-                                    if (!allowOversell) {
-                                      showToast('不允许超卖时，可售库存由备货库存自动计算');
-                                      return;
-                                    }
-                                    setBatchField('inventory');
-                                  }}
-                                >
-                                  库存
-                                  <Pencil size={12} />
-                                </button>
-                                <button
-                                  type="button"
-                                  className="ep-sku-head__edit"
-                                  onClick={() => setBatchField('packageWeight')}
-                                >
-                                  重量
-                                  <Pencil size={12} />
-                                </button>
-                                <button
-                                  type="button"
-                                  className="ep-sku-head__edit"
-                                  onClick={() => setBatchField('skuCode')}
-                                >
-                                  SKU编码
-                                  <Pencil size={12} />
-                                </button>
-                                <button
-                                  type="button"
-                                  className="ep-sku-head__edit"
-                                  data-annotation-id="purchase-price"
-                                  onClick={() => setBatchField('purchasePrice')}
-                                >
-                                  采集价/采购价
-                                  <Pencil size={12} />
-                                </button>
-                              </div>
-                              {skuRows.map((row) => (
-                                <div className="ep-sku-row" key={row.row}>
-                                  {(specEnabled.color || specEnabled.option) && (
-                                    <span className="ep-sku-img">
-                                      <img src={row.img} alt="" />
-                                    </span>
-                                  )}
-                                  {specEnabled.color && <span className="ep-sku-text">{row.color}</span>}
-                                  {specEnabled.option && <span className="ep-sku-text">{row.option}</span>}
-                                  <span className="ep-sku-cell">
-                                    <SelectBox
-                                      value={row.saleStatus === 1 ? '可销售' : '不可销售'}
-                                      className="ep-sku-select"
-                                    />
-                                  </span>
-                                  <span className="ep-sku-cell">
-                                    <Stepper
-                                      value={row.retailPrice}
-                                      step={0.01}
-                                      precision={2}
-                                      onChange={(next) => updateSku(row.row, { retailPrice: next })}
-                                    />
-                                  </span>
-                                  <span className="ep-sku-cell ep-sku-cell--readonly">
-                                    {Number.isFinite(Number(row.retailPrice))
-                                      ? Number(row.retailPrice).toFixed(2)
-                                      : '0.00'}
-                                  </span>
-                                  <span className="ep-sku-cell">
-                                    <Stepper
-                                      value={row.inventory}
-                                      step={1}
-                                      precision={0}
-                                      disabled={!allowOversell}
-                                      onChange={(next) => updateSku(row.row, { inventory: next })}
-                                    />
-                                  </span>
-                                  <span className="ep-sku-cell">
-                                    <Stepper
-                                      value={row.packageWeight}
-                                      step={0.001}
-                                      precision={3}
-                                      onChange={(next) => updateSku(row.row, { packageWeight: next })}
-                                    />
-                                  </span>
-                                  <span className="ep-sku-cell">
-                                    <input
-                                      className="ep-sku-input"
-                                      value={row.skuCode}
-                                      onChange={(event) => updateSku(row.row, { skuCode: event.target.value })}
-                                    />
-                                  </span>
-                                  <span className="ep-sku-cell">
-                                    <Stepper
-                                      value={row.purchasePrice}
-                                      step={0.01}
-                                      precision={2}
-                                      onChange={(next) => updateSku(row.row, { purchasePrice: next })}
-                                    />
-                                  </span>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        </Section>
-
-                        <Section title="定制商品" required innerRef={setSectionRef('custom')}>
-                          <div className="ep-field" data-annotation-id="custom-config">
-                            <span className="ep-field__label">是否定制商品</span>
-                            <Radio
-                              label="否"
-                              name="custom"
-                              checked={!customEnabled}
-                              onChange={() => setCustomEnabled(false)}
-                            />
-                            <Radio
-                              label="是"
-                              name="custom"
-                              checked={customEnabled}
-                              onChange={() => setCustomEnabled(true)}
-                            />
-                          </div>
-                          {customEnabled && (
-                            <div className="ep-custom-config">
+                        <Section title="销售方案" required className="ep-section--sales" innerRef={setSectionRef('sales')}>
+                            <div className="ep-sales-group">
+                              <span className="ep-sales-group__title">销售方式</span>
                               <div className="ep-stack-field">
-                                <span className="ep-field__label">定制选项</span>
-                                <div className="ep-check-group">
-                                  {CUSTOM_TYPE_OPTIONS.map((name) => (
-                                    <Checkbox
-                                      key={name}
-                                      label={name}
-                                      checked={customTypes.includes(name)}
-                                      onChange={() => toggleCustomType(name)}
-                                    />
-                                  ))}
-                                </div>
+                                <span className="ep-field__label">
+                                  <Req />销售计量单位
+                                </span>
+                                <SelectBox value="件" />
                               </div>
-                              <div className="ep-custom-fields">
-                                <div className="ep-custom-field">
-                                  <span className="ep-field__label">
-                                    <Req />备货期
-                                  </span>
-                                  <div className="ep-inline-actions">
-                                    <Stepper
-                                      value={customConfig.leadTime}
-                                      onChange={(next) => updateCustomConfig({ leadTime: next })}
-                                    />
-                                    <span className="ep-hint">个工作日（1–35）</span>
-                                  </div>
+                              <div className="ep-stack-field">
+                                <span className="ep-field__label">
+                                  <Req />销售方式
+                                </span>
+                                <div className="ep-radio-group">
+                                  <Radio label="按件卖" name="sell-mode" checked />
+                                  <Radio label="按包卖" name="sell-mode" />
                                 </div>
-                                <div className="ep-custom-field">
-                                  <span className="ep-field__label">
-                                    <Req />一次最小购买量
-                                  </span>
-                                  <Stepper
-                                    value={customConfig.minQty}
-                                    onChange={(next) => updateCustomConfig({ minQty: next })}
-                                  />
-                                </div>
-                                <div className="ep-custom-field">
-                                  <span className="ep-field__label">
-                                    <Req />一次最大购买量
-                                  </span>
-                                  <Stepper
-                                    value={customConfig.maxQty}
-                                    onChange={(next) => updateCustomConfig({ maxQty: next })}
-                                  />
-                                </div>
-                              </div>
-                              <div className="ep-table-wrap">
-                                <div className="ep-custom-simple">
-                                  <div className="ep-custom-simple__head">
-                                    <span>商品</span>
-                                    <span>销售</span>
-                                    <span>单价</span>
-                                    <span>SKU编码</span>
-                                  </div>
-                                  <div className="ep-custom-simple__row">
-                                    <span>用户定制商品</span>
-                                    <span>
-                                      <MiniSelect
-                                        value={customConfig.saleStatus === 1 ? '可销售' : '不可销售'}
-                                        options={['可销售', '不可销售']}
-                                        onChange={(next) =>
-                                          updateCustomConfig({
-                                            saleStatus: next === '可销售' ? 1 : 0,
-                                          })
-                                        }
-                                      />
-                                    </span>
-                                    <span>
-                                      <Stepper
-                                        value={customConfig.price}
-                                        step={0.01}
-                                        precision={2}
-                                        onChange={(next) => updateCustomConfig({ price: next })}
-                                      />
-                                    </span>
-                                    <span>
-                                      <input
-                                        className="ep-sku-input"
-                                        value={customConfig.skuCode}
-                                        placeholder="SKU编码"
-                                        onChange={(event) =>
-                                          updateCustomConfig({ skuCode: event.target.value })
-                                        }
-                                      />
-                                    </span>
-                                  </div>
-                                </div>
-                                <div className="ep-custom-simple__foot">
-                                  <span className="ep-muted">0/20</span>
-                                </div>
-                              </div>
-                              <span className="ep-hint">
-                                定制商品按无备货处理；选中的定制选项共用这一套交期、起订量与单价。
-                              </span>
-                            </div>
-                          )}
-                        </Section>
-
-                        <div className="ep-split" ref={setSectionRef('sales')}>
-                          <Section title="销售方案" required className="ep-section--split">
-                            <div className="ep-stack-field">
-                              <span className="ep-field__label">
-                                <Req />销售计量单位
-                              </span>
-                              <SelectBox value="件" />
-                            </div>
-                            <div className="ep-stack-field">
-                              <span className="ep-field__label">
-                                <Req />销售方式
-                              </span>
-                              <div className="ep-radio-group">
-                                <Radio label="按件卖" name="sell-mode" checked />
-                                <Radio label="按包卖" name="sell-mode" />
                               </div>
                             </div>
+                            <div className="ep-sales-group">
+                              <span className="ep-sales-group__title">备货设置</span>
                             <div className="ep-stack-field" data-annotation-id="stock-status">
                               <span className="ep-field__label">备货状态</span>
                               <div className="ep-radio-group">
@@ -3635,10 +3527,21 @@ export default function EditProductDialogV2() {
                               <span className="ep-hint">{STOCK_STATUS_HINT[stockStatus]}</span>
                             </div>
 
-                            {stockStatus !== 'none' ? (
-                              <>
-                                <div className="ep-stack-field" data-annotation-id="stock-locations">
-                                  <span className="ep-field__label">备货所在地及备货期</span>
+                            <div className="ep-sales-grid">
+                            {stockStatus !== 'none' && (
+                                <div className="ep-stack-field ep-sales-grid__full" data-annotation-id="stock-locations">
+                                  <span className="ep-field__label">
+                                    备货所在地及备货期
+                                    <span
+                                      className={
+                                        stockLocations.some((location) => locationInvalid(location))
+                                          ? 'ep-field__note is-warn'
+                                          : 'ep-field__note'
+                                      }
+                                    >
+                                      中国仓 1–4 个工作日 · 海外仓 1–3 个工作日
+                                    </span>
+                                  </span>
                                   {stockLocations.map((location, index) => (
                                     <div className="ep-loc-row" key={location.id}>
                                       <MiniSelect
@@ -3691,17 +3594,10 @@ export default function EditProductDialogV2() {
                                       )}
                                     </div>
                                   ))}
-                                  <span
-                                    className={
-                                      stockLocations.some((location) => locationInvalid(location))
-                                        ? 'ep-hint is-warn'
-                                        : 'ep-hint'
-                                    }
-                                  >
-                                    中国仓 1–4 个工作日，海外仓 1–3 个工作日
-                                  </span>
                                 </div>
+                            )}
 
+                            {stockStatus !== 'none' ? (
                                 <div className="ep-stack-field" data-annotation-id="stock-cut">
                                   <span className="ep-field__label">
                                     <Req />库存扣减方式
@@ -3721,68 +3617,6 @@ export default function EditProductDialogV2() {
                                     />
                                   </div>
                                 </div>
-
-                                <div className="ep-stack-field" data-annotation-id="product-inventory">
-                                  <div className="ep-stock-head">
-                                    <span className="ep-field__label">产品总库存</span>
-                                    <span className="ep-oversell">
-                                      <span className="ep-oversell__label">允许超卖</span>
-                                      <Switch
-                                        checked={allowOversell}
-                                        onChange={toggleOversell}
-                                        label="允许超卖"
-                                      />
-                                      <HelpTip
-                                        align="right"
-                                        text="允许超卖：可售库存和备货库存可以不一致，超出备货的部分需自行备货/调拨。不允许超卖：可售库存锁定为各仓备货合计，SKU 库存不可编辑。"
-                                        sections={[
-                                          '允许超卖：可售库存和备货库存可以不一致，超出备货的部分需自行备货/调拨。',
-                                          '不允许超卖：可售库存锁定为各仓备货合计，SKU 库存不可编辑。',
-                                        ]}
-                                      />
-                                    </span>
-                                  </div>
-                                  <div className="ep-inline-actions ep-stock-metrics">
-                                    <span className="ep-stock-metric">
-                                      <span className="ep-stock-metric__label">可售</span>
-                                      <span className="ep-total-value">
-                                        {sellableStockTotal.toLocaleString('en-US')}
-                                      </span>
-                                    </span>
-                                    <span className="ep-stock-metric">
-                                      <span className="ep-stock-metric__label">备货</span>
-                                      <span className="ep-total-value">
-                                        {physicalStockTotal.toLocaleString('en-US')}
-                                      </span>
-                                    </span>
-                                    <button
-                                      type="button"
-                                      className="ep-link"
-                                      data-annotation-id="sku-split"
-                                      onClick={openStockSplit}
-                                    >
-                                      分仓库存
-                                    </button>
-                                  </div>
-                                  <span className="ep-hint">
-                                    {allowOversell
-                                      ? '可售 = 可售 SKU 库存合计；备货 = 各仓实物合计'
-                                      : '不允许超卖：可售库存 = 各仓备货合计，SKU 库存不可编辑'}
-                                  </span>
-                                  {allowOversell && stockGap > 0 ? (
-                                    <span className="ep-hint is-alert">
-                                      可售比备货多 {stockGap.toLocaleString('en-US')} 件，超出部分需自行备货/调拨
-                                    </span>
-                                  ) : (
-                                    allowOversell &&
-                                    stockGap < 0 && (
-                                      <span className="ep-hint">
-                                        备货比可售多 {Math.abs(stockGap).toLocaleString('en-US')} 件
-                                      </span>
-                                    )
-                                  )}
-                                </div>
-                              </>
                             ) : (
                               <div className="ep-stack-field">
                                 <span className="ep-field__label">
@@ -3810,7 +3644,11 @@ export default function EditProductDialogV2() {
                                 {LEAD_TIME_HINT[stockStatus]}
                               </span>
                             </div>
+                            </div>
+                            </div>
 
+                            <div className="ep-sales-group">
+                              <span className="ep-sales-group__title">价格与有效期</span>
                             <div className="ep-stack-field" data-annotation-id="price-tiers">
                               <span className="ep-field__label">价格区间</span>
                               {priceTiers.map((tier, index) => (
@@ -3862,8 +3700,372 @@ export default function EditProductDialogV2() {
                               <span className="ep-field__label">有效期</span>
                               <SelectBox placeholder="请选择" />
                             </div>
+                            </div>
                           </Section>
 
+                        <Section title="定制商品" required innerRef={setSectionRef('custom')}>
+                          <div className="ep-field" data-annotation-id="custom-config">
+                            <span className="ep-field__label">是否定制商品</span>
+                            <Radio
+                              label="否"
+                              name="custom"
+                              checked={!customEnabled}
+                              onChange={() => setCustomEnabled(false)}
+                            />
+                            <Radio
+                              label="是"
+                              name="custom"
+                              checked={customEnabled}
+                              onChange={() => setCustomEnabled(true)}
+                            />
+                          </div>
+                          {customEnabled && (
+                            <div className="ep-custom-config">
+                              <div className="ep-custom-line">
+                                <span className="ep-custom-line__label">
+                                  <Req />定制选项
+                                </span>
+                                <div className="ep-check-group">
+                                  {CUSTOM_TYPE_OPTIONS.map((name) => (
+                                    <Checkbox
+                                      key={name}
+                                      label={name}
+                                      checked={customTypes.includes(name)}
+                                      onChange={() => toggleCustomType(name)}
+                                    />
+                                  ))}
+                                </div>
+                              </div>
+                              <div className="ep-custom-line">
+                                <span className="ep-custom-line__label">
+                                  <Req />定制商品备货期
+                                </span>
+                                <Stepper
+                                  value={customConfig.leadTime}
+                                  onChange={(next) => updateCustomConfig({ leadTime: next })}
+                                />
+                                <span className="ep-custom-line__unit">个工作日（1–35）</span>
+                                <span className="ep-custom-line__label ep-custom-line__label--gap">
+                                  <Req />客户单次购买量
+                                </span>
+                                <Stepper
+                                  value={customConfig.minQty}
+                                  onChange={(next) => updateCustomConfig({ minQty: next })}
+                                />
+                                <span className="ep-custom-line__unit">–</span>
+                                <Stepper
+                                  value={customConfig.maxQty}
+                                  onChange={(next) => updateCustomConfig({ maxQty: next })}
+                                />
+                                <span className="ep-custom-line__unit">件</span>
+                              </div>
+                            </div>
+                          )}
+                        </Section>
+
+                        <Section
+                          title="价格 USD"
+                          count={`SKU 数量 ${visibleSkuRows.length}`}
+                          required
+                          innerRef={setSectionRef('price')}
+                          extra={
+                            <span className="ep-sku-head-actions">
+                              <button
+                                type="button"
+                                className="ep-btn ep-btn--default"
+                                onClick={() => setPidOpen(true)}
+                              >
+                                <Pencil size={12} />
+                                编辑Pid编码
+                              </button>
+                              <PriceSubmitButton onToast={showToast} />
+                            </span>
+                          }
+                        >
+                          <div className="ep-table-wrap">
+                            <table className="ep-sku-table" style={{ minWidth: skuTableMinWidth }}>
+                              <colgroup>
+                                {skuTableColumns.map((width, index) => (
+                                  <col key={index} style={{ width }} />
+                                ))}
+                              </colgroup>
+                              <thead>
+                                <tr className="ep-sku-head">
+                                  {(specEnabled.color || specEnabled.option) && <th>图片</th>}
+                                  {specEnabled.color && (
+                                    <th>
+                                      <span className="ep-sku-head__est">
+                                        Color（颜色）
+                                        <SkuFilterButton
+                                          label="颜色"
+                                          values={colorFilterOptions}
+                                          selected={activeColorFilter}
+                                          onChange={setSkuColorFilter}
+                                        />
+                                      </span>
+                                    </th>
+                                  )}
+                                  {specEnabled.option && (
+                                    <th>
+                                      <span className="ep-sku-head__est">
+                                        Options
+                                        <SkuFilterButton
+                                          label="规格"
+                                          values={optionFilterOptions}
+                                          selected={activeOptionFilter}
+                                          onChange={setSkuOptionFilter}
+                                        />
+                                      </span>
+                                    </th>
+                                  )}
+                                  {viewLocations.length > 0 && (
+                                    <th>
+                                      <span className="ep-sku-head__est">
+                                        备货地
+                                        <SkuFilterButton
+                                          label="备货地"
+                                          values={tableLocations.map((location) => location.country)}
+                                          selected={activeLocFilter}
+                                          onChange={setSkuLocFilter}
+                                        />
+                                      </span>
+                                    </th>
+                                  )}
+                                  <th>
+                                    <button
+                                      type="button"
+                                      className="ep-sku-head__edit"
+                                      onClick={() => setBatchField('saleStatus')}
+                                    >
+                                      销售状态
+                                      <Pencil size={12} />
+                                    </button>
+                                  </th>
+                                  <th>
+                                    <button
+                                      type="button"
+                                      className="ep-sku-head__edit"
+                                      onClick={() => setBatchField('retailPrice')}
+                                    >
+                                      实际收入（USD）
+                                      <Pencil size={12} />
+                                    </button>
+                                  </th>
+                                  <th>
+                                    <span className="ep-sku-head__est">
+                                      买家价格
+                                      <SkuHeadTip
+                                        label="买家价格说明"
+                                        text="若与卖家后台有差异，以卖家后台为准"
+                                      />
+                                    </span>
+                                  </th>
+                                  {viewLocations.length > 0 && (
+                                    <th>备货数量</th>
+                                  )}
+                                  <th>
+                                    <button
+                                      type="button"
+                                      className="ep-sku-head__edit"
+                                      onClick={() => setBatchField('skuCode')}
+                                    >
+                                      SKU编码
+                                      <Pencil size={12} />
+                                    </button>
+                                  </th>
+                                  <th>
+                                    <button
+                                      type="button"
+                                      className="ep-sku-head__edit"
+                                      onClick={() => setBatchField('packageWeight')}
+                                    >
+                                      重量
+                                      <Pencil size={12} />
+                                    </button>
+                                  </th>
+                                  <th>
+                                    <button
+                                      type="button"
+                                      className="ep-sku-head__edit"
+                                      data-annotation-id="purchase-price"
+                                      onClick={() => setBatchField('purchasePrice')}
+                                    >
+                                      采集价/采购价（RMB）
+                                      <Pencil size={12} />
+                                    </button>
+                                  </th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {visibleSkuRows.length === 0 && (
+                                  <tr className="ep-sku-row">
+                                    <td className="ep-sku-empty" colSpan={skuTableColumns.length}>
+                                      没有符合筛选条件的 SKU
+                                    </td>
+                                  </tr>
+                                )}
+                                {visibleSkuRows.map((row) => {
+                                  const locs: Array<StockLocation | null> = viewLocations.length
+                                    ? viewLocations
+                                    : [null];
+                                  return (
+                                    <React.Fragment key={row.row}>
+                                      {locs.map((location, index) => (
+                                        <tr
+                                          className={index === 0 ? 'ep-sku-row' : 'ep-sku-row is-cont'}
+                                          key={`${row.row}-${location?.id ?? 'base'}`}
+                                        >
+                                          {index === 0 && (specEnabled.color || specEnabled.option) && (
+                                            <td className="ep-sku-img-cell" rowSpan={locs.length}>
+                                              <span className="ep-sku-img">
+                                                <img src={row.img} alt="" />
+                                              </span>
+                                            </td>
+                                          )}
+                                          {index === 0 && specEnabled.color && (
+                                            <td className="ep-sku-text" rowSpan={locs.length}>
+                                              {row.color}
+                                            </td>
+                                          )}
+                                          {index === 0 && specEnabled.option && (
+                                            <td className="ep-sku-text" rowSpan={locs.length}>
+                                              {row.option}
+                                            </td>
+                                          )}
+                                          {location && (
+                                            <td className="ep-sku-locname">{location.country}</td>
+                                          )}
+                                          <td>
+                                            <SelectBox
+                                              value={row.saleStatus === 1 ? '可销售' : '不可销售'}
+                                              className="ep-sku-select"
+                                            />
+                                          </td>
+                                          <td>
+                                            <Stepper
+                                              value={rowPriceOf(row, location ?? undefined)}
+                                              step={0.01}
+                                              precision={2}
+                                              onChange={(next) =>
+                                                location
+                                                  ? setSkuLocPrice(row.row, location.id, next)
+                                                  : updateSku(row.row, { retailPrice: next })
+                                              }
+                                            />
+                                          </td>
+                                          <td className="ep-sku-cell--readonly">
+                                            {buyerPriceOf(rowPriceOf(row, location ?? undefined))}
+                                          </td>
+                                          {location && (
+                                            <td>
+                                              <Stepper
+                                                value={skuSplits[row.row]?.[location.id] ?? '0'}
+                                                step={1}
+                                                precision={0}
+                                                onChange={(next) => setSkuLocQty(row.row, location.id, next)}
+                                              />
+                                            </td>
+                                          )}
+                                          <td>
+                                            <input
+                                              className="ep-sku-input"
+                                              value={rowCodeOf(row, location ?? undefined)}
+                                              onChange={(event) =>
+                                                location
+                                                  ? setSkuLocCode(row.row, location.id, event.target.value)
+                                                  : updateSku(row.row, { skuCode: event.target.value })
+                                              }
+                                            />
+                                          </td>
+                                          {index === 0 && (
+                                            <td rowSpan={locs.length}>
+                                              <Stepper
+                                                value={row.packageWeight}
+                                                step={0.001}
+                                                precision={3}
+                                                onChange={(next) => updateSku(row.row, { packageWeight: next })}
+                                              />
+                                            </td>
+                                          )}
+                                          {index === 0 && (
+                                            <td rowSpan={locs.length}>
+                                              <Stepper
+                                                value={row.purchasePrice}
+                                                step={0.01}
+                                                precision={2}
+                                                onChange={(next) => updateSku(row.row, { purchasePrice: next })}
+                                              />
+                                            </td>
+                                          )}
+                                        </tr>
+                                      ))}
+                                    </React.Fragment>
+                                  );
+                                })}
+                                {customEnabled && visibleSkuRows.length > 0 && (
+                                  <tr className="ep-sku-row ep-sku-row--custom">
+                                    {(specEnabled.color || specEnabled.option) && (
+                                      <td
+                                        className="ep-sku-custom-label"
+                                        colSpan={
+                                          (specEnabled.color || specEnabled.option ? 1 : 0) +
+                                          (specEnabled.color ? 1 : 0) +
+                                          (specEnabled.option ? 1 : 0)
+                                        }
+                                      >
+                                        <span className="ep-sku-custom-tag">客户定制商品</span>
+                                      </td>
+                                    )}
+                                    {viewLocations.length > 0 && (
+                                      <td className="ep-sku-cell--readonly">-</td>
+                                    )}
+                                    <td>
+                                      {!(specEnabled.color || specEnabled.option) && (
+                                        <span className="ep-sku-custom-tag">客户定制商品</span>
+                                      )}
+                                      <MiniSelect
+                                        value={customConfig.saleStatus === 1 ? '可销售' : '不可销售'}
+                                        options={['可销售', '不可销售']}
+                                        className="ep-sku-select"
+                                        onChange={(next) =>
+                                          updateCustomConfig({ saleStatus: next === '可销售' ? 1 : 0 })
+                                        }
+                                      />
+                                    </td>
+                                    <td>
+                                      <Stepper
+                                        value={customConfig.price}
+                                        step={0.01}
+                                        precision={2}
+                                        onChange={(next) => updateCustomConfig({ price: next })}
+                                      />
+                                    </td>
+                                    <td className="ep-sku-cell--readonly">
+                                      {buyerPriceOf(customConfig.price)}
+                                    </td>
+                                    {viewLocations.length > 0 && (
+                                      <td className="ep-sku-cell--readonly">-</td>
+                                    )}
+                                    <td>
+                                      <input
+                                        className="ep-sku-input"
+                                        value={customConfig.skuCode}
+                                        placeholder="SKU编码"
+                                        onChange={(event) =>
+                                          updateCustomConfig({ skuCode: event.target.value })
+                                        }
+                                      />
+                                    </td>
+                                    <td className="ep-sku-cell--readonly">-</td>
+                                    <td className="ep-sku-cell--readonly">-</td>
+                                  </tr>
+                                )}
+                              </tbody>
+                            </table>
+                          </div>
+                        </Section>
+
+                        <div className="ep-split">
                           <Section title="服务" className="ep-section--split" innerRef={setSectionRef('service')}>
                             <div className="ep-stack-field">
                               <span className="ep-field__label">商品分级管理</span>
@@ -3892,10 +4094,8 @@ export default function EditProductDialogV2() {
                               同步
                             </button>
                           </Section>
-                        </div>
 
-                        <div className="ep-split" ref={setSectionRef('weight')}>
-                          <Section title="重量/包装" required className="ep-section--split">
+                          <Section title="重量/包装" required className="ep-section--split" innerRef={setSectionRef('weight')}>
                             <div className="ep-stack-field">
                               <span className="ep-field__label">包装后重量</span>
                               <div className="ep-weight-line">
@@ -3967,13 +4167,13 @@ export default function EditProductDialogV2() {
                               <span className="ep-hint">高 CM</span>
                             </div>
                           </Section>
+                        </div>
 
-                          <Section
-                            title="货源/系统信息"
-                            count="1/20"
-                            className="ep-section--split"
-                            innerRef={setSectionRef('source')}
-                          >
+                        <Section
+                          title="货源/系统信息"
+                          count="1/20"
+                          innerRef={setSectionRef('source')}
+                        >
                             <div className="ep-stack-field">
                               <span className="ep-field__label">货源1</span>
                               <div className="ep-inline-actions">
@@ -3998,7 +4198,6 @@ export default function EditProductDialogV2() {
                               </button>
                             </div>
                           </Section>
-                        </div>
                       </div>
                     </div>
                   </div>
@@ -4099,14 +4298,14 @@ export default function EditProductDialogV2() {
               <button
                 type="button"
                 className="ep-btn ep-btn--primary ep-btn--lg"
-                onClick={() => validateAndSave('保存成功')}
+                onClick={() => showToast('保存成功', undefined, 'success')}
               >
                 保存
               </button>
               <button
                 type="button"
                 className="ep-btn ep-btn--primary ep-btn--lg"
-                onClick={() => validateAndSave('已保存并发布')}
+                onClick={() => validateAndPublish('已保存并发布')}
               >
                 保存并发布
               </button>
@@ -4193,69 +4392,20 @@ export default function EditProductDialogV2() {
       {batchField && (
         <SkuBatchEditDialog
           field={batchField}
-          rows={skuRows}
-          specs={skuSpecs}
+          rows={visibleSkuRows}
+          specs={batchSkuSpecs}
           onClose={() => setBatchField(null)}
-          onApply={setSkuRows}
+          onApply={applyBatchRows}
           onToast={showToast}
         />
       )}
       {pidOpen && (
         <SkuPidEditDialog
-          rows={skuRows}
-          specs={skuSpecs}
+          rows={visibleSkuRows}
+          specs={batchSkuSpecs}
           onClose={() => setPidOpen(false)}
-          onApply={setSkuRows}
+          onApply={applyBatchRows}
           onToast={showToast}
-        />
-      )}
-      {stockSplitOpen && (
-        <SkuStockSplitDialog
-          rows={skuRows}
-          locations={stockLocations.map((location) => ({ id: location.id, country: location.country }))}
-          value={skuSplits}
-          onClose={() => {
-            setStockSplitOpen(false);
-            setLocationBatch(null);
-            setLocationBatchPatch(null);
-          }}
-          onApply={applyStockSplit}
-          onToast={showToast}
-          onRequestBatch={(locationId, currentSplits) => {
-            const location = stockLocations.find((item) => item.id === locationId);
-            if (!location) return;
-            setLocationBatch({ id: location.id, country: location.country, seed: currentSplits });
-          }}
-          batchPatch={locationBatchPatch}
-        />
-      )}
-      {locationBatch && (
-        <SkuBatchEditDialog
-          field="inventory"
-          title={`批量修改${locationBatch.country}仓备货库存`}
-          overlayClassName="sbe-mask--front"
-          rows={skuRows.map((row) => ({
-            ...row,
-            inventory: String(locationBatch.seed[row.row]?.[locationBatch.id] ?? '0'),
-          }))}
-          specs={skuSpecs}
-          onClose={() => setLocationBatch(null)}
-          onApply={(next) => {
-            const values: Record<number, string> = {};
-            next.forEach((row) => {
-              values[row.row] = row.inventory;
-            });
-            setLocationBatchPatch({ token: Date.now(), locationId: locationBatch.id, values });
-            setLocationBatch(null);
-          }}
-          onToast={showToast}
-        />
-      )}
-      {oversellConfirmOpen && (
-        <OversellConfirmDialog
-          total={physicalStockTotal.toLocaleString('en-US')}
-          onCancel={() => setOversellConfirmOpen(false)}
-          onConfirm={confirmDisableOversell}
         />
       )}
       {relateOpen && (
