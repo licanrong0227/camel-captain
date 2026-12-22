@@ -18,6 +18,7 @@ import main1 from '../assets/main-1.jpg';
 import main2 from '../assets/main-2.jpg';
 import detail1 from '../assets/detail-1.jpg';
 import detail2 from '../assets/detail-2.jpg';
+import CreditTip from './CreditTip';
 
 const IMAGE_SRC: Record<ComplianceImageKey, string> = {
   main1,
@@ -28,6 +29,7 @@ const IMAGE_SRC: Record<ComplianceImageKey, string> = {
 
 interface DialogProps {
   open: boolean;
+  checking?: boolean;
   items: ComplianceItemRun[];
   itemPreviews: Partial<Record<ComplianceItemCode, ItemPreview>>;
   conclusionPreview?: 'pass' | 'issue';
@@ -39,6 +41,7 @@ interface DialogProps {
 
 export default function ComplianceDialog({
   open,
+  checking = false,
   items,
   itemPreviews,
   conclusionPreview,
@@ -71,15 +74,25 @@ export default function ComplianceDialog({
     return () => document.removeEventListener('keydown', onKey);
   }, [open, feedbackTarget, onClose]);
 
-  if (!open || items.length === 0) return null;
+  if (!open || (!checking && items.length === 0)) return null;
 
-  const viewItems = items.map((item) => {
-    const preview = itemPreviews[item.code];
+  const listItems: ComplianceItemRun[] = checking
+    ? ITEM_DEFS.map((def) => ({
+        code: def.code,
+        outcome: { status: 'pass', conclusion: '' },
+        at: 0,
+        history: [],
+        feedback: {},
+      }))
+    : items;
+  const viewItems = listItems.map((item) => {
+    const preview = checking ? undefined : itemPreviews[item.code];
     return preview ? { ...item, outcome: getPreviewOutcome(item.code, preview) } : item;
   });
   const baseSummary = summarize(viewItems);
-  const summary =
-    conclusionPreview === 'pass'
+  const summary = checking
+    ? baseSummary
+    : conclusionPreview === 'pass'
       ? { level: 'pass' as const, text: '全部检测通过', counts: baseSummary.counts }
       : conclusionPreview === 'issue'
         ? { level: 'issue' as const, text: '未通过：1 项违规、1 项疑似违规、1 项检测失败', counts: baseSummary.counts }
@@ -109,26 +122,45 @@ export default function ComplianceDialog({
         </header>
 
         <div className="ep-c-body">
-          <div
-            className={`ep-c-conclusion ep-c-conclusion--${summary.level}`}
-            data-annotation-id="compliance-conclusion"
-          >
-            {summary.level === 'pass' ? <Check size={14} /> : <span className="ep-c-conclusion__dot" />}
-            <span className="ep-c-conclusion__text">{summary.text}</span>
-            <span className="ep-c-conclusion__counts">共 {items.length} 项检测</span>
-          </div>
+          {checking ? (
+            <div
+              className="ep-c-conclusion ep-c-conclusion--checking"
+              data-annotation-id="compliance-conclusion"
+            >
+              <span className="ep-c-spin" aria-hidden="true">
+                {Array.from({ length: 12 }).map((_, index) => (
+                  <span
+                    key={index}
+                    style={{ transform: `rotate(${index * 30}deg)`, animationDelay: `${index * 0.083}s` }}
+                  />
+                ))}
+              </span>
+              <span className="ep-c-conclusion__text">正在检测，请稍候…</span>
+              <span className="ep-c-conclusion__counts">共 {listItems.length} 项检测</span>
+            </div>
+          ) : (
+            <div
+              className={`ep-c-conclusion ep-c-conclusion--${summary.level}`}
+              data-annotation-id="compliance-conclusion"
+            >
+              {summary.level === 'pass' ? <Check size={14} /> : <span className="ep-c-conclusion__dot" />}
+              <span className="ep-c-conclusion__text">{summary.text}</span>
+              <span className="ep-c-conclusion__counts">共 {listItems.length} 项检测</span>
+            </div>
+          )}
 
           {ITEM_DEFS.map((def) => {
             const item = viewItems.find((run) => run.code === def.code);
             if (!item) return null;
-            const preview = itemPreviews[def.code];
+            const preview = checking ? undefined : itemPreviews[def.code];
             return (
               <ItemCard
                 key={def.code}
                 def={def}
                 item={item}
+                checking={checking}
                 previewMode={Boolean(preview)}
-                retrying={retryingCode === def.code}
+                retrying={checking || retryingCode === def.code}
                 feedbackMap={item.feedback}
                 onRetry={() => onRetry(def.code)}
                 onOpenFeedback={(index) => setFeedbackTarget({ code: def.code, name: def.name, index })}
@@ -184,6 +216,7 @@ function highlightWords(text: string, words?: string[]) {
 interface ItemCardProps {
   def: ComplianceItemDef;
   item: ComplianceItemRun;
+  checking: boolean;
   previewMode: boolean;
   retrying: boolean;
   feedbackMap: Record<string, ComplianceFeedback>;
@@ -195,6 +228,7 @@ interface ItemCardProps {
 function ItemCard({
   def,
   item,
+  checking,
   previewMode,
   retrying,
   feedbackMap,
@@ -204,11 +238,9 @@ function ItemCard({
 }: ItemCardProps) {
   const [pickedRound, setPickedRound] = useState<number | null>(null);
   const [manualToggle, setManualToggle] = useState<boolean | null>(null);
-  const [costTip, setCostTip] = useState<{ right: number; bottom: number } | null>(null);
   const [recordsOpen, setRecordsOpen] = useState(false);
   const [recordsPos, setRecordsPos] = useState({ left: 0, top: 0 });
   const [previewImage, setPreviewImage] = useState<string | null>(null);
-  const helpRef = useRef<HTMLSpanElement>(null);
   const recordsBtnRef = useRef<HTMLButtonElement>(null);
   const recordsListRef = useRef<HTMLDivElement>(null);
 
@@ -250,18 +282,12 @@ function ItemCard({
     return () => document.removeEventListener('mousedown', onDown);
   }, [recordsOpen]);
 
-  const showCostTip = () => {
-    const rect = helpRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    setCostTip({ right: window.innerWidth - rect.right + 2, bottom: window.innerHeight - rect.top + 8 });
-  };
-
   const toggleRecords = () => {
     if (!recordsOpen) {
       const rect = recordsBtnRef.current?.getBoundingClientRect();
       if (rect) {
         setRecordsPos({
-          left: Math.min(rect.left, window.innerWidth - 196),
+          left: Math.min(rect.left, window.innerWidth - 212),
           top: Math.min(rect.bottom + 6, window.innerHeight - 220),
         });
       }
@@ -278,32 +304,23 @@ function ItemCard({
   const historyRounds = history.map((round, index) => ({ index, at: round.at })).reverse();
 
   const retryAction = canRetry ? (
-    <button type="button" className="ep-c-btn-mini ep-c-records__retry" onClick={onRetry}>
-      <RefreshCw size={12} />
-      重新检测
-      <span
-        className="ep-c-help"
-        role="img"
-        aria-label="单项算力说明"
-        ref={helpRef}
-        onMouseEnter={showCostTip}
-        onMouseLeave={() => setCostTip(null)}
-        onClick={(event) => event.stopPropagation()}
-      >
-        <HelpCircle size={12} />
-        {costTip && (
-          <span
-            className="ep-c-tip ep-c-tip--fixed"
-            role="tooltip"
-            style={{ right: costTip.right, bottom: costTip.bottom }}
-          >
-            单项检测消耗xx算力
-            <br />
-            每检测一张图片额外消耗xx算力
-          </span>
-        )}
-      </span>
-    </button>
+    <CreditTip
+      costText={
+        <>
+          单项检测消耗xx算力
+          <br />
+          每检测一张图片额外消耗xx算力
+        </>
+      }
+    >
+      <button type="button" className="ep-c-btn-mini ep-c-records__retry" onClick={onRetry}>
+        <RefreshCw size={12} />
+        重新检测
+        <span className="ep-c-help" aria-hidden="true">
+          <HelpCircle size={12} />
+        </span>
+      </button>
+    </CreditTip>
   ) : null;
 
   return (
@@ -322,26 +339,28 @@ function ItemCard({
             </span>
           )}
         </div>
-        <div
-          className="ep-c-item__actions"
-          data-annotation-id={def.code === 'ipr' ? 'compliance-item-actions' : undefined}
-        >
-          {interactive && status !== 'fail' && (
-            <button
-              type="button"
-              className={`ep-c-miss-btn${missFeedback ? ' is-active' : ''}`}
-              title={missFeedback ? '已反馈漏报，点击修改' : '反馈漏报'}
-              onClick={onOpenMiss}
-            >
-              <ThumbsDown size={12} />
-              漏报
+        {!checking && (
+          <div
+            className="ep-c-item__actions"
+            data-annotation-id={def.code === 'ipr' ? 'compliance-item-actions' : undefined}
+          >
+            {interactive && status !== 'fail' && (
+              <button
+                type="button"
+                className={`ep-c-miss-btn${missFeedback ? ' is-active' : ''}`}
+                title={missFeedback ? '已反馈漏报，点击修改' : '反馈漏报'}
+                onClick={onOpenMiss}
+              >
+                <ThumbsDown size={12} />
+                漏报
+              </button>
+            )}
+            <button type="button" className="ep-c-link ep-c-toggle" onClick={() => setManualToggle(!expanded)}>
+              {expanded ? '收起' : '展开'}
+              <ChevronDown size={12} className={expanded ? 'is-up' : undefined} />
             </button>
-          )}
-          <button type="button" className="ep-c-link ep-c-toggle" onClick={() => setManualToggle(!expanded)}>
-            {expanded ? '收起' : '展开'}
-            <ChevronDown size={12} className={expanded ? 'is-up' : undefined} />
-          </button>
-        </div>
+          </div>
+        )}
       </header>
 
       {history.length > 0 && expanded && (

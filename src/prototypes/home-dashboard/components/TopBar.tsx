@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import {
   Activity,
   AlertCircle,
-  AlignJustify,
   Archive,
   Bell,
   BellRing,
@@ -13,7 +12,6 @@ import {
   CheckSquare,
   CircleHelp,
   Compass,
-  Crown,
   FileText,
   GitBranch,
   Heart,
@@ -40,7 +38,8 @@ import {
 } from 'lucide-react';
 import navJson from '../data/nav.json';
 import logo from '../assets/logo.png';
-import avatar from '../assets/avatar.png';
+import avatar from '../assets/avatar-alice.png';
+import vipDiamond from '../assets/vip-diamond.png';
 
 type NavNode = { title: string; path: string; icon: string; children: NavNode[] };
 
@@ -108,9 +107,7 @@ export function TopBar({ homeActive, onHome, onStoreBoard }: { homeActive: boole
     <header className="hd-navbar">
       <div className="hd-logo-area">
         <img className="hd-logo" src={logo} alt="logo" />
-        <span className="hd-logo-subtitle">智慧运营中台</span>
       </div>
-      <div className="hd-nav-divider">|</div>
       <nav className="hd-top-nav">
         <span className={`hd-nav-item${homeActive ? ' is-active' : ''}`} onClick={onHome}>首页</span>
         {NAV.map((menu) => (
@@ -154,48 +151,71 @@ export function TopBar({ homeActive, onHome, onStoreBoard }: { homeActive: boole
       </nav>
 
       <div className="hd-tools">
-        <div className="hd-tool" title="切换主题" onClick={() => setPopover(popover === 'theme' ? null : 'theme')}>
-          <Sun size={18} />
-          {popover === 'theme' ? (
-            <div className="hd-popover hd-theme-menu" onClick={(event) => event.stopPropagation()}>
-              {[
-                { label: '沙漠黄', color: '#f9b739' },
-                { label: '商务蓝', color: '#2c7bfc' },
-                { label: '日落橙', color: '#ff781f' },
-              ].map((item) => (
-                <div
-                  className="hd-theme-item"
-                  key={item.label}
-                  onClick={() => {
-                    setTheme(item.label);
-                    setPopover(null);
-                  }}
-                >
-                  <span className="hd-theme-dot" style={{ background: item.color }} />
-                  <span>{item.label}</span>
-                  {theme === item.label ? <Check size={14} className="hd-theme-check" /> : null}
-                </div>
-              ))}
-            </div>
-          ) : null}
+        <div className="hd-task-btn" title="任务管理器">
+          <svg className="hd-task-icon" width="17" height="17" viewBox="0 0 17 17" fill="none" aria-hidden="true">
+            <circle cx="4" cy="4" r="3.1" stroke="currentColor" strokeWidth="1.8" />
+            <circle cx="13" cy="4" r="3.1" stroke="currentColor" strokeWidth="1.8" />
+            <circle cx="4" cy="13" r="3.1" stroke="currentColor" strokeWidth="1.8" />
+            <circle cx="13" cy="13" r="3.1" stroke="currentColor" strokeWidth="1.8" />
+          </svg>
+          <span>任务管理器</span>
         </div>
-        <div className="hd-tool is-optional" title="菜单"><AlignJustify size={18} /></div>
-        <div className="hd-tool is-optional" title="帮助中心"><CircleHelp size={18} /></div>
-        <div className="hd-tool" title="消息通知" onClick={() => setPopover(popover === 'message' ? null : 'message')}>
-          <Bell size={18} />
-          {popover === 'message' ? (
-            <div className="hd-popover hd-message-panel" onClick={(event) => event.stopPropagation()}>
-              <div className="hd-message-head">消息通知</div>
-              <div className="hd-message-body">暂无消息</div>
-            </div>
-          ) : null}
+        <span className="hd-tool-divider" />
+        <div className="hd-tool-group">
+          <div className="hd-tool" title="切换主题" onClick={() => setPopover(popover === 'theme' ? null : 'theme')}>
+            <Sun size={20} />
+            {popover === 'theme' ? (
+              <div className="hd-popover hd-theme-menu" onClick={(event) => event.stopPropagation()}>
+                {[
+                  { label: '沙漠黄', color: '#f9b739' },
+                  { label: '商务蓝', color: '#2c7bfc' },
+                  { label: '日落橙', color: '#ff781f' },
+                ].map((item) => (
+                  <div
+                    className="hd-theme-item"
+                    key={item.label}
+                    onClick={() => {
+                      setTheme(item.label);
+                      setPopover(null);
+                    }}
+                  >
+                    <span className="hd-theme-dot" style={{ background: item.color }} />
+                    <span>{item.label}</span>
+                    {theme === item.label ? <Check size={14} className="hd-theme-check" /> : null}
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </div>
+          <div className="hd-tool is-optional" title="菜单">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M1.5 2h13M1.5 8h13M1.5 14h13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+          </div>
+          <div className="hd-tool is-optional" title="帮助中心"><CircleHelp size={18} /></div>
+          <div className="hd-tool is-bell" title="消息通知" onClick={() => setPopover(popover === 'message' ? null : 'message')}>
+            <Bell size={20} />
+            {popover === 'message' ? (
+              <div className="hd-popover hd-message-panel" onClick={(event) => event.stopPropagation()}>
+                <div className="hd-message-head">消息通知</div>
+                <div className="hd-message-body">暂无消息</div>
+              </div>
+            ) : null}
+          </div>
         </div>
-        <span className="hd-vip"><Crown size={12} />VIP3</span>
+        <span className="hd-tool-divider" />
+        <span className="hd-vip" title="王者会员">
+          <img className="hd-vip-icon" src={vipDiamond} alt="" />
+          <span>王者会员</span>
+        </span>
         <div className="hd-avatar-wrap" onClick={() => setPopover(popover === 'avatar' ? null : 'avatar')}>
-          <img className="hd-avatar" src={avatar} alt="avatar" />
+          <div className="hd-account">
+            <img className="hd-avatar" src={avatar} alt="avatar" />
+            <span className="hd-account-tag">主账号</span>
+          </div>
           <span className="hd-avatar-caret">
-            <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
-              <path d="M2 3.5L5 6.5L8 3.5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </span>
           {popover === 'avatar' ? (

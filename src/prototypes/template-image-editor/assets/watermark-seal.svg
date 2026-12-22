@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320">
+  <circle cx="160" cy="160" r="146" fill="#F44837" fill-opacity="0.94"/>
+  <circle cx="160" cy="160" r="132" fill="none" stroke="#FFFFFF" stroke-width="7"/>
+  <circle cx="160" cy="160" r="118" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-dasharray="8 7"/>
+  <text x="160" y="144" text-anchor="middle" font-family="'Microsoft YaHei','PingFang SC',sans-serif" font-size="58" font-weight="800" fill="#FFFFFF">官方</text>
+  <text x="160" y="214" text-anchor="middle" font-family="'Microsoft YaHei','PingFang SC',sans-serif" font-size="58" font-weight="800" fill="#FFFFFF">正品</text>
+  <text x="160" y="256" text-anchor="middle" font-family="'Microsoft YaHei','PingFang SC',sans-serif" font-size="22" font-weight="600" letter-spacing="5" fill="#FFE45C">正品保障</text>
+</svg>

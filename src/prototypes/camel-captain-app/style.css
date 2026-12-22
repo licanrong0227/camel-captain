@@ -3147,6 +3147,14 @@ body {
   font-size: 10px;
 }
 
+.cc-ad-scope-hint {
+  margin: -2px 0 8px;
+  color: var(--cc-text-3);
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: left;
+}
+
 .cc-home-kpi-section .cc-kpi-grid,
 .cc-home-alert-section .cc-alert-grid {
   margin-top: 0;

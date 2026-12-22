@@ -360,6 +360,9 @@ export function StoreDetailPage({
               <Settings2 size={13} />
               自定义指标卡
             </button>
+            {tabKey === 'ad' ? (
+              <span className="hd-l2-card-hint">广告数据包含全店自动广告、商品自动广告及手动广告数据</span>
+            ) : null}
           </div>
         </div>
 

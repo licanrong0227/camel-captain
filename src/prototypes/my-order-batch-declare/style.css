@@ -26,6 +26,7 @@
 .mobd-root {
   position: fixed;
   inset: 0;
+  z-index: 1200;
 }
 
 .mobd-mask {
@@ -649,7 +650,7 @@
 
 .mobd-select-panel {
   position: fixed;
-  z-index: 90;
+  z-index: 1300;
   max-height: 220px;
   overflow: auto;
   padding: 6px 0;
@@ -707,7 +708,7 @@
 
 .mobd-floating-tip {
   position: fixed;
-  z-index: 100;
+  z-index: 1310;
   max-width: 280px;
   padding: 8px 12px;
   border-radius: 4px;
@@ -746,7 +747,7 @@
 .mobd-msgbox-mask {
   position: fixed;
   inset: 0;
-  z-index: 120;
+  z-index: 1320;
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -853,7 +854,7 @@
   position: fixed;
   top: 24px;
   left: 50%;
-  z-index: 130;
+  z-index: 1340;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -913,7 +914,7 @@
 .mobd-lightbox {
   position: fixed;
   inset: 0;
-  z-index: 140;
+  z-index: 1350;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1119,7 +1120,7 @@
 .mobd-hs-mask {
   position: fixed;
   inset: 0;
-  z-index: 126;
+  z-index: 1326;
   display: flex;
   align-items: center;
   justify-content: center;

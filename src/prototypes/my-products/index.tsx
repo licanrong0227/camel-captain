@@ -2,8 +2,26 @@
  * @name 我的商品
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { ShieldAlert, ShieldCheck } from 'lucide-react';
 import './style.css';
+import {
+  CollectSettingsDialog,
+  ToastHost,
+  DEFAULT_COLLECT_SETTINGS,
+  DEFAULT_GENERAL_SETTINGS,
+} from '../product-collection';
+import { EditProductDialogV2 } from '../edit-product-dialog-v2';
+import {
+  ITEM_DEFS,
+  fmtTime,
+  getOutcome,
+  summarize,
+  type ComplianceItemRun,
+  type ComplianceScenario,
+} from '../edit-product-dialog-v2/lib/compliance';
+import { readComplianceStore, writeComplianceStore } from '../edit-product-dialog-v2/lib/useCompliance';
 
 import logoBadge from './assets/logo-badge.png';
 import storeLogo from './assets/store-logo.png';
@@ -90,7 +108,8 @@ interface ProductRow {
   publishAt: string;
   claimVersion: string;
   currentVersion: string;
-  source: string;
+  collectSource?: string;
+  origin: '认领' | '创建' | 'AI克隆';
   cyclic?: boolean;
   inRecycle?: boolean;
   batchEditing?: boolean;
@@ -113,7 +132,8 @@ const ROWS: ProductRow[] = [
     publishAt: '-',
     claimVersion: '1',
     currentVersion: '1',
-    source: '敦煌网',
+    collectSource: '敦煌网',
+    origin: '认领',
   },
   {
     id: '2',
@@ -130,7 +150,8 @@ const ROWS: ProductRow[] = [
     publishAt: '-',
     claimVersion: '1',
     currentVersion: '1',
-    source: '敦煌网',
+    collectSource: '亚马逊',
+    origin: '认领',
   },
   {
     id: '3',
@@ -148,7 +169,8 @@ const ROWS: ProductRow[] = [
     publishAt: '-',
     claimVersion: '1',
     currentVersion: '3',
-    source: '1688',
+    collectSource: '1688',
+    origin: '认领',
     cyclic: true,
   },
   {
@@ -167,7 +189,8 @@ const ROWS: ProductRow[] = [
     publishAt: '-',
     claimVersion: '1',
     currentVersion: '9',
-    source: '敦煌网',
+    collectSource: '敦煌网',
+    origin: '认领',
   },
   {
     id: '5',
@@ -185,7 +208,8 @@ const ROWS: ProductRow[] = [
     publishAt: '2026-12-04 17:30:51',
     claimVersion: '-',
     currentVersion: '1',
-    source: 'AI克隆',
+    collectSource: '1688',
+    origin: 'AI克隆',
     cyclic: true,
     batchEditing: true,
   },
@@ -206,7 +230,7 @@ const ROWS: ProductRow[] = [
     publishAt: '2026-12-01 23:22:08',
     claimVersion: '2',
     currentVersion: '2',
-    source: '1688',
+    origin: '创建',
   },
   {
     id: '7',
@@ -225,7 +249,8 @@ const ROWS: ProductRow[] = [
     publishAt: '2026-12-04 17:26:36',
     claimVersion: '-',
     currentVersion: '1',
-    source: 'AI克隆',
+    collectSource: '敦煌网',
+    origin: 'AI克隆',
     cyclic: true,
   },
   {
@@ -244,7 +269,8 @@ const ROWS: ProductRow[] = [
     publishAt: '2026-12-04 17:26:32',
     claimVersion: '-',
     currentVersion: '1',
-    source: 'AI克隆',
+    collectSource: '敦煌网',
+    origin: 'AI克隆',
   },
   {
     id: '9',
@@ -262,7 +288,8 @@ const ROWS: ProductRow[] = [
     publishAt: '-',
     claimVersion: '1',
     currentVersion: '1',
-    source: '1688',
+    collectSource: '1688',
+    origin: '认领',
     inRecycle: true,
   },
   {
@@ -281,7 +308,8 @@ const ROWS: ProductRow[] = [
     publishAt: '-',
     claimVersion: '1',
     currentVersion: '1',
-    source: '1688',
+    collectSource: '1688',
+    origin: '认领',
     inRecycle: true,
   },
   {
@@ -301,7 +329,7 @@ const ROWS: ProductRow[] = [
     publishAt: '2026-09-27 17:51:45',
     claimVersion: '-',
     currentVersion: '-',
-    source: '-',
+    origin: '创建',
   },
   {
     id: '12',
@@ -319,9 +347,54 @@ const ROWS: ProductRow[] = [
     publishAt: '2026-12-01 17:41:28',
     claimVersion: '1',
     currentVersion: '1',
-    source: '1688',
+    collectSource: '1688',
+    origin: '认领',
   },
 ];
+
+interface ComplianceBadgeInfo {
+  level: 'pass' | 'issue' | 'checking';
+  text: string;
+  at: number;
+}
+
+const DIALOG_PRODUCT_COUNT = 10;
+const dialogProductId = (rowId: string) => {
+  const value = Number(rowId);
+  if (!Number.isFinite(value) || value < 1) return 1;
+  return Math.min(Math.floor(value), DIALOG_PRODUCT_COUNT);
+};
+
+const DEMO_COMPLIANCE_SEEDS: { productId: number; scenario: ComplianceScenario; at: number }[] = [
+  { productId: 2, scenario: 'all-pass', at: new Date(2026, 11, 18, 16, 20).getTime() },
+  { productId: 4, scenario: 'mixed', at: new Date(2026, 11, 18, 16, 24).getTime() },
+];
+
+/** 演示：这些商品显示「检测中」（新发起的检测覆盖历史结果，完成后更新为最新结果） */
+const DEMO_CHECKING_PRODUCTS = [3];
+
+function seedDemoCompliance() {
+  try {
+    const store = readComplianceStore();
+    const next = [...store];
+    let changed = false;
+    DEMO_COMPLIANCE_SEEDS.forEach((seed) => {
+      if (next.some((record) => record.productId === seed.productId)) return;
+      const items: ComplianceItemRun[] = ITEM_DEFS.map((def) => ({
+        code: def.code,
+        outcome: getOutcome(seed.scenario, def.code),
+        at: seed.at,
+        history: [],
+        feedback: {},
+      }));
+      next.push({ productId: seed.productId, items });
+      changed = true;
+    });
+    if (changed) writeComplianceStore(next);
+  } catch {
+    /* 原型演示，忽略存储异常 */
+  }
+}
 
 const STATE_CLASS: Record<ProductState, string> = {
   待发布: 'pending',
@@ -361,6 +434,100 @@ function batchActions(rows: ProductRow[]): string[] {
   if (allOff) actions.push('批量上架');
   if (allOn) actions.push('批量下架', '批量导入Pid码');
   return actions;
+}
+
+type SearchType = 'itemCode' | 'sourceUrl' | 'name' | 'id' | 'spu' | 'categoryName';
+
+const SEARCH_TYPES: { label: string; value: SearchType }[] = [
+  { label: '产品编号', value: 'itemCode' },
+  { label: '采集源/来源', value: 'sourceUrl' },
+  { label: '产品标题', value: 'name' },
+  { label: '产品id', value: 'id' },
+  { label: '父SKU', value: 'spu' },
+  { label: '类目名称', value: 'categoryName' },
+];
+
+const COLLECT_URL: Record<string, string> = {
+  敦煌网: 'https://www.dhgate.com/',
+  '1688': 'https://www.1688.com/',
+  亚马逊: 'https://www.amazon.com/',
+  Temu: 'https://www.temu.com/',
+  速卖通: 'https://www.aliexpress.com/',
+  SHEIN: 'https://www.shein.com/',
+};
+
+function splitTerms(value: string, type: SearchType): string[] {
+  const pattern = type === 'name' || type === 'categoryName' ? /[\r\n,]+/ : /[\r\n,\s]+/;
+  return value
+    .split(pattern)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function matchRow(row: ProductRow, type: SearchType, value: string): boolean {
+  const terms = splitTerms(value, type);
+  if (terms.length === 0) return true;
+  let fields: string[];
+  if (type === 'itemCode') fields = [row.code];
+  else if (type === 'sourceUrl') fields = [row.collectSource || '-', row.origin];
+  else if (type === 'name') fields = [row.title];
+  else if (type === 'id') fields = [row.id];
+  else if (type === 'spu') fields = [row.itemCode || '-'];
+  else fields = [row.category];
+  return terms.some((term) => {
+    const lower = term.toLowerCase();
+    return fields.some((field) => field.toLowerCase().includes(lower));
+  });
+}
+
+function DropdownSelect({
+  value,
+  placeholder,
+  options,
+  width,
+  onChange,
+}: {
+  value?: string;
+  placeholder?: string;
+  options: { label: string; value: string }[];
+  width?: number;
+  onChange: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [open]);
+  const current = options.find((opt) => opt.value === value);
+  return (
+    <div className="mp-dropdown" ref={rootRef} style={{ width }}>
+      <div className="mp-input mp-select" onClick={() => setOpen((prev) => !prev)}>
+        <span className={current ? 'mp-input-text' : 'mp-input-ph'}>{current ? current.label : placeholder}</span>
+        <img className={'mp-chev' + (open ? ' is-open' : '')} src={icChevron} alt="" />
+      </div>
+      {open && (
+        <div className="mp-dropdown-menu">
+          {options.map((opt) => (
+            <div
+              key={opt.value}
+              className={'mp-dropdown-item' + (opt.value === value ? ' is-selected' : '')}
+              onClick={() => {
+                onChange(opt.value);
+                setOpen(false);
+              }}
+            >
+              {opt.label}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function SelectBox({ placeholder, value, width }: { placeholder?: string; value?: string; width?: number }) {
@@ -473,16 +640,64 @@ function TabBand() {
   );
 }
 
-function Filters() {
+function Filters({
+  searchType,
+  searchValue,
+  categoryValue,
+  categoryOptions,
+  onSearchTypeChange,
+  onSearchValueChange,
+  onCategoryChange,
+  onSearch,
+  onReset,
+  onOpenBatch,
+  onOpenSettings,
+}: {
+  searchType: SearchType;
+  searchValue: string;
+  categoryValue: string;
+  categoryOptions: { label: string; value: string }[];
+  onSearchTypeChange: (value: SearchType) => void;
+  onSearchValueChange: (value: string) => void;
+  onCategoryChange: (value: string) => void;
+  onSearch: () => void;
+  onReset: () => void;
+  onOpenBatch: () => void;
+  onOpenSettings: () => void;
+}) {
   return (
     <div className="mp-filters">
       <div className="mp-filter-row">
         <div className="mp-field">
-          <SelectBox value="产品编号" width={106} />
+          <DropdownSelect
+            value={searchType}
+            placeholder="请选择查询条件"
+            options={SEARCH_TYPES}
+            width={124}
+            onChange={(value) => onSearchTypeChange(value as SearchType)}
+          />
         </div>
-        <div className="mp-input mp-search">
-          <span className="mp-input-ph">双击可批量搜索</span>
-        </div>
+        {searchType === 'categoryName' ? (
+          <div className="mp-field">
+            <DropdownSelect
+              value={categoryValue}
+              placeholder="请选择类目"
+              options={categoryOptions}
+              width={196}
+              onChange={onCategoryChange}
+            />
+          </div>
+        ) : (
+          <div className="mp-input mp-search">
+            <input
+              className="mp-search-input"
+              placeholder="双击可批量搜索"
+              value={searchValue}
+              onChange={(e) => onSearchValueChange(e.target.value)}
+              onDoubleClick={onOpenBatch}
+            />
+          </div>
+        )}
         <div className="mp-field">
           <span className="mp-label">价格</span>
           <PriceInput />
@@ -520,10 +735,10 @@ function Filters() {
           <SelectBox placeholder="请选择线上分组" width={196} />
         </div>
         <div className="mp-action-group">
-          <button type="button" className="mp-btn mp-btn-primary">
+          <button type="button" className="mp-btn mp-btn-primary" onClick={onSearch}>
             搜索
           </button>
-          <button type="button" className="mp-btn">
+          <button type="button" className="mp-btn" onClick={onReset}>
             重置
           </button>
           <button type="button" className="mp-btn mp-btn-blue-outline">
@@ -544,7 +759,7 @@ function Filters() {
           <button type="button" className="mp-btn">
             同步线上
           </button>
-          <img className="mp-gear" src={icGear} alt="列设置" />
+          <img className="mp-gear" src={icGear} alt="采集设置" onClick={onOpenSettings} />
         </div>
       </div>
     </div>
@@ -657,21 +872,73 @@ function Spinner() {
   );
 }
 
+function ComplianceBadge({ info, onClick }: { info: ComplianceBadgeInfo; onClick: () => void }) {
+  const [tip, setTip] = useState<{ right: number; top: number } | null>(null);
+  const checking = info.level === 'checking';
+  const pass = info.level === 'pass';
+  const label = checking ? '检测中' : pass ? '通过' : '未通过';
+  const showTip = (el: HTMLElement) => {
+    const rect = el.getBoundingClientRect();
+    setTip({ right: window.innerWidth - rect.right, top: rect.top - 8 });
+  };
+  return (
+    <>
+      <button
+        type="button"
+        className={'mp-compliance-badge ' + (checking ? 'is-checking' : pass ? 'is-pass' : 'is-issue')}
+        aria-label={checking ? '商品合规检测中，点击查看检测进度' : `商品合规检测${label}，点击查看检测结果`}
+        onClick={(e) => {
+          e.stopPropagation();
+          onClick();
+        }}
+        onMouseEnter={(e) => showTip(e.currentTarget)}
+        onMouseLeave={() => setTip(null)}
+        onFocus={(e) => showTip(e.currentTarget)}
+        onBlur={() => setTip(null)}
+      >
+        {checking ? (
+          <Spinner />
+        ) : pass ? (
+          <ShieldCheck size={11} strokeWidth={2.6} />
+        ) : (
+          <ShieldAlert size={11} strokeWidth={2.6} />
+        )}
+        <span>{label}</span>
+      </button>
+      {tip && (
+        <div className="mp-compliance-tip" role="tooltip" style={{ right: tip.right, top: tip.top }}>
+          <div className="mp-compliance-tip__title">
+            商品合规检测 · {checking ? '检测中' : pass ? '已通过' : '未通过'}
+          </div>
+          <div className="mp-compliance-tip__text">{info.text}</div>
+          <div className="mp-compliance-tip__meta">
+            {checking ? '完成后自动更新检测结果 · 点击查看检测进度' : `检测时间 ${fmtTime(info.at)} · 点击查看检测结果`}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 function ProductRowView({
   row,
   expanded,
   selected,
+  compliance,
   onToggleExpand,
   onToggleSelect,
   onEdit,
+  onOpenCompliance,
   onDelete,
 }: {
   row: ProductRow;
   expanded: boolean;
   selected: boolean;
+  compliance?: ComplianceBadgeInfo;
   onToggleExpand: () => void;
   onToggleSelect: (e: React.MouseEvent) => void;
   onEdit: () => void;
+  onOpenCompliance: () => void;
   onDelete: () => void;
 }) {
   return (
@@ -708,7 +975,10 @@ function ProductRowView({
           <Checkbox checked={selected} onClick={onToggleSelect} label={`选择 ${row.code}`} />
         </span>
         <span className="mp-col mp-col-img">
-          <img className="mp-thumb" src={row.thumb} alt="" />
+          <span className="mp-thumb-wrap">
+            <img className="mp-thumb" src={row.thumb} alt="" />
+            {compliance && <ComplianceBadge info={compliance} onClick={onOpenCompliance} />}
+          </span>
         </span>
         <span className="mp-col mp-col-info">
           <span className="mp-title">{row.title}</span>
@@ -743,7 +1013,20 @@ function ProductRowView({
           </span>
         </span>
         <span className="mp-col mp-col-source">
-          <span className={row.source === '-' ? 'mp-source is-empty' : 'mp-source'}>{row.source}</span>
+          {row.collectSource ? (
+            <a
+              className="mp-source-link"
+              href={COLLECT_URL[row.collectSource] || '#'}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {row.collectSource}
+            </a>
+          ) : (
+            <span className="mp-source is-empty">-</span>
+          )}
+          <span className="mp-source-origin">{row.origin}</span>
         </span>
       </div>
       {expanded && (
@@ -789,7 +1072,7 @@ function Pagination({ total }: { total: string }) {
   );
 }
 
-type EditPrompt = { mode: 'single'; state: '审核未通过' | '已下架' } | { mode: 'batch' };
+type EditPrompt = { mode: 'single'; state: '审核未通过' | '已下架'; rowId: string } | { mode: 'batch' };
 
 function EditPermissionDialog({
   prompt,
@@ -837,7 +1120,6 @@ function DeleteConfirmDialog({
   const permanent = rows.every((row) => row.inRecycle);
   const multiple = rows.length > 1;
   const listedCount = rows.filter((row) => Boolean(row.itemCode)).length;
-  const localCount = rows.length - listedCount;
   return (
     <div className="mp-modal-mask" onClick={onCancel}>
       <div className="mp-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
@@ -859,9 +1141,8 @@ function DeleteConfirmDialog({
             </>
           ) : (
             <>
-              所选 {rows.length} 个商品中，有 {listedCount} 个已上架成功的商品将
-              <strong className="mp-danger-text">同步从线上店铺删除</strong>，其余 {localCount}{' '}
-              个尚未上架成功的商品仅从本地删除，删除后均不可恢复。
+              所选 {rows.length} 个商品中，有 {listedCount} 个已提交平台的商品将
+              <strong className="mp-danger-text">同步从线上店铺删除</strong>，删除后不可恢复。
             </>
           )}
         </div>
@@ -878,6 +1159,74 @@ function DeleteConfirmDialog({
   );
 }
 
+function BatchSearchDialog({
+  initialType,
+  onCancel,
+  onConfirm,
+}: {
+  initialType: SearchType;
+  onCancel: () => void;
+  onConfirm: (type: SearchType, value: string) => void;
+}) {
+  const [type, setType] = useState<SearchType>(initialType);
+  const [value, setValue] = useState('');
+  const [error, setError] = useState('');
+  const submit = () => {
+    const items = splitTerms(value, type);
+    if (items.length === 0) {
+      setError('请输入搜索内容');
+      return;
+    }
+    if (items.length > 1000) {
+      setError(`批量查询最多支持 1000 条，当前 ${items.length} 条`);
+      return;
+    }
+    onConfirm(type, items.join(','));
+  };
+  return (
+    <div className="mp-modal-mask" onClick={onCancel}>
+      <div className="mp-modal mp-modal-batch" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="mp-modal-close" aria-label="关闭" onClick={onCancel}>
+          ×
+        </button>
+        <div className="mp-modal-title">批量查找</div>
+        <div className="mp-batch-types">
+          {SEARCH_TYPES.map((opt) => (
+            <label key={opt.value} className={'mp-batch-radio' + (type === opt.value ? ' is-checked' : '')}>
+              <input
+                type="radio"
+                name="batch-search-type"
+                checked={type === opt.value}
+                onChange={() => setType(opt.value)}
+              />
+              <span>{opt.label}</span>
+            </label>
+          ))}
+        </div>
+        <textarea
+          className="mp-batch-textarea"
+          rows={10}
+          placeholder="请输入多个内容，用换行分割，批量搜索不支持模糊查找，最多1000条"
+          value={value}
+          onChange={(e) => {
+            setValue(e.target.value);
+            setError('');
+          }}
+        />
+        {error && <div className="mp-batch-error">{error}</div>}
+        <div className="mp-modal-footer">
+          <button type="button" className="mp-btn" onClick={onCancel}>
+            取消
+          </button>
+          <button type="button" className="mp-btn mp-btn-primary" onClick={submit}>
+            确定
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function MyProducts() {
   const [rows, setRows] = useState<ProductRow[]>(ROWS);
   const [activeFilter, setActiveFilter] = useState('全部商品');
@@ -885,12 +1234,69 @@ export default function MyProducts() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [deleteRows, setDeleteRows] = useState<ProductRow[] | null>(null);
   const [editPrompt, setEditPrompt] = useState<EditPrompt | null>(null);
+  const [editRow, setEditRow] = useState<ProductRow | null>(null);
+  const [editComplianceOpen, setEditComplianceOpen] = useState(false);
+  const [complianceTick, setComplianceTick] = useState(0);
+  const [searchType, setSearchType] = useState<SearchType>('itemCode');
+  const [searchValue, setSearchValue] = useState('');
+  const [categoryValue, setCategoryValue] = useState('');
+  const [appliedQuery, setAppliedQuery] = useState<{ type: SearchType; value: string }>({
+    type: 'itemCode',
+    value: '',
+  });
+  const [batchOpen, setBatchOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [collectSettings, setCollectSettings] = useState(DEFAULT_COLLECT_SETTINGS);
+  const [generalSettings, setGeneralSettings] = useState(DEFAULT_GENERAL_SETTINGS);
+  const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
+  const toastId = useRef(0);
+  const pushToast = (text: string) => {
+    const id = ++toastId.current;
+    setToasts((prev) => [...prev, { id, text }]);
+    window.setTimeout(() => setToasts((prev) => prev.filter((item) => item.id !== id)), 2600);
+  };
+  useEffect(() => {
+    seedDemoCompliance();
+    setComplianceTick((prev) => prev + 1);
+  }, []);
+
+  const complianceByProduct = useMemo(() => {
+    const map = new Map<number, ComplianceBadgeInfo>();
+    readComplianceStore().forEach((record) => {
+      if (!record.items.length) return;
+      const summary = summarize(record.items);
+      const at = record.items.reduce((max, item) => Math.max(max, item.at), 0);
+      map.set(record.productId, { level: summary.level, text: summary.text, at });
+    });
+    DEMO_CHECKING_PRODUCTS.forEach((productId) => {
+      map.set(productId, {
+        level: 'checking',
+        text: '正在检测材质、尺码、知识产权等 6 项，完成后自动更新结果',
+        at: 0,
+      });
+    });
+    return map;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [complianceTick]);
+
+  const categoryOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const options: { label: string; value: string }[] = [];
+    rows.forEach((row) => {
+      if (seen.has(row.category)) return;
+      seen.add(row.category);
+      const parts = row.category.split(' < ');
+      options.push({ label: parts[parts.length - 1], value: row.category });
+    });
+    return options;
+  }, [rows]);
   const visibleRows = useMemo(() => {
-    if (activeFilter === '全部商品') return rows.filter((row) => !row.inRecycle);
-    if (activeFilter === '循环刊登') return rows.filter((row) => row.cyclic && !row.inRecycle);
-    if (activeFilter === '回收站') return rows.filter((row) => row.inRecycle);
-    return rows.filter((row) => row.state === activeFilter && !row.inRecycle);
-  }, [activeFilter, rows]);
+    const matched = rows.filter((row) => matchRow(row, appliedQuery.type, appliedQuery.value));
+    if (activeFilter === '全部商品') return matched.filter((row) => !row.inRecycle);
+    if (activeFilter === '循环刊登') return matched.filter((row) => row.cyclic && !row.inRecycle);
+    if (activeFilter === '回收站') return matched.filter((row) => row.inRecycle);
+    return matched.filter((row) => row.state === activeFilter && !row.inRecycle);
+  }, [activeFilter, rows, appliedQuery]);
   const selectedRows = useMemo(
     () => visibleRows.filter((row) => selectedIds.includes(row.id)),
     [visibleRows, selectedIds],
@@ -907,6 +1313,41 @@ export default function MyProducts() {
     setExpandedId(null);
   };
 
+  const handleSearchTypeChange = (value: SearchType) => {
+    setSearchType(value);
+    if (value === 'categoryName') setSearchValue('');
+    else setCategoryValue('');
+  };
+
+  const handleSearch = () => {
+    setAppliedQuery(
+      searchType === 'categoryName'
+        ? { type: 'categoryName', value: categoryValue }
+        : { type: searchType, value: searchValue.trim() },
+    );
+    setSelectedIds([]);
+    setExpandedId(null);
+  };
+
+  const handleReset = () => {
+    setSearchType('itemCode');
+    setSearchValue('');
+    setCategoryValue('');
+    setAppliedQuery({ type: 'itemCode', value: '' });
+    setSelectedIds([]);
+    setExpandedId(null);
+  };
+
+  const confirmBatchSearch = (type: SearchType, value: string) => {
+    setSearchType(type);
+    setCategoryValue('');
+    setSearchValue(value);
+    setAppliedQuery({ type, value });
+    setBatchOpen(false);
+    setSelectedIds([]);
+    setExpandedId(null);
+  };
+
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
   };
@@ -915,10 +1356,17 @@ export default function MyProducts() {
     setSelectedIds(allSelected ? [] : visibleRows.map((row) => row.id));
   };
 
+  const openEditDialog = (row: ProductRow, complianceOpen = false) => {
+    setEditComplianceOpen(complianceOpen);
+    setEditRow(row);
+  };
+
   const requestEdit = (row: ProductRow) => {
     const state = row.state;
     if (state === '审核未通过' || state === '已下架') {
-      setEditPrompt({ mode: 'single', state });
+      setEditPrompt({ mode: 'single', state, rowId: row.id });
+    } else {
+      openEditDialog(row);
     }
   };
 
@@ -954,7 +1402,19 @@ export default function MyProducts() {
       </div>
       <div className="mp-card">
         <TabBand />
-        <Filters />
+        <Filters
+          searchType={searchType}
+          searchValue={searchValue}
+          categoryValue={categoryValue}
+          categoryOptions={categoryOptions}
+          onSearchTypeChange={handleSearchTypeChange}
+          onSearchValueChange={setSearchValue}
+          onCategoryChange={setCategoryValue}
+          onSearch={handleSearch}
+          onReset={handleReset}
+          onOpenBatch={() => setBatchOpen(true)}
+          onOpenSettings={() => setSettingsOpen(true)}
+        />
         <div className="mp-body">
           <SideStats active={activeFilter} onSelect={selectFilter} />
           <section className="mp-main">
@@ -979,7 +1439,7 @@ export default function MyProducts() {
                 <span className="mp-col mp-col-group">线上分组</span>
                 <span className="mp-col mp-col-tag">标签</span>
                 <span className="mp-col mp-col-time">时间/版本</span>
-                <span className="mp-col mp-col-source">来源</span>
+                <span className="mp-col mp-col-source">采集源/来源</span>
               </div>
               <div className="mp-tbody">
                 {visibleRows.length === 0 && <div className="mp-empty">暂无数据</div>}
@@ -989,6 +1449,7 @@ export default function MyProducts() {
                     row={row}
                     expanded={expandedId === row.id}
                     selected={selectedSet.has(row.id)}
+                    compliance={complianceByProduct.get(dialogProductId(row.id))}
                     onToggleExpand={() => setExpandedId((prev) => (prev === row.id ? null : row.id))}
                     onToggleSelect={(e) => {
                       e.stopPropagation();
@@ -996,6 +1457,7 @@ export default function MyProducts() {
                     }}
                     onDelete={() => setDeleteRows([row])}
                     onEdit={() => requestEdit(row)}
+                    onOpenCompliance={() => openEditDialog(row, true)}
                   />
                 ))}
               </div>
@@ -1052,9 +1514,51 @@ export default function MyProducts() {
         <EditPermissionDialog
           prompt={editPrompt}
           onCancel={() => setEditPrompt(null)}
-          onContinue={() => setEditPrompt(null)}
+          onContinue={() => {
+            const target =
+              editPrompt.mode === 'single' ? rows.find((row) => row.id === editPrompt.rowId) : undefined;
+            setEditPrompt(null);
+            if (target) openEditDialog(target);
+          }}
         />
       )}
+      {batchOpen && (
+        <BatchSearchDialog
+          initialType={searchType}
+          onCancel={() => setBatchOpen(false)}
+          onConfirm={confirmBatchSearch}
+        />
+      )}
+      {settingsOpen && (
+        <CollectSettingsDialog
+          value={{ collect: collectSettings, general: generalSettings }}
+          onClose={() => setSettingsOpen(false)}
+          onSave={(next) => {
+            setCollectSettings(next.collect);
+            setGeneralSettings(next.general);
+            setSettingsOpen(false);
+            pushToast('保存成功');
+          }}
+        />
+      )}
+      <ToastHost toasts={toasts} />
+      {editRow &&
+        createPortal(
+          <EditProductDialogV2
+            key={editRow.id}
+            initialProductId={dialogProductId(editRow.id)}
+            initialComplianceOpen={editComplianceOpen}
+            initialComplianceChecking={
+              complianceByProduct.get(dialogProductId(editRow.id))?.level === 'checking'
+            }
+            showAnnotations={false}
+            onClose={() => {
+              setEditRow(null);
+              setComplianceTick((prev) => prev + 1);
+            }}
+          />,
+          document.body,
+        )}
     </div>
   );
 }

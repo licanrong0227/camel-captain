@@ -81,6 +81,14 @@ logs/
 *.log
 *.pid
 
+# Local scratch / runtime artifacts (never commit)
+.local/
+.tmp/
+.tmp-api/
+.axhub/tmp/
+.cache/
+vibe_images/
+
 # Temporary files
 *.tmp
 *.temp

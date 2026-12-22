@@ -258,6 +258,22 @@ const PRODUCT_CATEGORIES = [
     '家居生活 / 厨房用品 / 收纳置物',
 ];
 
+function pruneCategoryTree(nodes: CategoryNode[], available: Set<string>, prefix: string[] = []): CategoryNode[] {
+    const result: CategoryNode[] = [];
+    for (const node of nodes) {
+        const path = [...prefix, node.name].join(' / ');
+        if (node.children?.length) {
+            const children = pruneCategoryTree(node.children, available, [...prefix, node.name]);
+            if (children.length) result.push({ ...node, children });
+        } else if (available.has(path)) {
+            result.push(node);
+        }
+    }
+    return result;
+}
+
+export const AVAILABLE_CATEGORY_TREE = pruneCategoryTree(CATEGORY_TREE, new Set(PRODUCT_CATEGORIES));
+
 export function pad(value: number) {
     return String(value).padStart(2, '0');
 }

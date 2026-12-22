@@ -72,6 +72,18 @@ export function AiDistributionPage() {
             .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     }, [data.tasks, statusLabel, createdFrom, createdTo]);
 
+    const stats = useMemo(() => {
+        let running = 0;
+        let planned = 0;
+        let listed = 0;
+        data.tasks.forEach((task) => {
+            if (taskStatus(task) === 'running') running += 1;
+            planned += taskPlan(task);
+            listed += taskListed(task);
+        });
+        return { running, planned, listed };
+    }, [data.tasks]);
+
     const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
     const currentPage = Math.min(page, pageCount);
     const pagedRows = rows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
@@ -196,6 +208,30 @@ export function AiDistributionPage() {
                         <Sparkles size={14} className="ad-ai-btn-icon" />
                         <span className="ad-ai-btn-text">铺货</span>
                     </button>
+                </div>
+
+                <div className="ad-stats">
+                    <div className="ad-stat">
+                        <span className="ad-stat-label">进行中任务</span>
+                        <span className="ad-stat-value is-blue">
+                            {stats.running}
+                            <em className="ad-stat-unit">个</em>
+                        </span>
+                    </div>
+                    <div className="ad-stat">
+                        <span className="ad-stat-label">累计计划铺货</span>
+                        <span className="ad-stat-value">
+                            {stats.planned}
+                            <em className="ad-stat-unit">件</em>
+                        </span>
+                    </div>
+                    <div className="ad-stat">
+                        <span className="ad-stat-label">累计已上架</span>
+                        <span className="ad-stat-value is-green">
+                            {stats.listed}
+                            <em className="ad-stat-unit">件</em>
+                        </span>
+                    </div>
                 </div>
 
                 <div className="ad-table-wrap">

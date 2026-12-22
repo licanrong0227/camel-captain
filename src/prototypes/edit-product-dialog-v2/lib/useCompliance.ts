@@ -9,19 +9,19 @@ import {
   getRetryOutcome,
 } from './compliance';
 
-const STORAGE_KEY = 'ep-compliance-v4';
+export const COMPLIANCE_STORAGE_KEY = 'ep-compliance-v4';
 const MAX_ROUNDS = 20;
 const DETECT_MS = 1500;
 const RETRY_MS = 800;
 
-interface ProductRecord {
+export interface ProductRecord {
   productId: number;
   items: ComplianceItemRun[];
 }
 
-function readStore(): ProductRecord[] {
+export function readComplianceStore(): ProductRecord[] {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(COMPLIANCE_STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? (parsed as ProductRecord[]) : [];
@@ -30,9 +30,9 @@ function readStore(): ProductRecord[] {
   }
 }
 
-function writeStore(records: ProductRecord[]) {
+export function writeComplianceStore(records: ProductRecord[]) {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    window.localStorage.setItem(COMPLIANCE_STORAGE_KEY, JSON.stringify(records));
   } catch {
     /* 原型演示，忽略存储失败 */
   }
@@ -61,14 +61,14 @@ export function useCompliance(
   product: { id: number; title: string },
   scenario: ComplianceScenario,
 ): UseComplianceResult {
-  const [store, setStore] = useState<ProductRecord[]>(() => readStore());
+  const [store, setStore] = useState<ProductRecord[]>(() => readComplianceStore());
   const [checking, setChecking] = useState(false);
   const [retryingCode, setRetryingCode] = useState<ComplianceItemCode | null>(null);
   const detectTimer = useRef<number>();
   const retryTimer = useRef<number>();
 
   useEffect(() => {
-    writeStore(store);
+    writeComplianceStore(store);
   }, [store]);
 
   useEffect(

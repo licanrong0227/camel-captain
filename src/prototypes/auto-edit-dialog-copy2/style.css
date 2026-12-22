@@ -410,6 +410,16 @@
   margin-top: 8px;
 }
 
+.ae-hint-warn {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: #fff4e8;
+  border: 1px solid #ffd8b5;
+  color: #ff781f;
+}
+
 .ae-radio-group.inline-start {
   gap: 28px;
 }
@@ -2284,6 +2294,24 @@
 
 .ae-sync-btn:hover {
   background: var(--ae-primary-hover);
+}
+
+.ae-btn-line {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--ae-primary);
+  border-radius: var(--ae-radius);
+  background: #fff;
+  color: var(--ae-primary);
+  font-size: 12px;
+  font-family: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.ae-btn-line:hover {
+  background: var(--ae-soft);
 }
 
 /* 尺码模板：商品列表批量编辑态 */

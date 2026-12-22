@@ -5,6 +5,7 @@
 
 import React from 'react';
 import '../ai-video.css';
+import CreditTip from './CreditTip';
 
 import main1 from '../assets/main-1.jpg';
 import main2 from '../assets/main-2.jpg';
@@ -463,18 +464,19 @@ export default function AiVideoDialog({ open, onClose, onGenerate, onRequestStop
             </div>
             <div className="av-opts">
               {DURATIONS.map((item) => (
-                <button
-                  className={duration === item.value ? 'av-opt av-opt--on' : 'av-opt'}
-                  key={item.value}
-                  type="button"
-                  aria-pressed={duration === item.value}
-                  onClick={() => setDuration(item.value)}
-                >
-                  {item.label}
-                  <span className="av-q" data-tip="每生成一个视频消耗 xx 算力">
-                    ?
-                  </span>
-                </button>
+                <CreditTip key={item.value} costText="每生成一个视频消耗 xx 算力" align="center">
+                  <button
+                    className={duration === item.value ? 'av-opt av-opt--on' : 'av-opt'}
+                    type="button"
+                    aria-pressed={duration === item.value}
+                    onClick={() => setDuration(item.value)}
+                  >
+                    {item.label}
+                    <span className="av-q" aria-hidden="true">
+                      ?
+                    </span>
+                  </button>
+                </CreditTip>
               ))}
             </div>
           </section>

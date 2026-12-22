@@ -1,7 +1,25 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-10T09:58:16.831Z",
+  "updatedAt": "2026-12-22T03:40:56.698Z",
   "prototypes": [
+    {
+      "id": "item:prototypes:my-order-split-merge",
+      "kind": "item",
+      "title": "我的订单 · 拆单合单",
+      "itemKey": "prototypes/my-order-split-merge"
+    },
+    {
+      "id": "item:prototypes:purchase-order-tracking",
+      "kind": "item",
+      "title": "采购单跟踪",
+      "itemKey": "prototypes/purchase-order-tracking"
+    },
+    {
+      "id": "item:prototypes:supplier-end",
+      "kind": "item",
+      "title": "供应商系统",
+      "itemKey": "prototypes/supplier-end"
+    },
     {
       "id": "folder-1791797225251-v7bq5e",
       "kind": "folder",
@@ -47,6 +65,12 @@
               "kind": "item",
               "title": "报表-算力明细",
               "itemKey": "prototypes/operation-log"
+            },
+            {
+              "id": "item:prototypes:order-detail-report",
+              "kind": "item",
+              "title": "订单明细报表",
+              "itemKey": "prototypes/order-detail-report"
             },
             {
               "id": "item:prototypes:personal-center-bi",
@@ -231,7 +255,7 @@
             {
               "id": "folder-1793243018426-mvwgle",
               "kind": "folder",
-              "title": "广告看板设计",
+              "title": "首页及看板设计",
               "children": [
                 {
                   "id": "item:prototypes:dhgate-ad-report-copy",
@@ -307,6 +331,12 @@
                   "itemKey": "prototypes/ai-distribution"
                 }
               ]
+            },
+            {
+              "id": "item:prototypes:template-image-editor",
+              "kind": "item",
+              "title": "AI 图像编辑（新版）弹窗",
+              "itemKey": "prototypes/template-image-editor"
             }
           ]
         },
@@ -428,6 +458,12 @@
           "kind": "item",
           "title": "Mood recognition · 情绪识别模型演示",
           "itemKey": "prototypes/mood-recognition-demo"
+        },
+        {
+          "id": "item:prototypes:animejs-demo",
+          "kind": "item",
+          "title": "anime.js 动画实验室",
+          "itemKey": "prototypes/animejs-demo"
         }
       ]
     },

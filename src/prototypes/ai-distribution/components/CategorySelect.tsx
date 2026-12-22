@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronRight, Plus, X } from 'lucide-react';
-import { CATEGORY_TREE } from '../store/data';
+import { AVAILABLE_CATEGORY_TREE as CATEGORY_TREE } from '../store/data';
 import type { CategoryNode } from '../store/data';
 import { CheckBox } from './controls';
 

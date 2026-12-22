@@ -7,6 +7,7 @@ import { createPortal } from 'react-dom';
 import { AnnotationViewer } from '@axhub/annotation';
 import type { AnnotationSourceDocument } from '@axhub/annotation';
 import annotationSourceDocument from './annotation-source.json';
+import SizeTemplateCreateDialog from '../../common/SizeTemplateCreateDialog';
 import './style.css';
 import mainSample1 from './assets/main-image-sample-1.png';
 import mainSample2 from './assets/main-image-sample-2.png';
@@ -1755,7 +1756,20 @@ export default function AutoEditDialog() {
   const [promoChecked, setPromoChecked] = useState(false);
   const [promoMode, setPromoMode] = useState('');
   const [removeSkuChecked, setRemoveSkuChecked] = useState(false);
-  const [removeInvalidChecked, setRemoveInvalidChecked] = useState(true);
+  const [removeInvalidChecked, setRemoveInvalidChecked] = useState(false);
+  const [removeInvalidScopes, setRemoveInvalidScopes] = useState<string[]>([]);
+  const toggleRemoveInvalidRow = () =>
+    setRemoveInvalidChecked((v) => {
+      const next = !v;
+      if (!next) setRemoveInvalidScopes([]);
+      return next;
+    });
+  const toggleRemoveInvalidScope = (scope: string) => {
+    const adding = !removeInvalidScopes.includes(scope);
+    if (adding) setRemoveInvalidChecked(true);
+    setRemoveInvalidScopes((prev) =>
+      adding ? [...prev, scope] : prev.filter((v) => v !== scope));
+  };
   // 视频：上传 / 生成 / 删除；生成视频时下方展开配置卡片
   const [videoMode, setVideoMode] = useState<VideoMode | ''>('');
   const [videoExistMode, setVideoExistMode] = useState('');
@@ -2008,6 +2022,7 @@ export default function AutoEditDialog() {
   const [svcFillCfg, setSvcFillCfg] = useState<SvcFillConfig>({ fields: ['运费模板'], mode: 'nth', nth: '1', missing: 'random' });
   const [sizeFillPos, setSizeFillPos] = useState({ left: 0, top: 0 });
   const [svcFillPos, setSvcFillPos] = useState({ left: 0, top: 0 });
+  const [sizeTplCreate, setSizeTplCreate] = useState<{ rowId: string; shopName: string; categoryName: string } | null>(null);
   const sizeFillRef = useRef<HTMLDivElement>(null);
   const svcFillRef = useRef<HTMLDivElement>(null);
   const sizePanelRef = useRef<HTMLDivElement>(null);
@@ -3766,8 +3781,21 @@ export default function AutoEditDialog() {
             </FormRow>
 
             {/* 移除无效图片 */}
-            <FormRow label="移除无效图片" checked={removeInvalidChecked} onCheck={() => setRemoveInvalidChecked((v) => !v)}>
-              <span className="ae-hint">勾选并确定后，所有无法正常请求的图片都将被删除</span>
+            <FormRow label="移除无效图片" checked={removeInvalidChecked} onCheck={toggleRemoveInvalidRow}>
+              <div className="ae-scope-group">
+                {imageScopes.map((scope) => (
+                  <label key={scope} className="ae-check-line">
+                    <input
+                      type="checkbox"
+                      checked={removeInvalidScopes.includes(scope)}
+                      onChange={() => toggleRemoveInvalidScope(scope)}
+                    />
+                    <span className="ae-checkbox-mask" />
+                    <span>{scope}</span>
+                  </label>
+                ))}
+              </div>
+              <div className="ae-hint sub ae-hint-warn">图片较多时处理时间可能较长，建议只在发现有较多无效图片时使用</div>
             </FormRow>
 
             {/* 视频 */}
@@ -4578,6 +4606,13 @@ export default function AutoEditDialog() {
                           <ChevronDown />
                         </div>
                       </div>
+                      <button
+                        className="ae-btn-line"
+                        type="button"
+                        onClick={() => setSizeTplCreate({ rowId: row.id, shopName: row.name, categoryName: row.category })}
+                      >
+                        新建
+                      </button>
                       <button className="ae-sync-btn" type="button" onClick={() => setToast('同步尺码模板成功')}>同步</button>
                     </div>
                   ))}
@@ -5386,6 +5421,19 @@ export default function AutoEditDialog() {
         </div>
       </div>
     )}
+    <SizeTemplateCreateDialog
+      open={!!sizeTplCreate}
+      shopName={sizeTplCreate?.shopName ?? ''}
+      categoryName={sizeTplCreate?.categoryName ?? ''}
+      onClose={() => setSizeTplCreate(null)}
+      onCreate={(created) => {
+        const rowId = sizeTplCreate?.rowId;
+        setSizeTplValues((prev) => (rowId ? { ...prev, [rowId]: created.templateName } : prev));
+        setServiceChecked((prev) => ({ ...prev, size: true }));
+        setSizeTplCreate(null);
+        setToast('尺码模板已创建');
+      }}
+    />
     {toast && <div className="ae-toast">{toast}</div>}    <AnnotationViewer
       source={annotationSourceDocument as unknown as AnnotationSourceDocument}
       options={{

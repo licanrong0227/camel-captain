@@ -16,7 +16,8 @@ export type RankKind = 'sales' | 'traffic' | 'level' | 'product';
 const TAB_OPTIONS = [
   { key: 'sales', label: '销售额' },
   { key: 'traffic', label: '浏览量' },
-  { key: 'level', label: '等级' },
+  // 等级页签暂不展示
+  // { key: 'level', label: '等级' },
 ];
 
 const PERIOD_OPTIONS = [

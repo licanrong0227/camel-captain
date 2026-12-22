@@ -685,6 +685,7 @@ export function AdBoardPage({
               <Settings2 size={13} /> 自定义指标卡
             </button>
           </div>
+          <p className="cc-ad-scope-hint">广告数据包含全店自动广告、商品自动广告及手动广告数据</p>
           <div className="cc-kpi-grid">
             {kpis.map((kpi, index) => (
               <KpiCard

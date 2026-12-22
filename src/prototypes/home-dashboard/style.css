@@ -49,71 +49,55 @@ input {
 .hd-navbar {
   position: relative;
   z-index: 100;
-  flex: 0 0 50px;
-  height: 50px;
+  flex: 0 0 56px;
+  height: 56px;
   display: flex;
   align-items: center;
   background: #fff;
-  box-shadow: 3px 4px 4px rgba(0, 21, 41, 0.08);
+  border-bottom: 1px solid #e5e6eb;
 }
 
 .hd-logo-area {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  height: 50px;
-  padding-left: 0;
+  height: 56px;
+  padding-left: 20px;
 }
 
 .hd-logo {
-  width: 150px;
-  height: 50px;
+  width: 144px;
+  height: 48px;
   display: block;
   object-fit: contain;
   flex-shrink: 0;
 }
 
-.hd-logo-subtitle {
-  margin-left: 12px;
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 1;
-  color: #000;
-  white-space: nowrap;
-}
-
-.hd-nav-divider {
-  padding: 0 10px;
-  line-height: 50px;
-  font-size: 16px;
-  color: #bbb;
-  user-select: none;
-}
-
 .hd-top-nav {
   display: flex;
   align-items: center;
-  height: 50px;
+  gap: 16px;
+  height: 56px;
   min-width: 0;
+  margin-left: 52px;
 }
 
 .hd-nav-group {
   position: relative;
   display: flex;
   align-items: center;
-  height: 50px;
+  height: 56px;
 }
 
 .hd-nav-item {
   display: inline-flex;
   align-items: center;
   height: 32px;
-  margin: 9px 4px;
-  padding: 0 20px;
+  padding: 0 16px;
   border-radius: 8px;
   font-size: 14px;
   line-height: 32px;
-  color: #111;
+  color: #1d2129;
   white-space: nowrap;
   cursor: pointer;
   transition: color 0.2s, background-color 0.2s;
@@ -126,18 +110,18 @@ input {
 }
 
 .hd-nav-item.is-active {
-  color: var(--hd-primary);
-  background: #ffe9d5;
+  color: #ff7d29;
+  background: #ffefe5;
 }
 
 .hd-nav-item.is-active:hover {
-  color: var(--hd-primary);
-  background: #ffe9d5;
+  color: #ff7d29;
+  background: #ffefe5;
 }
 
 .hd-submenu {
   position: absolute;
-  top: 50px;
+  top: 56px;
   left: -4px;
   z-index: 300;
   min-width: 505px;
@@ -194,25 +178,71 @@ input {
 
 .hd-tools {
   margin-left: auto;
-  height: 50px;
+  height: 56px;
   display: flex;
   align-items: center;
-  padding-right: 16px;
+  padding-right: 20px;
   flex-shrink: 0;
+}
+
+.hd-task-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  position: relative;
+  color: #ff861c;
+  font-size: 14px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.hd-task-icon {
+  display: block;
+  flex-shrink: 0;
+  position: relative;
+  top: 1px;
+}
+
+.hd-tool-divider {
+  width: 1px;
+  height: 20px;
+  background: #e5e7eb;
+  flex-shrink: 0;
+}
+
+.hd-task-btn + .hd-tool-divider {
+  margin-left: 19px;
+  margin-right: 14px;
+}
+
+.hd-tool-group + .hd-tool-divider {
+  margin-left: 14px;
+  margin-right: 12px;
+}
+
+.hd-tool-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .hd-tool {
   position: relative;
-  height: 50px;
-  min-width: 38px;
-  padding: 0 8px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--hd-primary);
-  font-size: 18px;
+  color: #ff7a1a;
   cursor: pointer;
   transition: background 0.3s;
+}
+
+.hd-tool.is-bell {
+  color: #ff861c;
 }
 
 .hd-tool:hover {
@@ -222,51 +252,88 @@ input {
 .hd-vip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  height: 24px;
-  margin: 0 8px;
-  padding: 2px 8px;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 18px;
-  color: #fa8c16;
-  background: #fff;
-  border: 1px solid #fa8c16;
-  border-radius: 10px;
+  justify-content: center;
+  gap: 5px;
+  width: 99px;
+  height: 28px;
+  box-sizing: border-box;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #fff1df 0%, #ffe1bf 100%);
+  color: #9c4e13;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
   white-space: nowrap;
-  cursor: pointer;
-  user-select: none;
+  flex-shrink: 0;
+}
+
+.hd-vip-icon {
+  width: 21px;
+  height: 20px;
+  display: block;
+  flex-shrink: 0;
 }
 
 .hd-avatar-wrap {
   position: relative;
   display: inline-flex;
   align-items: center;
-  padding: 0 8px;
-  margin-right: 8px;
-  height: 50px;
+  padding: 0;
+  margin-left: 12px;
+  height: 56px;
   cursor: pointer;
 }
 
+.hd-account {
+  position: relative;
+  width: 32px;
+  height: 56px;
+  flex-shrink: 0;
+}
+
 .hd-avatar {
-  width: 40px;
-  height: 40px;
+  position: absolute;
+  top: 8px;
+  left: 0;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   display: block;
   object-fit: cover;
 }
 
-.hd-avatar-caret {
+.hd-account-tag {
   position: absolute;
-  right: -6px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: #5a5e66;
+  top: 33px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 17px;
+  padding: 4px 6px 0;
+  box-sizing: border-box;
+  border-radius: 9px;
+  border: 1.5px solid #fff;
+  background: linear-gradient(90deg, #ddf0ff 0%, #bec8ff 100%);
+  box-shadow: 0 1px 4px rgba(120, 130, 200, 0.28);
+  color: #3e6fec;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.hd-avatar-caret {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 12px;
+  color: #1d2129;
 }
 
 .hd-popover {
   position: absolute;
-  top: 54px;
+  top: 60px;
   right: 0;
   z-index: 400;
   background: #fff;
@@ -4684,6 +4751,46 @@ input {
   margin-top: 6px;
   font-size: 12px;
   color: var(--hd-danger);
+}
+
+.hd-excl-batch-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--hd-primary);
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.hd-excl-batch-link:hover {
+  color: #ff9a4d;
+}
+
+.hd-excl-batch-dialog {
+  width: min(560px, 94vw);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.hd-excl-batch-clear {
+  margin-right: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #86909c;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.hd-excl-batch-clear:hover {
+  color: var(--hd-danger);
+  text-decoration: underline;
 }
 
 .hd-btn:disabled {

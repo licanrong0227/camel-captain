@@ -9,9 +9,9 @@ import '../collage.css';
 import '../icon-sticker.css';
 
 import UploadImageDialog from './UploadImageDialog';
-import IconPickerDialog, { toTransparentIcon } from './IconPickerDialog';
+import IconPickerDialog, { toTransparentIcon } from '../../common/IconPickerDialog';
 import StickerLayer from './StickerLayer';
-import type { IconBg } from './IconPickerDialog';
+import type { IconBg } from '../../common/IconPickerDialog';
 import type { Sticker } from './StickerLayer';
 
 import sample01 from '../assets/samples/sample-01.jpg';

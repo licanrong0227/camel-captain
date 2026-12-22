@@ -14,6 +14,8 @@ import bag5 from './assets/bag-5.jpg';
 import { AnnotationViewer, type AnnotationSourceDocument } from '@axhub/annotation';
 import annotationSourceDocument from './annotation-source.json';
 import { TaskManagerDialog } from '../task-manager-dialog';
+import PurchaseBenefitDialog from './PurchaseBenefitDialog';
+import IconPickerDialog from '../common/IconPickerDialog';
 
 type NavKey = 'whiteBg' | 'translate' | 'addWatermark' | 'watermark' | 'resize' | 'sharpen';
 type SourceKey = 'main' | 'offSite' | 'spec' | 'detail';
@@ -118,40 +120,6 @@ const WATERMARK_ANGLES: { key: WatermarkAngle; label: string }[] = [
   { key: 'right', label: '向右倾斜' },
 ];
 
-const BUILTIN_ICON_FILES = import.meta.glob('./assets/builtin-icons/*.png', {
-  eager: true,
-  query: '?url',
-  import: 'default',
-}) as Record<string, string>;
-
-const BUILTIN_ICON_CATEGORIES = [
-  { zh: '快速送达', en: 'Fast Delivery' },
-  { zh: '热卖爆款', en: 'Best Seller' },
-  { zh: '超值特价', en: 'Super Price' },
-  { zh: '热销', en: 'Hot Sale' },
-  { zh: '新品上市', en: 'New Arrival' },
-  { zh: '24 小时', en: '24 Hours' },
-  { zh: '热门', en: 'Hot!' },
-  { zh: '赠鞋带、赠袜、吊牌', en: 'Extra Laces + Free Socks + TAG' },
-  { zh: '含鞋盒', en: 'With Box' },
-  { zh: '袜子', en: 'Sock' },
-  { zh: '24 小时发货', en: '24 Hours Shipping' },
-  { zh: '优质品质', en: 'Best Quality' },
-  { zh: '吊牌', en: 'Tag' },
-];
-
-const BUILTIN_ICONS = BUILTIN_ICON_CATEGORIES.map((category, catIndex) => {
-  const prefix = `c${String(catIndex + 1).padStart(2, '0')}-`;
-  const items = Object.keys(BUILTIN_ICON_FILES)
-    .filter((path) => path.includes(`/${prefix}`))
-    .sort()
-    .map((path) => {
-      const fileName = path.split('/').pop() as string;
-      return { id: fileName.replace('.png', ''), src: BUILTIN_ICON_FILES[path] };
-    });
-  return { key: prefix.slice(0, 3), zh: category.zh, en: category.en, name: category.zh, items };
-}).filter((cat) => cat.items.length > 0);
-
 const createGroups = (): Record<SourceKey, GroupState> => {
   const result = {} as Record<SourceKey, GroupState>;
   (Object.keys(SOURCE_IMAGES) as SourceKey[]).forEach((key) => {
@@ -247,11 +215,152 @@ const Spinner: React.FC<{ size?: number }> = ({ size = 16 }) => (
   </svg>
 );
 
-const Tip: React.FC<{ text: string; children: React.ReactNode }> = ({ text, children }) => (
-  <span className="biw-tip" data-tip={text}>
-    {children}
-  </span>
+const RefreshIcon: React.FC<{ spinning?: boolean }> = ({ spinning = false }) => (
+  <svg
+    className={`biw-credit-refresh-icon${spinning ? ' is-spinning' : ''}`}
+    width="13"
+    height="13"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <polyline points="23 4 23 10 17 10" />
+    <polyline points="1 20 1 14 7 14" />
+    <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+  </svg>
 );
+
+interface CreditTipProps {
+  costText: string;
+  credits: number;
+  refreshing: boolean;
+  align?: 'right' | 'center';
+  onRefresh: () => void;
+  onRecharge: () => void;
+  children: React.ReactNode;
+}
+
+const CreditTip: React.FC<CreditTipProps> = ({
+  costText,
+  credits,
+  refreshing,
+  align = 'right',
+  onRefresh,
+  onRecharge,
+  children,
+}) => {
+  const triggerRef = useRef<HTMLSpanElement | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ right?: number; left?: number; bottom: number } | null>(null);
+
+  const updatePos = useCallback(() => {
+    const el = triggerRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const bottom = window.innerHeight - rect.top + 10;
+    if (align === 'center') {
+      setPos({ left: rect.left + rect.width / 2, bottom });
+    } else {
+      setPos({ right: window.innerWidth - rect.right, bottom });
+    }
+  }, [align]);
+
+  const clearCloseTimer = () => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
+
+  const show = () => {
+    clearCloseTimer();
+    updatePos();
+    setOpen(true);
+  };
+
+  const scheduleHide = () => {
+    clearCloseTimer();
+    closeTimerRef.current = window.setTimeout(() => {
+      setOpen(false);
+      closeTimerRef.current = null;
+    }, 160);
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const onViewportChange = () => updatePos();
+    window.addEventListener('scroll', onViewportChange, true);
+    window.addEventListener('resize', onViewportChange);
+    return () => {
+      window.removeEventListener('scroll', onViewportChange, true);
+      window.removeEventListener('resize', onViewportChange);
+    };
+  }, [open, updatePos]);
+
+  useEffect(() => () => clearCloseTimer(), []);
+
+  const popStyle = pos
+    ? align === 'center'
+      ? { left: pos.left, bottom: pos.bottom, transform: 'translateX(-50%)' }
+      : { right: pos.right, bottom: pos.bottom }
+    : undefined;
+
+  return (
+    <span
+      ref={triggerRef}
+      className="biw-credit-trigger"
+      onMouseEnter={show}
+      onMouseLeave={scheduleHide}
+    >
+      {children}
+      {open &&
+        pos &&
+        createPortal(
+          <div
+            className={`biw-credit-pop${align === 'center' ? ' biw-credit-pop--center' : ''}`}
+            role="tooltip"
+            style={popStyle}
+            onMouseEnter={clearCloseTimer}
+            onMouseLeave={scheduleHide}
+          >
+            <div className="biw-credit-pop__cost">{costText}</div>
+            <div className="biw-credit-pop__row biw-credit-pop__row--credits">
+              <span className="biw-credit-pop__label">当前积分</span>
+              <span className="biw-credit-pop__value">{credits}</span>
+              <button
+                type="button"
+                className="biw-credit-pop__refresh"
+                aria-label="刷新当前积分"
+                onClick={onRefresh}
+              >
+                <RefreshIcon spinning={refreshing} />
+              </button>
+            </div>
+            <div className="biw-credit-pop__row biw-credit-pop__row--recharge">
+              <span className="biw-credit-pop__hint">积分不足？</span>
+              <button
+                type="button"
+                className="biw-credit-pop__recharge"
+                onClick={() => {
+                  setOpen(false);
+                  onRecharge();
+                }}
+              >
+                去充值
+              </button>
+            </div>
+            <span className="biw-credit-pop__arrow" aria-hidden="true" />
+          </div>,
+          document.body,
+        )}
+    </span>
+  );
+};
 
 const SelectAll: React.FC<{
   checked: boolean;
@@ -465,6 +574,9 @@ const delay = (ms: number) => new Promise<void>((resolve) => { window.setTimeout
 const BACKGROUND_TASK_KEY = 'erp-batch-image-background-task';
 // 演示用：后台任务 30 秒后视为完成，避免演示时长期拦截入口
 const BACKGROUND_TASK_DEMO_MS = 30 * 1000;
+// 演示用：当前积分初始值及每次刷新的变化（模拟后台任务在跑）
+const CREDIT_VALUES = [1280, 1160, 1025, 940, 860];
+const CREDIT_REFRESH_DELAY = 600;
 
 interface BatchImageWhiteBgProps {
   embedded?: boolean;
@@ -490,13 +602,10 @@ const BatchImageWhiteBg: React.FC<BatchImageWhiteBgProps> = ({ embedded = false,
   const [translateMode, setTranslateMode] = useState<'full' | 'detect'>('full');
   const [previewSrc, setPreviewSrc] = useState<string | null>(null);
   const [iconPickerOpen, setIconPickerOpen] = useState(false);
-  const [iconTab, setIconTab] = useState<'builtin' | 'custom'>('builtin');
-  const [iconCategory, setIconCategory] = useState(BUILTIN_ICONS[0]?.key ?? '');
-  const [iconDraft, setIconDraft] = useState('');
-  const [iconBgDraft, setIconBgDraft] = useState<IconBackground>('white');
-  const [customIcons, setCustomIcons] = useState<{ id: string; src: string }[]>([]);
-  const iconFileRef = useRef<HTMLInputElement | null>(null);
-  const iconUploadSeqRef = useRef(0);
+  const [creditIndex, setCreditIndex] = useState(0);
+  const [creditRefreshing, setCreditRefreshing] = useState(false);
+  const [purchaseOpen, setPurchaseOpen] = useState(false);
+  const creditRefreshTimerRef = useRef<number | null>(null);
   const [toast, setToast] = useState('');
   const [dragId, setDragId] = useState<string | null>(null);
 
@@ -540,12 +649,30 @@ const BatchImageWhiteBg: React.FC<BatchImageWhiteBgProps> = ({ embedded = false,
   );
   const allChecked = totalImages > 0 && totalSelected === totalImages;
   const someChecked = totalSelected > 0 && !allChecked;
-  const builtinCategory = BUILTIN_ICONS.find((cat) => cat.key === iconCategory) ?? BUILTIN_ICONS[0];
   const hasProcessed = useMemo(
     () => (Object.keys(groups) as SourceKey[]).some((key) => Object.keys(groups[key].processed).length > 0),
     [groups],
   );
   const showCreditTip = activeNav === 'whiteBg';
+  const credits = CREDIT_VALUES[creditIndex];
+
+  const refreshCredits = () => {
+    if (creditRefreshing) return;
+    setCreditRefreshing(true);
+    if (creditRefreshTimerRef.current !== null) window.clearTimeout(creditRefreshTimerRef.current);
+    creditRefreshTimerRef.current = window.setTimeout(() => {
+      setCreditIndex((prev) => (prev + 1) % CREDIT_VALUES.length);
+      setCreditRefreshing(false);
+      creditRefreshTimerRef.current = null;
+    }, CREDIT_REFRESH_DELAY);
+  };
+
+  useEffect(
+    () => () => {
+      if (creditRefreshTimerRef.current !== null) window.clearTimeout(creditRefreshTimerRef.current);
+    },
+    [],
+  );
 
   const showToast = (message: string) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -862,8 +989,9 @@ const BatchImageWhiteBg: React.FC<BatchImageWhiteBgProps> = ({ embedded = false,
     setTranslateMode('full');
     setPreviewSrc(null);
     setIconPickerOpen(false);
-    setIconDraft('');
-    setIconBgDraft('white');
+    setCreditIndex(0);
+    setCreditRefreshing(false);
+    setPurchaseOpen(false);
     setClosed(false);
   };
 
@@ -893,44 +1021,14 @@ const BatchImageWhiteBg: React.FC<BatchImageWhiteBgProps> = ({ embedded = false,
   };
 
   const openIconPicker = () => {
-    const matched = BUILTIN_ICONS.find((cat) => cat.items.some((item) => item.src === wm.imageUrl));
-    if (matched) {
-      setIconTab('builtin');
-      setIconCategory(matched.key);
-      setIconDraft(wm.imageUrl);
-    } else {
-      setIconTab(wm.imageUrl ? 'custom' : 'builtin');
-      setIconCategory(BUILTIN_ICONS[0]?.key ?? '');
-      setIconDraft(wm.imageUrl);
-    }
-    setIconBgDraft(wm.iconBg === 'transparent' ? 'transparent' : 'white');
     setIconPickerOpen(true);
   };
 
-  const switchIconTab = (next: 'builtin' | 'custom') => {
-    setIconTab(next);
-    setIconDraft('');
-  };
-
-  const handleIconFiles = (files: FileList | null) => {
-    if (!files) return;
-    Array.from(files).forEach((file) => {
-      if (!file.type.startsWith('image/')) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        iconUploadSeqRef.current += 1;
-        setCustomIcons((prev) => [...prev, { id: `custom-${iconUploadSeqRef.current}`, src: String(reader.result) }]);
-      };
-      reader.readAsDataURL(file);
-    });
-  };
-
-  const confirmBuiltinIcon = () => {
-    if (!iconDraft) return;
+  const confirmIcon = (src: string, bg: 'white' | 'transparent' | null) => {
     setWm((prev) => ({
       ...prev,
-      imageUrl: iconDraft,
-      iconBg: iconTab === 'custom' ? 'original' : iconBgDraft,
+      imageUrl: src,
+      iconBg: bg ?? 'original',
     }));
     setIconPickerOpen(false);
   };
@@ -1133,8 +1231,8 @@ const BatchImageWhiteBg: React.FC<BatchImageWhiteBgProps> = ({ embedded = false,
                               <span className="biw-wm-label">字号</span>
                               <Slider
                                 value={wm.fontSize}
-                                min={12}
-                                max={72}
+                                min={18}
+                                max={48}
                                 onChange={(fontSize) => setWm((prev) => ({ ...prev, fontSize }))}
                               />
                               <span className="biw-wm-value">{wm.fontSize}</span>
@@ -1161,7 +1259,7 @@ const BatchImageWhiteBg: React.FC<BatchImageWhiteBgProps> = ({ embedded = false,
                               <span className="biw-wm-label">大小</span>
                               <Slider
                                 value={wm.size}
-                                min={10}
+                                min={50}
                                 max={200}
                                 onChange={(size) => setWm((prev) => ({ ...prev, size }))}
                               />
@@ -1174,7 +1272,7 @@ const BatchImageWhiteBg: React.FC<BatchImageWhiteBgProps> = ({ embedded = false,
                           <span className="biw-wm-label">透明度</span>
                           <Slider
                             value={wm.opacity}
-                            min={0}
+                            min={20}
                             max={100}
                             onChange={(opacity) => setWm((prev) => ({ ...prev, opacity }))}
                           />
@@ -1245,14 +1343,22 @@ const BatchImageWhiteBg: React.FC<BatchImageWhiteBgProps> = ({ embedded = false,
                             <Spinner size={14} />
                             {stopping ? '停止中' : '停止处理'}
                           </button>
+                        ) : showCreditTip ? (
+                          <CreditTip
+                            costText="每处理1张图片消耗 xx 算力"
+                            credits={credits}
+                            refreshing={creditRefreshing}
+                            onRefresh={refreshCredits}
+                            onRecharge={() => setPurchaseOpen(true)}
+                          >
+                            <button type="button" className="biw-start-btn" onClick={startProcess}>
+                              开始处理
+                              <i className="biw-help">?</i>
+                            </button>
+                          </CreditTip>
                         ) : (
                           <button type="button" className="biw-start-btn" onClick={startProcess}>
                             开始处理
-                            {showCreditTip && (
-                              <Tip text="每处理1张图片消耗 xx 算力">
-                                <i className="biw-help">?</i>
-                              </Tip>
-                            )}
                           </button>
                         )}
                       </div>
@@ -1443,18 +1549,32 @@ const BatchImageWhiteBg: React.FC<BatchImageWhiteBgProps> = ({ embedded = false,
                   请选择去水印版本
                 </div>
                 <div className="biw-version-btns">
-                  <button type="button" className="biw-version-btn" onClick={() => chooseVersion('pro')}>
-                    Pro版本
-                    <Tip text="每次点击消耗 xx 算力">
+                  <CreditTip
+                    costText="每次点击消耗 xx 算力"
+                    credits={credits}
+                    refreshing={creditRefreshing}
+                    align="center"
+                    onRefresh={refreshCredits}
+                    onRecharge={() => setPurchaseOpen(true)}
+                  >
+                    <button type="button" className="biw-version-btn" onClick={() => chooseVersion('pro')}>
+                      Pro版本
                       <i className="biw-help biw-help--plain">?</i>
-                    </Tip>
-                  </button>
-                  <button type="button" className="biw-version-btn" onClick={() => chooseVersion('normal')}>
-                    普通版
-                    <Tip text="每次点击消耗 xx 算力">
+                    </button>
+                  </CreditTip>
+                  <CreditTip
+                    costText="每次点击消耗 xx 算力"
+                    credits={credits}
+                    refreshing={creditRefreshing}
+                    align="center"
+                    onRefresh={refreshCredits}
+                    onRecharge={() => setPurchaseOpen(true)}
+                  >
+                    <button type="button" className="biw-version-btn" onClick={() => chooseVersion('normal')}>
+                      普通版
                       <i className="biw-help biw-help--plain">?</i>
-                    </Tip>
-                  </button>
+                    </button>
+                  </CreditTip>
                 </div>
               </div>
               <div className="biw-version-footer">
@@ -1521,134 +1641,13 @@ const BatchImageWhiteBg: React.FC<BatchImageWhiteBgProps> = ({ embedded = false,
           </div>
         )}
 
-        {iconPickerOpen && (
-          <div className="biw-layer biw-layer--prompt">
-            <div className="biw-dialog biw-dialog--icon-picker" role="dialog" aria-modal="true" aria-label="图标">
-              <div className="biw-dialog__header">
-                <span className="biw-dialog__title">图标</span>
-                <button type="button" className="biw-dialog__close" aria-label="关闭" onClick={() => setIconPickerOpen(false)}>
-                  <CloseIcon />
-                </button>
-              </div>
-              <div className="biw-icon-tabs" role="tablist">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={iconTab === 'builtin'}
-                  className={`biw-icon-tab${iconTab === 'builtin' ? ' is-active' : ''}`}
-                  onClick={() => switchIconTab('builtin')}
-                >
-                  内置图标
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={iconTab === 'custom'}
-                  className={`biw-icon-tab${iconTab === 'custom' ? ' is-active' : ''}`}
-                  onClick={() => switchIconTab('custom')}
-                >
-                  自定义图标
-                </button>
-              </div>
-              <div className="biw-icon-picker">
-                {iconTab === 'builtin' && (
-                  <div className="biw-icon-picker__cats">
-                    {BUILTIN_ICONS.map((cat) => (
-                      <button
-                        key={cat.key}
-                        type="button"
-                        className={`biw-icon-picker__cat${cat.key === builtinCategory?.key ? ' is-active' : ''}`}
-                        title={`${cat.zh}（${cat.en}）`}
-                        onClick={() => setIconCategory(cat.key)}
-                      >
-                        <span className="biw-icon-picker__cat-zh">{cat.zh}</span>
-                        <span className="biw-icon-picker__cat-en">{cat.en}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <div className="biw-icon-picker__grid">
-                  {iconTab === 'custom' && (
-                    <button
-                      type="button"
-                      className="biw-icon-picker__upload"
-                      onClick={() => iconFileRef.current?.click()}
-                    >
-                      <PlusIcon />
-                      <span>上传图标</span>
-                    </button>
-                  )}
-                  {(iconTab === 'custom' ? customIcons : builtinCategory?.items ?? []).map((icon) => (
-                    <button
-                      key={icon.id}
-                      type="button"
-                      className={`biw-icon-picker__item${iconDraft === icon.src ? ' is-checked' : ''}`}
-                      onClick={() => setIconDraft(icon.src)}
-                    >
-                      <img src={icon.src} alt="" />
-                      {iconDraft === icon.src && (
-                        <span className="biw-icon-picker__check">
-                          <CheckIcon size={10} strokeWidth={4} />
-                        </span>
-                      )}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <input
-                ref={iconFileRef}
-                type="file"
-                accept="image/*"
-                multiple
-                style={{ display: 'none' }}
-                onChange={(e) => {
-                  handleIconFiles(e.target.files);
-                  e.target.value = '';
-                }}
-              />
-              <div className={`biw-icon-picker__footer${iconTab === 'custom' ? ' biw-icon-picker__footer--end' : ''}`}>
-                {iconTab === 'builtin' && (
-                  <div className="biw-icon-picker__bg">
-                    <span className="biw-icon-picker__bg-label">图标背景</span>
-                    <div className="biw-radio-group">
-                      <label className="biw-radio">
-                        <input
-                          type="radio"
-                          checked={iconBgDraft === 'white'}
-                          onChange={() => setIconBgDraft('white')}
-                        />
-                        <span className="biw-radio-dot" />
-                        <span>白色</span>
-                      </label>
-                      <label className="biw-radio">
-                        <input
-                          type="radio"
-                          checked={iconBgDraft === 'transparent'}
-                          onChange={() => setIconBgDraft('transparent')}
-                        />
-                        <span className="biw-radio-dot" />
-                        <span>透明</span>
-                      </label>
-                    </div>
-                  </div>
-                )}
-                <div className="biw-icon-picker__actions">
-                  <button type="button" className="biw-btn biw-btn--cancel" onClick={() => setIconPickerOpen(false)}>
-                    取消
-                  </button>
-                  <button
-                    type="button"
-                    className="biw-btn biw-btn--confirm"
-                    disabled={!iconDraft}
-                    onClick={confirmBuiltinIcon}
-                  >
-                    确定
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
+        <IconPickerDialog
+          open={iconPickerOpen}
+          value={wm.imageUrl}
+          bg={wm.iconBg === 'transparent' ? 'transparent' : 'white'}
+          onClose={() => setIconPickerOpen(false)}
+          onConfirm={confirmIcon}
+        />
 
         {taskManagerOpen && (
           <TaskManagerDialog
@@ -1693,6 +1692,8 @@ const BatchImageWhiteBg: React.FC<BatchImageWhiteBgProps> = ({ embedded = false,
             </div>,
             document.body,
           )}
+
+        {purchaseOpen && <PurchaseBenefitDialog onClose={() => setPurchaseOpen(false)} />}
 
         {toast && <div className="biw-toast">{toast}</div>}
       </div>

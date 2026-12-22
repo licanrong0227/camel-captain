@@ -36,6 +36,7 @@
   "dependencies": {
     "@axhub/annotation": "1.0.19",
     "@axhub/commentary-react": "^1.0.0",
+    "animejs": "^5.1.0",
     "lucide-react": "0.562.0",
     "tar-stream": "3.1.7"
   }

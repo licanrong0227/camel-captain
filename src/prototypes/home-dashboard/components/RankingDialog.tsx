@@ -18,7 +18,8 @@ const PERIODS: Record<'sales' | 'traffic' | 'product' | 'level', Array<{ key: St
 const STORE_DIMS: Array<{ key: 'sales' | 'traffic' | 'level'; label: string }> = [
   { key: 'sales', label: '销售额' },
   { key: 'traffic', label: '浏览量' },
-  { key: 'level', label: '等级' },
+  // 等级页签暂不展示
+  // { key: 'level', label: '等级' },
 ];
 
 const PRODUCT_METRICS: Array<{ key: ProductRankMetric; label: string }> = [

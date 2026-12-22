@@ -1,0 +1,796 @@
+/* 图片编辑原型样式：沿用 camel-captain-erp 设计规范（品牌橙 #FF7D29、4px 控件圆角、8px 卡片圆角） */
+
+.tie-page {
+  --tie-brand: #ff7d29;
+  --tie-brand-hover: #ff9148;
+  --tie-brand-active: #d25909;
+  --tie-brand-1: #ffefe5;
+  --tie-brand-2: #ffd9bf;
+  --tie-text-1: #1d2129;
+  --tie-text-2: #4e5969;
+  --tie-text-3: #86909c;
+  --tie-border: #e5e6eb;
+  --tie-divider: #ebeef5;
+  --tie-bg: #f7f8fa;
+  --tie-fill: #f2f3f5;
+  min-height: 100vh;
+  background: var(--tie-bg);
+  color: var(--tie-text-1);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", Helvetica, Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tie-page,
+.tie-page *,
+.tie-page *::before,
+.tie-page *::after {
+  box-sizing: border-box;
+}
+
+/* ---------- 顶栏（仅加载失败页使用） ---------- */
+
+.tie-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: #fff;
+  border-bottom: 1px solid var(--tie-border);
+}
+
+.tie-topbar-inner {
+  max-width: 1240px;
+  height: 64px;
+  margin: 0 auto;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.tie-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.tie-brand-mark {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: var(--tie-brand);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.tie-brand-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--tie-text-1);
+}
+
+.tie-brand-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--tie-text-3);
+}
+
+/* ---------- 按钮 ---------- */
+
+.tie-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: #fff;
+  color: var(--tie-text-1);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.tie-btn:focus-visible {
+  outline: 2px solid var(--tie-brand);
+  outline-offset: 1px;
+}
+
+.tie-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.tie-btn--primary {
+  background: var(--tie-brand);
+  border-color: var(--tie-brand);
+  color: #fff;
+}
+
+.tie-btn--primary:not(:disabled):hover {
+  background: var(--tie-brand-hover);
+  border-color: var(--tie-brand-hover);
+}
+
+.tie-btn--primary:not(:disabled):active {
+  background: var(--tie-brand-active);
+  border-color: var(--tie-brand-active);
+}
+
+.tie-btn--outline {
+  background: #fff;
+  border-color: var(--tie-border);
+  color: var(--tie-text-1);
+}
+
+.tie-btn--outline:not(:disabled):hover {
+  border-color: var(--tie-brand-2);
+  background: #fff8f3;
+  color: var(--tie-brand-active);
+}
+
+.tie-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--tie-text-3);
+  cursor: pointer;
+}
+
+.tie-icon-btn:hover {
+  background: var(--tie-fill);
+  color: var(--tie-text-1);
+}
+
+/* ---------- 编辑态全屏区域 ---------- */
+
+.tie-editor-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  padding: 12px;
+  background: #f2f3f5;
+  display: flex;
+}
+
+.tie-editor-shell {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border: 1px solid var(--tie-border);
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 8px 30px rgba(29, 33, 41, 0.08);
+}
+
+.tie-editor-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  background: #fff;
+}
+
+.tie-fie-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: #fff;
+}
+
+.tie-fie-container {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #fff;
+}
+
+.tie-fie-container > div {
+  height: 100%;
+  min-height: 0;
+}
+
+/* 左侧页签整体下移，给最顶部的 AI编辑 入口留出位置 */
+.tie-fie-container .FIE_tabs {
+  padding-top: 98px !important;
+}
+
+.tie-editor-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #fff;
+  color: var(--tie-text-2);
+  font-size: 13px;
+}
+
+.tie-spin {
+  animation: tie-spin 0.9s linear infinite;
+  color: var(--tie-brand);
+}
+
+@keyframes tie-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- 左侧 AI编辑 入口（与 Filerobot 页签同款样式） ---------- */
+
+.tie-ai-tab {
+  position: absolute;
+  top: 81px;
+  left: 16px;
+  z-index: 6;
+  width: 72px;
+  height: 66px;
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 4px;
+  background: #fff;
+  color: #768a9f;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.tie-ai-tab-label {
+  font-size: 12px;
+  line-height: 14px;
+  color: #37414b;
+  transition: color 0.15s ease;
+}
+
+.tie-ai-tab:hover,
+.tie-ai-tab:hover .tie-ai-tab-label {
+  color: #4958bc;
+}
+
+.tie-ai-tab:hover {
+  background: #f4f7ff;
+}
+
+.tie-ai-tab.is-active {
+  background: #ecf3ff;
+  color: #4958bc;
+}
+
+.tie-ai-tab.is-active .tie-ai-tab-label {
+  color: #4958bc;
+}
+
+/* ---------- 右侧图片列表 ---------- */
+
+.tie-image-panel {
+  flex: none;
+  width: 224px;
+  height: 100%;
+  padding: 14px 12px 16px;
+  overflow-y: auto;
+  border-left: 1px solid var(--tie-divider);
+  background: #fff;
+}
+
+.tie-image-panel-title {
+  padding: 0 4px 10px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--tie-text-1);
+}
+
+.tie-image-group + .tie-image-group {
+  margin-top: 12px;
+}
+
+.tie-image-group-label {
+  padding: 0 4px 4px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--tie-text-3);
+}
+
+.tie-image-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 2px 4px 0;
+}
+
+.tie-image-item {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--tie-fill);
+  cursor: pointer;
+  transition: box-shadow 0.15s ease;
+}
+
+.tie-image-item:hover {
+  box-shadow: 0 0 0 1px var(--tie-brand-2);
+}
+
+.tie-image-item.is-active {
+  box-shadow: 0 0 0 1.5px var(--tie-brand), 0 4px 10px rgba(255, 125, 41, 0.18);
+}
+
+.tie-image-thumb {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: var(--tie-fill);
+}
+
+.tie-image-res {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  height: 16px;
+  padding: 0 4px;
+  display: flex;
+  align-items: center;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ---------- AI编辑 底部面板（与其他页签一致，占据底部工具区） ---------- */
+
+.tie-fie-wrap.is-ai-mode .FIE_tools-bar-wrapper {
+  visibility: hidden;
+}
+
+/* AI页签选中时取消 Filerobot 原页签的高亮，避免两个页签同时选中 */
+.tie-fie-wrap.is-ai-mode .FIE_tab[aria-selected='true'] {
+  background: #fff !important;
+}
+
+.tie-fie-wrap.is-ai-mode .FIE_tab[aria-selected='true'] .FIE_tab-label {
+  color: #37414b !important;
+}
+
+.tie-fie-wrap.is-ai-mode .FIE_tab[aria-selected='true'] svg {
+  color: #768a9f !important;
+}
+
+.tie-ai-panel-wrap {
+  position: absolute;
+  left: 108px;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  padding: 0 24px 16px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.tie-ai-panel {
+  width: 702px;
+  max-width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--tie-divider);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 6px 24px rgba(29, 33, 41, 0.12);
+  pointer-events: auto;
+}
+
+.tie-ai-prompt {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  padding: 7px 10px;
+  border: 1px solid var(--tie-border);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--tie-text-1);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  resize: none;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.tie-ai-prompt::placeholder {
+  color: #a9b0ba;
+}
+
+.tie-ai-prompt:focus {
+  border-color: var(--tie-brand);
+}
+
+.tie-ai-panel-row {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tie-ai-panel-label {
+  flex: none;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--tie-text-3);
+}
+
+.tie-ai-quick-row {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tie-ai-quick-row > .ep-credit-trigger {
+  display: flex;
+}
+
+.tie-ai-chip {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 4px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--tie-border);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--tie-text-2);
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.tie-ai-chip:hover {
+  border-color: var(--tie-brand-2);
+  background: #fff8f3;
+  color: var(--tie-brand-active);
+}
+
+.tie-ai-chip svg {
+  flex: none;
+  color: var(--tie-text-2);
+}
+
+.tie-ai-chip:hover svg {
+  color: var(--tie-brand);
+}
+
+.tie-ai-chip-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.tie-ai-help {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 13px;
+  height: 13px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-style: normal;
+  font-size: 10px;
+  line-height: 1;
+  opacity: 0.7;
+}
+
+.tie-ai-chip .tie-ai-help {
+  width: 12px;
+  height: 12px;
+  font-size: 9px;
+}
+
+.tie-ai-help--light {
+  opacity: 0.9;
+}
+
+.tie-ai-send {
+  flex: none;
+}
+
+/* ---------- 覆盖原图 二次确认弹窗 ---------- */
+
+.tie-ai-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  padding: 24px;
+  background: rgba(29, 33, 41, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tie-confirm-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--tie-divider);
+}
+
+.tie-confirm-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--tie-text-1);
+}
+
+.tie-confirm-title svg {
+  color: #fa8c16;
+}
+
+.tie-confirm-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--tie-divider);
+  margin-top: 12px;
+}
+
+/* ---------- AI处理中 遮罩（处理完成前禁止其他编辑） ---------- */
+
+.tie-ai-busy {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.82);
+  cursor: not-allowed;
+}
+
+.tie-ai-busy-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 22px 28px;
+  border: 1px solid var(--tie-border);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 30px rgba(29, 33, 41, 0.12);
+  text-align: center;
+}
+
+.tie-ai-busy-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--tie-text-1);
+}
+
+.tie-ai-busy-sub {
+  font-size: 12px;
+  color: var(--tie-text-3);
+}
+
+/* ---------- 覆盖原图 二次确认 ---------- */
+
+.tie-confirm-dialog {
+  width: 440px;
+  max-width: 100%;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 12px 40px rgba(29, 33, 41, 0.18);
+  overflow: hidden;
+}
+
+.tie-confirm-body {
+  padding: 16px 20px 4px;
+}
+
+.tie-confirm-preview {
+  height: 180px;
+  padding: 10px;
+  border-radius: 6px;
+  background: var(--tie-fill);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.tie-confirm-shot {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 160px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.tie-confirm-shot img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.tie-confirm-arrow {
+  flex: none;
+  color: var(--tie-text-3);
+}
+
+.tie-confirm-text {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--tie-text-2);
+}
+
+/* ---------- 加载失败 ---------- */
+
+.tie-error-wrap {
+  padding: 64px 24px;
+  display: flex;
+  justify-content: center;
+}
+
+.tie-error-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 32px 28px;
+  background: #fff;
+  border: 1px solid var(--tie-border);
+  border-radius: 8px;
+  text-align: center;
+}
+
+.tie-error-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #fee9e7;
+  color: #f44837;
+}
+
+.tie-error-card h2 {
+  margin: 14px 0 8px;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--tie-text-1);
+}
+
+.tie-error-card p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--tie-text-2);
+  word-break: break-word;
+}
+
+.tie-error-actions {
+  margin-top: 22px;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* ---------- 轻提示 ---------- */
+
+.tie-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 32px;
+  z-index: 200;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 16px;
+  border-radius: 6px;
+  background: rgba(29, 33, 41, 0.92);
+  color: #fff;
+  font-size: 13px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+  animation: tie-toast-in 0.2s ease-out;
+}
+
+.tie-toast svg {
+  color: #b6ead0;
+}
+
+@keyframes tie-toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+/* ---------- 响应式 ---------- */
+
+@media (max-width: 1024px) {
+  .tie-image-panel {
+    width: 188px;
+  }
+}
+
+@media (max-width: 860px) {
+  .tie-topbar-inner {
+    padding: 0 16px;
+  }
+
+  .tie-editor-screen {
+    padding: 0;
+  }
+
+  .tie-editor-shell {
+    border: none;
+    border-radius: 0;
+  }
+}

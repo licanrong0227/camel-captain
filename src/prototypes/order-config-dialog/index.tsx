@@ -7,7 +7,7 @@ import PidRuleDialog from './pid-rule-dialog';
 import { createDefaultPidConfig, type PidConfig } from './pid-rule-model';
 import './style.css';
 
-type TabKey = 'list' | 'waybill' | 'platform' | 'outbound' | 'im' | 'pid';
+type TabKey = 'list' | 'waybill' | 'platform' | 'outbound' | 'declare' | 'im' | 'pid';
 type ImKey = 'failed' | 'arrived';
 
 const TABS: Array<{ key: TabKey; label: string }> = [
@@ -15,6 +15,7 @@ const TABS: Array<{ key: TabKey; label: string }> = [
   { key: 'waybill', label: '申请运单号' },
   { key: 'platform', label: '提交平台' },
   { key: 'outbound', label: '出库' },
+  { key: 'declare', label: '申报信息' },
   { key: 'im', label: 'IM自动回复' },
   { key: 'pid', label: 'Pid 码配置' },
 ];
@@ -48,10 +49,24 @@ const PRINT_SIZE_OPTIONS = [
   { value: '100*150', label: '100*150' },
 ];
 
-const ORDER_GOODS_OPTIONS = [
-  { value: 'collapse', label: '自动折叠' },
-  { value: 'expand', label: '自动展开' },
+const UNIT_VALUE_OPTIONS = [
+  { value: 'order', label: '订单商品金额' },
+  { value: 'fixed', label: '固定金额' },
 ];
+
+const HS_CODE_OPTIONS = [
+  { value: 'auto', label: '自动获取' },
+  { value: 'fixed', label: '固定编码' },
+];
+
+function normalizeAmount(raw: string) {
+  let cleaned = raw.replace(/[^\d.]/g, '');
+  if (!cleaned) return '';
+  if (cleaned.startsWith('.')) cleaned = `0${cleaned}`;
+  const [integer, ...decimal] = cleaned.split('.');
+  if (!decimal.length) return integer;
+  return `${integer}.${decimal.join('').slice(0, 2)}`;
+}
 
 const TRANSLATIONS: Record<string, string> = {
   Hello: 'Hello',
@@ -166,13 +181,69 @@ function Row({
   );
 }
 
+function NumberInput({
+  value,
+  placeholder,
+  ariaLabel,
+  onChange,
+}: {
+  value: string;
+  placeholder: string;
+  ariaLabel: string;
+  onChange: (value: string) => void;
+}) {
+  const current = value === '' ? 0 : Number(value);
+  const bump = (delta: number) => {
+    const next = Math.round((current + delta) * 100) / 100;
+    onChange(String(next <= 0 ? 0 : next));
+  };
+  return (
+    <span className="ocd-num">
+      <button
+        type="button"
+        className="ocd-num__btn"
+        aria-label={`减少${ariaLabel}`}
+        disabled={current <= 0}
+        onClick={() => bump(-1)}
+      >
+        -
+      </button>
+      <input
+        className="ocd-num__input"
+        value={value}
+        placeholder={placeholder}
+        inputMode="decimal"
+        aria-label={ariaLabel}
+        onChange={(event) => onChange(normalizeAmount(event.target.value))}
+        onBlur={() => {
+          if (value.endsWith('.')) onChange(value.slice(0, -1));
+        }}
+      />
+      <button
+        type="button"
+        className="ocd-num__btn"
+        aria-label={`增加${ariaLabel}`}
+        onClick={() => bump(1)}
+      >
+        +
+      </button>
+    </span>
+  );
+}
+
 export default function OrderConfigDialog() {
   const [open, setOpen] = useState(true);
   const [tab, setTab] = useState<TabKey>('list');
-  const [orderGoods, setOrderGoods] = useState('collapse');
+  const [shippingAlert, setShippingAlert] = useState(true);
+  const [procurementAlert, setProcurementAlert] = useState(true);
+  const [orderGoodsCollapse, setOrderGoodsCollapse] = useState(true);
   const [waybill, setWaybill] = useState('unlimited');
   const [platform, setPlatform] = useState('unlimited');
   const [printSize, setPrintSize] = useState('100*150');
+  const [unitValueMode, setUnitValueMode] = useState('order');
+  const [fixedUnitValue, setFixedUnitValue] = useState('');
+  const [hsCodeMode, setHsCodeMode] = useState('auto');
+  const [fixedHsCode, setFixedHsCode] = useState('');
   const [im, setIm] = useState<Record<ImKey, { enabled: boolean; text: string }>>({
     failed: { enabled: true, text: 'Hello' },
     arrived: { enabled: true, text: 'Hello' },
@@ -234,9 +305,16 @@ export default function OrderConfigDialog() {
 
   const handleReopen = () => {
     setTab('list');
+    setShippingAlert(true);
+    setProcurementAlert(true);
+    setOrderGoodsCollapse(true);
     setWaybill('unlimited');
     setPlatform('unlimited');
     setPrintSize('100*150');
+    setUnitValueMode('order');
+    setFixedUnitValue('');
+    setHsCodeMode('auto');
+    setFixedHsCode('');
     setIm({
       failed: { enabled: true, text: 'Hello' },
       arrived: { enabled: true, text: 'Hello' },
@@ -299,14 +377,29 @@ export default function OrderConfigDialog() {
                 <div className="ocd-main">
                   <div className="ocd-content">
                     {tab === 'list' && (
-                      <Row label="订单商品信息">
-                        <RadioGroup
-                          name="订单商品信息"
-                          value={orderGoods}
-                          options={ORDER_GOODS_OPTIONS}
-                          onChange={setOrderGoods}
-                        />
-                      </Row>
+                      <>
+                        <Row label="发货预警">
+                          <Switch
+                            checked={shippingAlert}
+                            label="发货预警"
+                            onChange={() => setShippingAlert((value) => !value)}
+                          />
+                        </Row>
+                        <Row label="采购预警">
+                          <Switch
+                            checked={procurementAlert}
+                            label="采购预警"
+                            onChange={() => setProcurementAlert((value) => !value)}
+                          />
+                        </Row>
+                        <Row label="订单商品信息自动折叠">
+                          <Switch
+                            checked={orderGoodsCollapse}
+                            label="订单商品信息自动折叠"
+                            onChange={() => setOrderGoodsCollapse((value) => !value)}
+                          />
+                        </Row>
+                      </>
                     )}
 
                     {tab === 'waybill' && (
@@ -325,6 +418,52 @@ export default function OrderConfigDialog() {
                       <Row label="打印面单尺寸">
                         <RadioGroup name="打印面单尺寸" value={printSize} options={PRINT_SIZE_OPTIONS} onChange={setPrintSize} />
                       </Row>
+                    )}
+
+                    {tab === 'declare' && (
+                      <>
+                        <Row label="自动填写单位价值">
+                          <RadioGroup
+                            name="自动填写单位价值"
+                            value={unitValueMode}
+                            options={UNIT_VALUE_OPTIONS}
+                            onChange={setUnitValueMode}
+                          />
+                          {unitValueMode === 'fixed' && (
+                            <NumberInput
+                              value={fixedUnitValue}
+                              placeholder="请输入固定金额"
+                              ariaLabel="固定金额"
+                              onChange={setFixedUnitValue}
+                            />
+                          )}
+                        </Row>
+                        <Row label="自动填写海关编码">
+                          <RadioGroup
+                            name="自动填写海关编码"
+                            value={hsCodeMode}
+                            options={HS_CODE_OPTIONS}
+                            onChange={setHsCodeMode}
+                          />
+                          {hsCodeMode === 'fixed' && (
+                            <div className="ocd-declare-field">
+                              <input
+                                className="ocd-input ocd-input--code"
+                                value={fixedHsCode}
+                                placeholder="请输入固定编码"
+                                aria-label="固定编码"
+                                onChange={(event) => setFixedHsCode(event.target.value)}
+                              />
+                            </div>
+                          )}
+                          {hsCodeMode === 'auto' && (
+                            <div className="ocd-declare-tip">
+                              系统会根据商品的<strong>中文名</strong>自动查询海关编码，并填入查询到的
+                              <strong>第一个符合条件的海关编码</strong>。
+                            </div>
+                          )}
+                        </Row>
+                      </>
                     )}
 
                     {tab === 'im' && (

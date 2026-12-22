@@ -71,8 +71,8 @@ const HOME_KPI_TIPS: Record<string, string> = {
   sales: '当日成交金额之和（不含税费）',
   orders: '当日成交订单数',
   qty: '当日成交商品件数',
-  adCost: '昨日广告花费之和',
-  roas: '昨日广告 GMV / 广告消耗',
+  adCost: '广告花费之和',
+  roas: '广告 GMV / 广告消耗',
 };
 
 const TREND_VIEWS = [
@@ -89,7 +89,8 @@ const TREND_PERIODS = [
 const STORE_RANK_TABS = [
   { key: 'sales', label: '销售额' },
   { key: 'traffic', label: '浏览量' },
-  { key: 'level', label: '等级' },
+  // 等级页签暂不展示
+  // { key: 'level', label: '等级' },
 ];
 
 const PRODUCT_METRICS = [
@@ -129,7 +130,7 @@ export function HomePage({
     const timer = window.setTimeout(() => setStoreSyncing(false), 2600);
     return () => window.clearTimeout(timer);
   }, []);
-  const [trendPeriod, setTrendPeriod] = useState<HomeTrendPeriod>('d30');
+  const [trendPeriod, setTrendPeriod] = useState<HomeTrendPeriod>('d7');
   const [trendMetric, setTrendMetric] = useState<'sales' | 'qty' | 'adCost' | 'adGmv' | 'roas'>('sales');
   const [trendSettingsOpen, setTrendSettingsOpen] = useState(false);
   const [trendStoreIds, setTrendStoreIds] = useState<number[]>([]);

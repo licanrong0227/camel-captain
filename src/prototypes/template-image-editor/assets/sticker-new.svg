@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360">
+  <rect x="24" y="24" width="312" height="312" rx="68" fill="#2881FF"/>
+  <rect x="42" y="42" width="276" height="276" rx="52" fill="none" stroke="#BFD9FF" stroke-width="4" stroke-dasharray="10 8"/>
+  <path d="M180 76l10.5 24.5L216 104l-19 18 5 26-22-13-22 13 5-26-19-18 25.5-3.5z" fill="#FFE45C"/>
+  <text x="180" y="212" text-anchor="middle" font-family="'Microsoft YaHei','PingFang SC',sans-serif" font-size="58" font-weight="800" fill="#FFFFFF">新品上市</text>
+  <line x1="112" y1="236" x2="248" y2="236" stroke="#BFD9FF" stroke-width="3" stroke-dasharray="6 6"/>
+  <text x="180" y="282" text-anchor="middle" font-family="'Microsoft YaHei','PingFang SC',sans-serif" font-size="30" font-weight="600" letter-spacing="4" fill="#D6E6FF">首发限定</text>
+</svg>

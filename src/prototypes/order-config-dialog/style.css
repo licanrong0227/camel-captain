@@ -504,6 +504,94 @@
   background: var(--ocd-brand-hover);
 }
 
+.ocd-input--code {
+  width: 180px;
+  padding: 0 12px;
+}
+
+.ocd-declare-field {
+  flex: 1 0 100%;
+}
+
+.ocd-num {
+  display: inline-flex;
+  flex: none;
+  align-items: stretch;
+  width: 190px;
+  height: 32px;
+  border: 1px solid var(--ocd-border);
+  border-radius: 4px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.ocd-num:focus-within {
+  border-color: var(--ocd-brand);
+}
+
+.ocd-num__btn {
+  flex: none;
+  width: 28px;
+  padding: 0;
+  border: 0;
+  background: #f5f7fa;
+  color: var(--ocd-text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 30px;
+  cursor: pointer;
+}
+
+.ocd-num__btn:first-child {
+  border-right: 1px solid var(--ocd-border);
+}
+
+.ocd-num__btn:last-child {
+  border-left: 1px solid var(--ocd-border);
+}
+
+.ocd-num__btn:hover:not(:disabled) {
+  background: var(--ocd-brand-soft);
+  color: var(--ocd-brand);
+}
+
+.ocd-num__btn:disabled {
+  color: var(--ocd-placeholder);
+  cursor: not-allowed;
+}
+
+.ocd-num__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ocd-text);
+  font: inherit;
+  font-size: 14px;
+  text-align: center;
+}
+
+.ocd-num__input::placeholder {
+  color: var(--ocd-placeholder);
+  font-size: 12px;
+}
+
+.ocd-declare-tip {
+  flex: 1 0 100%;
+  padding: 8px 12px;
+  border-radius: 4px;
+  background: var(--ocd-brand-soft);
+  color: var(--ocd-text);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.ocd-declare-tip strong {
+  color: var(--ocd-brand-active);
+  font-weight: 500;
+}
+
 /* ===== 自动生成 Pid 码入口 ===== */
 .ocd-settings-entry {
   display: inline-flex;

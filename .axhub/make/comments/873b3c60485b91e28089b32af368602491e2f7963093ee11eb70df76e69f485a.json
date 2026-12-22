@@ -8,7 +8,7 @@
   },
   "comments": [
     {
-      "elementKey": "div_10",
+      "elementKey": "div_31",
       "label": "div(\"排名商品出单 SKU 数量店铺订单数\")",
       "locator": {
         "selectors": [
@@ -44,13 +44,15 @@
       "id": "abc51a7a-bf5c-436e-baac-bb8d321af51f",
       "state": "idle",
       "comment": "商品和sku之间加一列：店铺",
-      "pageScope": "prototypes/home-dashboard::page::home",
+      "pageScope": "prototypes/home-dashboard::page::store-detail",
       "provider": null,
       "requestId": null,
       "sessionId": null,
       "updatedAt": null,
       "message": null,
-      "code": null
+      "code": null,
+      "author": null,
+      "readOnly": false
     }
   ],
   "images": []

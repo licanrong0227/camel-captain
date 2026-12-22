@@ -32,6 +32,7 @@ import {
   PenLine,
   Plus,
   RefreshCw,
+  Send,
   ShoppingBag,
   Table2,
   Tag,
@@ -42,9 +43,11 @@ import {
 } from 'lucide-react';
 import './style.css';
 import './compliance.css';
+import ClaimProductDialog from './ClaimProductDialog';
 import AiVideoDialog, { type AiVideoParams } from './components/AiVideoDialog';
 import ComplianceEntry from './components/ComplianceEntry';
 import ComplianceDialog from './components/ComplianceDialog';
+import CreditTip from './components/CreditTip';
 import SkuBatchEditDialog, { type SkuBatchField, type SkuRow } from './components/SkuBatchEditDialog';
 import SkuImageUpdateDialog from './components/SkuImageUpdateDialog';
 import BatchImageWhiteBg from '../batch-image-white-bg-copy';
@@ -56,6 +59,10 @@ import SkuPidEditDialog from './components/SkuPidEditDialog';
 import BatchEditSpecTextDialog, { type BatchTextPayload } from './components/BatchEditSpecTextDialog';
 import type { StockSplitMap } from './components/SkuStockSplitDialog';
 import RelateTemplateDialog from './components/RelateTemplateDialog';
+import CategorySelectDialog from './components/CategorySelectDialog';
+import CategorySwitchConfirmDialog from './components/CategorySwitchConfirmDialog';
+import { getCategoryTemplate, rematchAttributes, rematchSpecValues } from './lib/category-rematch';
+import SizeTemplateCreateDialog from '../../common/SizeTemplateCreateDialog';
 import { AnnotationViewer, setProtoDevState, useProtoDevState, type AnnotationSourceDocument } from '@axhub/annotation';
 import { ITEM_DEFS, type ComplianceItemCode, type ComplianceScenario, type ItemPreview } from './lib/compliance';
 import { useCompliance } from './lib/useCompliance';
@@ -192,7 +199,6 @@ const MENU: MenuItem[] = [
   { id: 'service', label: '服务', icon: <Headphones size={14} />, target: 'service' },
   { id: 'weight', label: '重量/包装', icon: <Package size={14} />, target: 'weight' },
   { id: 'source', label: '货源/系统信息', icon: <Link2 size={14} />, target: 'source' },
-  { id: 'logistics', label: '物流/运费信息', icon: <Link2 size={14} />, disabled: true },
 ];
 
 const MAIN_IMAGES = [
@@ -219,13 +225,15 @@ const SHORT_TEXTS = [
 
 type AttrOption = { en: string; cn?: string };
 
-const ATTRIBUTES: {
+type AttrDef = {
   label: string;
   required?: boolean;
   value: string;
   kind?: 'select' | 'input' | 'tag';
   options: AttrOption[];
-}[] = [
+};
+
+const ATTRIBUTES: AttrDef[] = [
   {
     label: 'Chinese Brand 国产品牌',
     value: 'No Brand',
@@ -1000,6 +1008,7 @@ function Stepper({
   precision,
   disabled,
   placeholder,
+  min = 0,
 }: {
   value?: string;
   unit?: string;
@@ -1008,12 +1017,13 @@ function Stepper({
   precision?: number;
   disabled?: boolean;
   placeholder?: string;
+  min?: number;
 }) {
   const bump = (direction: number) => {
     if (!onChange || disabled) return;
     const current = Number(value);
     const base = Number.isFinite(current) ? current : 0;
-    const next = Math.max(0, base + direction * step);
+    const next = Math.max(min, base + direction * step);
     onChange(precision === undefined ? String(next) : next.toFixed(precision));
   };
 
@@ -1314,10 +1324,30 @@ function MiniSelect({
   );
 }
 
-export default function EditProductDialogV2() {
+export function EditProductDialogV2({
+  onClose,
+  initialProductId,
+  initialComplianceOpen = false,
+  initialComplianceChecking = false,
+  showAnnotations = true,
+}: {
+  onClose?: () => void;
+  initialProductId?: number;
+  initialComplianceOpen?: boolean;
+  initialComplianceChecking?: boolean;
+  showAnnotations?: boolean;
+} = {}) {
   const [visible, setVisible] = useState(true);
+  const handleClose = () => {
+    if (onClose) onClose();
+    else setVisible(false);
+  };
   const [products, setProducts] = useState(NAV_PRODUCTS);
-  const [selectedId, setSelectedId] = useState(1);
+  const [selectedId, setSelectedId] = useState(() =>
+    initialProductId !== undefined && NAV_PRODUCTS.some((item) => item.id === initialProductId)
+      ? initialProductId
+      : 1,
+  );
   const [page, setPage] = useState(1);
   const [tab, setTab] = useState<'basic' | 'detail' | 'log'>('basic');
   const [activeMenu, setActiveMenu] = useState('status');
@@ -1394,9 +1424,11 @@ export default function EditProductDialogV2() {
   const [attrInputValues, setAttrInputValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(ATTRIBUTES.filter((attr) => attr.kind === 'input').map((attr) => [attr.label, attr.value])),
   );
+  const [attrDefs, setAttrDefs] = useState<AttrDef[]>(ATTRIBUTES);
   const [tagEditor, setTagEditor] = useState<{ key: SpecKey; name: string } | null>(null);
   const specTags = productTags[selectedId] ?? EMPTY_SPEC_TAGS;
-  const [complianceOpen, setComplianceOpen] = useState(false);
+  const [complianceOpen, setComplianceOpen] = useState(initialComplianceOpen);
+  const [complianceChecking, setComplianceChecking] = useState(initialComplianceChecking);
   const [aiOpen, setAiOpen] = useState(false);
   const [aiJob, setAiJob] = useState<(AiVideoParams & { status: 'generating' | 'failed' }) | null>(null);
   const aiJobTimer = useRef<number>();
@@ -1419,6 +1451,13 @@ export default function EditProductDialogV2() {
   const flashTimer = useRef<number>();
   const scrollRef = useRef<HTMLDivElement>(null);
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
+  const [sizeTplValue, setSizeTplValue] = useState('');
+  const [sizeTplCreateOpen, setSizeTplCreateOpen] = useState(false);
+  const sizeTplShopName = 'klyto';
+  const [categoryName, setCategoryName] = useState('手机和手机附件 < 手机');
+  const [categoryOpen, setCategoryOpen] = useState(false);
+  const [categorySwitchPath, setCategorySwitchPath] = useState<string[] | null>(null);
+  const sizeTplCategoryName = categoryName;
 
   const showToast = (
     message: string,
@@ -1428,6 +1467,118 @@ export default function EditProductDialogV2() {
     window.clearTimeout(toastTimer.current);
     setToast({ message, target, type });
     toastTimer.current = window.setTimeout(() => setToast(null), target ? 8000 : 3000);
+  };
+
+  const applyCategorySwitch = (options: { importAttrs: boolean; importSpecs: boolean }) => {
+    if (!categorySwitchPath) return;
+    const topOf = (name: string) => name.split(/\s*[<>]\s*/)[0];
+    const oldTop = topOf(categoryName);
+    const newTop = categorySwitchPath[0];
+    const oldTemplate = oldTop === '手机和手机附件' ? ATTRIBUTES : getCategoryTemplate(oldTop) ?? [];
+    const newTemplate = newTop === '手机和手机附件' ? ATTRIBUTES : getCategoryTemplate(newTop) ?? [];
+
+    const nextAttrs = rematchAttributes({
+      editedDefs: attrDefs,
+      editedValues: attrValues,
+      editedInputs: attrInputValues,
+      oldTemplate,
+      newTemplate,
+      importFromSource: options.importAttrs,
+    });
+    setAttrDefs(nextAttrs.defs);
+    setAttrValues(nextAttrs.values);
+    setAttrInputValues(nextAttrs.inputs);
+
+    const nextSpec = rematchSpecValues({
+      currentColor: specValueNames.color,
+      currentOption: specValueNames.option,
+      importFromSource: options.importSpecs,
+      systemColors: SYSTEM_COLOR_OPTIONS.map((item) => item.name),
+    });
+
+    const nextImages: SpecImages = { color: {}, option: {} };
+    (['color', 'option'] as SpecKey[]).forEach((key) => {
+      nextSpec[key].forEach((name) => {
+        nextImages[key][name] = specImages[key][name] ?? null;
+      });
+    });
+
+    const pairKey = (color: string, option: string) => `${color.toLowerCase()}|${option.toLowerCase()}`;
+    const oldRows = new Map(skuRows.map((row) => [pairKey(row.color, row.option), row]));
+    const nextRows: SkuRow[] = [];
+    const rowByPair = new Map<string, number>();
+    nextSpec.color.forEach((color) => {
+      nextSpec.option.forEach((option) => {
+        const key = pairKey(color, option);
+        const prev = oldRows.get(key);
+        const row = nextRows.length;
+        rowByPair.set(key, row);
+        nextRows.push(
+          prev
+            ? { ...prev, row, color, option, img: nextImages.color[color] ?? prev.img }
+            : {
+                row,
+                color,
+                option,
+                img: nextImages.color[color] ?? '',
+                skuCode: '',
+                saleStatus: 1,
+                inventory: '999',
+                packageWeight: '0.050',
+                retailPrice: '103.27',
+                purchasePrice: '',
+                nsPid: '',
+                sPid: '',
+              },
+        );
+      });
+    });
+
+    const remapRows = <T,>(list: Record<number, T>): Record<number, T> =>
+      Object.fromEntries(
+        Array.from(rowByPair.entries()).flatMap(([key, row]) => {
+          const prev = oldRows.get(key);
+          const value = prev ? list[prev.row] : undefined;
+          return value === undefined ? [] : [[row, value] as [number, T]];
+        }),
+      );
+
+    setSpecValueNames(nextSpec);
+    setSpecImages(nextImages);
+    setSkuRows(nextRows);
+    setSkuSplits(() =>
+      Object.fromEntries(
+        Array.from(rowByPair.entries()).map(([key, row]) => {
+          const prev = oldRows.get(key);
+          return [row, prev ? skuSplits[prev.row] ?? {} : { 'loc-cn': '999' }];
+        }),
+      ),
+    );
+    setSkuLocPrices(remapRows(skuLocPrices));
+    setSkuLocCodes(remapRows(skuLocCodes));
+    setSpecPicked((list) => ({
+      color: list.color.filter((name) => nextSpec.color.includes(name)),
+      option: list.option.filter((name) => nextSpec.option.includes(name)),
+    }));
+    setProductTags((list) =>
+      Object.fromEntries(
+        Object.entries(list).map(([id, tagMap]) => [
+          id,
+          {
+            color: tagMap.color
+              .map((tag) => ({ ...tag, values: tag.values.filter((name) => nextSpec.color.includes(name)) }))
+              .filter((tag) => tag.values.length > 0),
+            option: tagMap.option
+              .map((tag) => ({ ...tag, values: tag.values.filter((name) => nextSpec.option.includes(name)) }))
+              .filter((tag) => tag.values.length > 0),
+          },
+        ]),
+      ),
+    );
+
+    setCategoryName(categorySwitchPath.join(' > '));
+    setCategorySwitchPath(null);
+    setCategoryOpen(false);
   };
 
   const locateError = (targetId: string) => {
@@ -2185,14 +2336,33 @@ export default function EditProductDialogV2() {
           </span>
         )}
         <span className="ep-spec-tag-actions">
-          {picked.length > 0 && (
-            <>
-              <span className="ep-spec-picked">已选 {picked.length} 个</span>
-              <button type="button" className="ep-spec-pickall" onClick={() => toggleSpecPickAll(key)}>
-                {picked.length === specValueNames[key].length ? '取消全选' : '全选'}
-              </button>
-            </>
-          )}
+          <button
+            type="button"
+            className="ep-spec-pickall"
+            role="checkbox"
+            aria-checked={
+              specValueNames[key].length > 0 && picked.length === specValueNames[key].length
+                ? true
+                : picked.length > 0
+                  ? 'mixed'
+                  : false
+            }
+            onClick={() => toggleSpecPickAll(key)}
+          >
+            <span
+              className={`ep-spec-pickall__box${
+                picked.length > 0 ? ' is-active' : ''
+              }${
+                picked.length > 0 && picked.length < specValueNames[key].length ? ' is-indeterminate' : ''
+              }`}
+            >
+              {specValueNames[key].length > 0 && picked.length === specValueNames[key].length && (
+                <Check size={10} strokeWidth={3} />
+              )}
+            </span>
+            全选
+          </button>
+          <span className="ep-spec-picked">已选 {picked.length} 个</span>
           <button type="button" className="ep-order" title="调整规格值顺序">
             <GripVertical size={13} />
             调整顺序
@@ -2577,7 +2747,7 @@ export default function EditProductDialogV2() {
         <div className="ep-dialog" role="dialog" aria-modal="true" aria-label="编辑产品">
           <header className="ep-dialog__header">
             <h2 className="ep-dialog__title">编辑产品</h2>
-            <button type="button" className="ep-dialog__close" aria-label="关闭" onClick={() => setVisible(false)}>
+            <button type="button" className="ep-dialog__close" aria-label="关闭" onClick={handleClose}>
               <X size={16} />
             </button>
           </header>
@@ -2717,8 +2887,8 @@ export default function EditProductDialogV2() {
                             <span className="ep-status-label">线上产品编号</span>
                             <span className="ep-status-empty" />
                             <span className="ep-status-label">选择类目</span>
-                            <button type="button" className="ep-category">
-                              手机和手机附件 &lt; 手机
+                            <button type="button" className="ep-category" onClick={() => setCategoryOpen(true)}>
+                              {categoryName}
                               <ChevronDown size={12} />
                             </button>
                           </div>
@@ -2734,29 +2904,31 @@ export default function EditProductDialogV2() {
                               <span className="ep-input__count">{selected.title.replace(/\s/g, '').length}/140</span>
                             </span>
                             <span className={titleGenerating ? 'ep-ai-split is-disabled' : 'ep-ai-split'}>
-                              <button
-                                type="button"
-                                className="ep-btn ep-btn--primary ep-btn--sm ep-ai-main"
-                                disabled={titleGenerating}
-                                aria-busy={titleGenerating}
-                                onClick={handleGenerateTitle}
-                              >
-                                {titleGenerating && (
-                                  <span className="ep-title-spinner" aria-hidden="true">
-                                    {Array.from({ length: 12 }).map((_, index) => (
-                                      <span
-                                        key={index}
-                                        style={{
-                                          transform: `rotate(${index * 30}deg)`,
-                                          animationDelay: `${index * 0.083}s`,
-                                        }}
-                                      />
-                                    ))}
-                                  </span>
-                                )}
-                                AI标题生成
-                                <HelpCircle size={12} />
-                              </button>
+                              <CreditTip costText="每生成一次消耗 xx 算力">
+                                <button
+                                  type="button"
+                                  className="ep-btn ep-btn--primary ep-btn--sm ep-ai-main"
+                                  disabled={titleGenerating}
+                                  aria-busy={titleGenerating}
+                                  onClick={handleGenerateTitle}
+                                >
+                                  {titleGenerating && (
+                                    <span className="ep-title-spinner" aria-hidden="true">
+                                      {Array.from({ length: 12 }).map((_, index) => (
+                                        <span
+                                          key={index}
+                                          style={{
+                                            transform: `rotate(${index * 30}deg)`,
+                                            animationDelay: `${index * 0.083}s`,
+                                          }}
+                                        />
+                                      ))}
+                                    </span>
+                                  )}
+                                  AI标题生成
+                                  <HelpCircle size={12} />
+                                </button>
+                              </CreditTip>
                               <button
                                 ref={aiCaretRef}
                                 type="button"
@@ -2834,29 +3006,31 @@ export default function EditProductDialogV2() {
                               <Plus size={12} />
                               新增关键词
                             </button>
-                            <button
-                              type="button"
-                              className="ep-btn ep-btn--primary ep-btn--sm"
-                              disabled={keywordGenerating}
-                              aria-busy={keywordGenerating}
-                              onClick={startKeywordGenerate}
-                            >
-                              {keywordGenerating && (
-                                <span className="ep-title-spinner" aria-hidden="true">
-                                  {Array.from({ length: 12 }).map((_, index) => (
-                                    <span
-                                      key={index}
-                                      style={{
-                                        transform: `rotate(${index * 30}deg)`,
-                                        animationDelay: `${index * 0.083}s`,
-                                      }}
-                                    />
-                                  ))}
-                                </span>
-                              )}
-                              AI关键词生成
-                              <HelpCircle size={12} />
-                            </button>
+                            <CreditTip costText="每生成一次消耗 xx 算力">
+                              <button
+                                type="button"
+                                className="ep-btn ep-btn--primary ep-btn--sm"
+                                disabled={keywordGenerating}
+                                aria-busy={keywordGenerating}
+                                onClick={startKeywordGenerate}
+                              >
+                                {keywordGenerating && (
+                                  <span className="ep-title-spinner" aria-hidden="true">
+                                    {Array.from({ length: 12 }).map((_, index) => (
+                                      <span
+                                        key={index}
+                                        style={{
+                                          transform: `rotate(${index * 30}deg)`,
+                                          animationDelay: `${index * 0.083}s`,
+                                        }}
+                                      />
+                                    ))}
+                                  </span>
+                                )}
+                                AI关键词生成
+                                <HelpCircle size={12} />
+                              </button>
+                            </CreditTip>
                           </div>
                         </Section>
 
@@ -2892,29 +3066,31 @@ export default function EditProductDialogV2() {
                               新增短描
                             </button>
                             <span className={shortGenerating ? 'ep-ai-split is-disabled' : 'ep-ai-split'}>
-                              <button
-                                type="button"
-                                className="ep-btn ep-btn--primary ep-ai-main"
-                                disabled={shortGenerating}
-                                aria-busy={shortGenerating}
-                                onClick={startShortGenerate}
-                              >
-                                {shortGenerating && (
-                                  <span className="ep-title-spinner" aria-hidden="true">
-                                    {Array.from({ length: 12 }).map((_, index) => (
-                                      <span
-                                        key={index}
-                                        style={{
-                                          transform: `rotate(${index * 30}deg)`,
-                                          animationDelay: `${index * 0.083}s`,
-                                        }}
-                                      />
-                                    ))}
-                                  </span>
-                                )}
-                                AI短描生成
-                                <HelpCircle size={12} />
-                              </button>
+                              <CreditTip costText="每生成一次消耗 xx 算力">
+                                <button
+                                  type="button"
+                                  className="ep-btn ep-btn--primary ep-ai-main"
+                                  disabled={shortGenerating}
+                                  aria-busy={shortGenerating}
+                                  onClick={startShortGenerate}
+                                >
+                                  {shortGenerating && (
+                                    <span className="ep-title-spinner" aria-hidden="true">
+                                      {Array.from({ length: 12 }).map((_, index) => (
+                                        <span
+                                          key={index}
+                                          style={{
+                                            transform: `rotate(${index * 30}deg)`,
+                                            animationDelay: `${index * 0.083}s`,
+                                          }}
+                                        />
+                                      ))}
+                                    </span>
+                                  )}
+                                  AI短描生成
+                                  <HelpCircle size={12} />
+                                </button>
+                              </CreditTip>
                               <button
                                 ref={shortCaretRef}
                                 type="button"
@@ -2992,7 +3168,7 @@ export default function EditProductDialogV2() {
                           innerRef={setSectionRef('attrs')}
                         >
                           <div className="ep-attr-list">
-                            {ATTRIBUTES.map((attr) => (
+                            {attrDefs.map((attr) => (
                               <div className="ep-attr-row" key={attr.label}>
                                 <span className="ep-attr-label">
                                   {attr.required && <Req />}
@@ -3651,15 +3827,26 @@ export default function EditProductDialogV2() {
                               <span className="ep-sales-group__title">价格与有效期</span>
                             <div className="ep-stack-field" data-annotation-id="price-tiers">
                               <span className="ep-field__label">价格区间</span>
-                              {priceTiers.map((tier, index) => (
+                              {priceTiers.map((tier, index) => {
+                                const prevQty = index > 0 ? Number(priceTiers[index - 1].qty) : 0;
+                                const tierMin = index > 0 && Number.isFinite(prevQty) ? prevQty + 1 : 0;
+                                const rangeInvalid =
+                                  index > 0 && String(tier.qty).trim() !== '' && Number(tier.qty) <= prevQty;
+                                return (
                                 <div className="ep-tier-row" key={tier.id}>
-                                  {index > 0 && <span className="ep-tier-row__text">购买</span>}
+                                  <span className="ep-tier-row__text">购买</span>
+                                  {index > 0 && (
+                                    <span className="ep-tier-row__text">
+                                      {priceTiers[index - 1].qty || '-'} 件以上，
+                                    </span>
+                                  )}
                                   <Stepper
                                     value={tier.qty}
+                                    min={tierMin}
                                     onChange={(next) => updatePriceTier(tier.id, { qty: next })}
                                   />
                                   <span className="ep-tier-row__text">
-                                    {index === 0 ? '件以上' : '件以上时，减免'}
+                                    {index === 0 ? '件（含）以内时，按照价格表实际收入' : '件（含）以内时，减免'}
                                   </span>
                                   {index > 0 && (
                                     <>
@@ -3691,9 +3878,14 @@ export default function EditProductDialogV2() {
                                       <span className="ep-muted">{priceTiers.length}/4</span>
                                     </span>
                                   )}
+                                  {rangeInvalid && (
+                                    <span className="ep-hint is-warn">
+                                      最少 {tierMin} 件
+                                    </span>
+                                  )}
                                 </div>
-                              ))}
-                              <span className="ep-hint">首档按表格实际收入；减免 5% 提交折扣 0.05</span>
+                                );
+                              })}
                             </div>
 
                             <div className="ep-stack-field">
@@ -4088,7 +4280,14 @@ export default function EditProductDialogV2() {
                             </div>
                             <div className="ep-inline-field">
                               <span className="ep-field__label">尺码模板</span>
-                              <SelectBox placeholder="请选择尺码模板" />
+                              <SelectBox value={sizeTplValue} placeholder="请选择尺码模板" />
+                              <button
+                                type="button"
+                                className="ep-new-btn"
+                                onClick={() => setSizeTplCreateOpen(true)}
+                              >
+                                新建
+                              </button>
                             </div>
                             <button type="button" className="ep-sync-btn">
                               同步
@@ -4281,32 +4480,38 @@ export default function EditProductDialogV2() {
             </div>
 
             <footer className="ep-footer">
-              <ComplianceEntry
-                checking={compliance.checking}
-                hasRecord={compliance.hasRecord}
-                onDetect={() =>
-                  compliance.detect(() => {
-                    setComplianceOpen(true);
-                  })
-                }
-                onViewRecords={() => setComplianceOpen(true)}
-                onNoRecords={() => showToast('暂无检测记录，完成一次检测后可查看')}
-              />
-              <button type="button" className="ep-btn ep-btn--default ep-btn--lg" onClick={() => setVisible(false)}>
+              <button type="button" className="ep-fbtn ep-fbtn--close" onClick={handleClose}>
                 关闭
               </button>
+              <ComplianceEntry
+                checking={compliance.checking}
+                checkingBadge={complianceChecking || compliance.checking}
+                hasRecord={compliance.hasRecord}
+                passed={compliance.items.every((item) => item.outcome.status === 'pass')}
+                items={compliance.items}
+                onDetect={() => {
+                  setComplianceChecking(false);
+                  compliance.detect(() => {
+                    setComplianceOpen(true);
+                  });
+                }}
+                onViewRecords={() => {
+                  setComplianceOpen(true);
+                }}
+              />
               <button
                 type="button"
-                className="ep-btn ep-btn--primary ep-btn--lg"
+                className="ep-fbtn ep-fbtn--outline"
                 onClick={() => showToast('保存成功', undefined, 'success')}
               >
                 保存
               </button>
               <button
                 type="button"
-                className="ep-btn ep-btn--primary ep-btn--lg"
+                className="ep-fbtn ep-fbtn--primary"
                 onClick={() => validateAndPublish('已保存并发布')}
               >
+                <Send size={16} />
                 保存并发布
               </button>
             </footer>
@@ -4420,6 +4625,39 @@ export default function EditProductDialogV2() {
           }}
         />
       )}
+      {categoryOpen && (
+        <CategorySelectDialog
+          value={categoryName}
+          onClose={() => setCategoryOpen(false)}
+          onConfirm={(path) => {
+            const currentPath = categoryName.split(/\s*[<>]\s*/).join(' > ');
+            if (path.join(' > ') === currentPath) {
+              setCategoryOpen(false);
+              return;
+            }
+            setCategorySwitchPath(path);
+          }}
+        />
+      )}
+      {categorySwitchPath && (
+        <CategorySwitchConfirmDialog
+          targetPath={categorySwitchPath}
+          sourceAvailable
+          onCancel={() => setCategorySwitchPath(null)}
+          onConfirm={applyCategorySwitch}
+        />
+      )}
+      <SizeTemplateCreateDialog
+        open={sizeTplCreateOpen}
+        shopName={sizeTplShopName}
+        categoryName={sizeTplCategoryName}
+        onClose={() => setSizeTplCreateOpen(false)}
+        onCreate={(created) => {
+          setSizeTplValue(created.templateName);
+          setSizeTplCreateOpen(false);
+          showToast('尺码模板已创建', undefined, 'success');
+        }}
+      />
       <AiVideoDialog
         open={aiOpen}
         onClose={() => setAiOpen(false)}
@@ -4430,12 +4668,15 @@ export default function EditProductDialogV2() {
         onCancel={handleStopGeneration}
       />
       <ComplianceDialog
-        open={complianceOpen && compliance.hasRecord}
+        open={complianceOpen && (compliance.hasRecord || complianceChecking)}
+        checking={complianceChecking}
         items={compliance.items}
         itemPreviews={itemPreviews}
         conclusionPreview={conclusionPreview}
         retryingCode={compliance.retryingCode}
-        onClose={() => setComplianceOpen(false)}
+        onClose={() => {
+          setComplianceOpen(false);
+        }}
         onRetry={(code) => {
           // 演示态下点重检：先退出该卡片的演示状态，再跑真实重检
           if (itemPreviews[code]) setProtoDevState({ [`compliance_item_state_${code}`]: 'follow' });
@@ -4508,29 +4749,61 @@ export default function EditProductDialogV2() {
           <TaskManagerDialog embedded initialTab="batch-image" onClose={() => setTaskManagerOpen(false)} />
         </div>
       )}
-      <AnnotationViewer
-        source={annotationSourceDocument as unknown as AnnotationSourceDocument}
-        options={{
-          currentPageId: (() => {
-            const hashPageId = new URLSearchParams(window.location.hash.replace(/^#/, '')).get('page');
-            const searchPageId = new URLSearchParams(window.location.search.replace(/^\?/, '')).get('page');
-            const pageId = hashPageId || searchPageId;
-            return typeof pageId === 'string' && /^[a-z0-9-]+$/u.test(pageId)
-              ? pageId
-              : 'edit-product-dialog-v2';
-          })(),
-          onDirectoryRoute: (node) => {
-            if (typeof node.route === 'string' && /^[a-z0-9-]+$/u.test(node.route)) {
-              window.location.hash = `page=${node.route}`;
-            }
-          },
-          toolbarEdge: 'right',
-          showToolbar: true,
-          showThemeToggle: true,
-          showColorFilter: true,
-          emptyWhenNoData: true,
-        }}
-      />
+      {showAnnotations && (
+        <AnnotationViewer
+          source={annotationSourceDocument as unknown as AnnotationSourceDocument}
+          options={{
+            currentPageId: (() => {
+              const hashPageId = new URLSearchParams(window.location.hash.replace(/^#/, '')).get('page');
+              const searchPageId = new URLSearchParams(window.location.search.replace(/^\?/, '')).get('page');
+              const pageId = hashPageId || searchPageId;
+              return typeof pageId === 'string' && /^[a-z0-9-]+$/u.test(pageId)
+                ? pageId
+                : 'edit-product-dialog-v2';
+            })(),
+            onDirectoryRoute: (node) => {
+              if (typeof node.route === 'string' && /^[a-z0-9-]+$/u.test(node.route)) {
+                window.location.hash = `page=${node.route}`;
+              }
+            },
+            toolbarEdge: 'right',
+            showToolbar: true,
+            showThemeToggle: true,
+            showColorFilter: true,
+            emptyWhenNoData: true,
+          }}
+        />
+      )}
     </>
+  );
+}
+
+export default function EditProductLauncher() {
+  const [active, setActive] = useState<'pre' | 'post' | null>(null);
+  return (
+    <div className="clm-launcher">
+      <div className="clm-launcher__card">
+        <h1 className="clm-launcher__title">编辑产品弹窗</h1>
+        <p className="clm-launcher__desc">选择要打开的编辑产品弹窗，两个弹窗分别对应认领前与认领后的编辑场景。</p>
+        <div className="clm-launcher__actions">
+          <button type="button" className="clm-launcher__btn is-primary" onClick={() => setActive('pre')}>
+            打开认领前弹窗
+          </button>
+          <button type="button" className="clm-launcher__btn" onClick={() => setActive('post')}>
+            打开认领后弹窗
+          </button>
+        </div>
+        <div className="clm-launcher__hint">
+          <div>
+            <b>认领前弹窗</b>：认领中心列表 → 编辑产品
+          </div>
+          <div>
+            <b>认领后弹窗</b>：我的商品 → 编辑产品
+          </div>
+        </div>
+      </div>
+      {active === 'pre' && <ClaimProductDialog onClose={() => setActive(null)} />}
+      {active === 'post' && <EditProductDialogV2 onClose={() => setActive(null)} />}
+    </div>
   );
 }

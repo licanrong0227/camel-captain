@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, X } from 'lucide-react';
+import { Pencil, Plus, X } from 'lucide-react';
 import { AD_STORES } from '../data/catalog';
 import { fmtMoney } from '../data/format';
 import { DATA_FROM, REPORT_TO } from '../data/generate';
@@ -95,6 +95,52 @@ function DeductionEditor({
   );
 }
 
+function BatchTagDialog({
+  onCancel,
+  onFill,
+  onClear,
+}: {
+  onCancel: () => void;
+  onFill: (tagIds: string[]) => void;
+  onClear: () => void;
+}) {
+  const [selected, setSelected] = useState<string[]>([]);
+
+  return (
+    <div className="hd-modal-mask" style={{ zIndex: 2600 }} onMouseDown={(event) => event.target === event.currentTarget && onCancel()}>
+      <div className="hd-modal hd-excl-batch-dialog" role="dialog" aria-modal="true" aria-label="批量设置剔除标签">
+        <div className="hd-excl-header">
+          <span className="hd-excl-title">批量设置剔除标签</span>
+          <button type="button" className="hd-excl-close" onClick={onCancel} aria-label="关闭"><X size={18} /></button>
+        </div>
+        <div className="hd-excl-body">
+          <MultiSelect
+            value={selected}
+            options={ORDER_LABELS.map((label) => ({ value: label.id, label: label.name, description: label.description }))}
+            placeholder="选择要剔除的标签"
+            searchPlaceholder="搜索标签"
+            emptyText="没有匹配的标签"
+            width="100%"
+            onChange={setSelected}
+          />
+        </div>
+        <div className="hd-excl-footer">
+          <button type="button" className="hd-excl-batch-clear" onClick={onClear}>清空全部店铺标签</button>
+          <button type="button" className="hd-btn is-default" onClick={onCancel}>取消</button>
+          <button
+            type="button"
+            className="hd-btn is-primary"
+            disabled={selected.length === 0}
+            onClick={() => onFill(selected)}
+          >
+            填充到全部店铺
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function ExclusionDialog({
   configs,
   onSave,
@@ -106,11 +152,13 @@ export function ExclusionDialog({
 }) {
   const [draft, setDraft] = useState<ExclusionConfig[]>(configs);
   const [amountStoreId, setAmountStoreId] = useState<number | null>(null);
+  const [batchOpen, setBatchOpen] = useState(false);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         if (amountStoreId !== null) setAmountStoreId(null);
+        else if (batchOpen) setBatchOpen(false);
         else onClose();
       }
     };
@@ -121,10 +169,40 @@ export function ExclusionDialog({
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = previous;
     };
-  }, [onClose, amountStoreId]);
+  }, [onClose, amountStoreId, batchOpen]);
 
   const patch = (storeId: number, next: Partial<ExclusionConfig>) => {
     setDraft((prev) => prev.map((item) => (item.storeId === storeId ? { ...item, ...next } : item)));
+  };
+
+  const fillAllTags = (tagIds: string[]) => {
+    setDraft((prev) =>
+      AD_STORES.map((store) => {
+        const current = prev.find((item) => item.storeId === store.id) ?? {
+          storeId: store.id,
+          excludeLabelIds: [],
+          manualOrderNos: [],
+          manualDeductions: [],
+        };
+        return { ...current, excludeLabelIds: [...tagIds] };
+      }),
+    );
+    setBatchOpen(false);
+  };
+
+  const clearAllTags = () => {
+    setDraft((prev) =>
+      AD_STORES.map((store) => {
+        const current = prev.find((item) => item.storeId === store.id) ?? {
+          storeId: store.id,
+          excludeLabelIds: [],
+          manualOrderNos: [],
+          manualDeductions: [],
+        };
+        return { ...current, excludeLabelIds: [] };
+      }),
+    );
+    setBatchOpen(false);
   };
 
   const amountStore = amountStoreId === null ? null : AD_STORES.find((store) => store.id === amountStoreId) ?? null;
@@ -149,7 +227,17 @@ export function ExclusionDialog({
               <thead>
                 <tr>
                   <th style={{ width: 150 }}>店铺</th>
-                  <th style={{ width: 240 }}>按订单标签剔除（可多选）</th>
+                  <th style={{ width: 240 }}>
+                    <button
+                      type="button"
+                      className="hd-excl-batch-link"
+                      title="批量设置剔除标签"
+                      onClick={() => setBatchOpen(true)}
+                    >
+                      按订单标签剔除（可多选）
+                      <Pencil size={12} />
+                    </button>
+                  </th>
                   <th style={{ width: 180 }}>手动指定订单号（逗号分隔）</th>
                   <th style={{ width: 180 }}>手动扣减金额</th>
                   <th className="hd-excl-op" style={{ width: 74 }}>操作</th>
@@ -175,6 +263,8 @@ export function ExclusionDialog({
                           value={config.excludeLabelIds}
                           options={ORDER_LABELS.map((label) => ({ value: label.id, label: label.name, description: label.description }))}
                           placeholder="选择要剔除的标签"
+                          searchPlaceholder="搜索标签"
+                          emptyText="没有匹配的标签"
                           width={210}
                           onChange={(next) => patch(store.id, { excludeLabelIds: next })}
                         />
@@ -239,6 +329,14 @@ export function ExclusionDialog({
             patch(amountStore.id, { manualDeductions: next });
             setAmountStoreId(null);
           }}
+        />
+      ) : null}
+
+      {batchOpen ? (
+        <BatchTagDialog
+          onCancel={() => setBatchOpen(false)}
+          onFill={fillAllTags}
+          onClear={clearAllTags}
         />
       ) : null}
     </>

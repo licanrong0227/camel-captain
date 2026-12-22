@@ -214,7 +214,7 @@
 .biw-action-row {
   position: sticky;
   top: 47px;
-  z-index: 5;
+  z-index: 7;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -352,61 +352,144 @@
   font-size: 10px;
   font-style: normal;
   line-height: 1;
-  cursor: help;
+  cursor: inherit;
 }
 
 .biw-help--plain {
   border-color: #ff781f;
 }
 
-/* ===== 悬停提示 ===== */
+/* ===== 算力消耗气泡 ===== */
 
-.biw-tip {
-  position: relative;
+.biw-credit-trigger {
   display: inline-flex;
-  align-items: center;
 }
 
-.biw-tip::after {
-  content: attr(data-tip);
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 10px);
-  padding: 8px 10px;
-  border-radius: 4px;
+.biw-credit-pop {
+  position: fixed;
+  z-index: 10100;
+  min-width: 196px;
+  padding: 10px 12px;
+  border-radius: 6px;
   background: #303133;
   color: #fff;
   font-size: 12px;
   font-style: normal;
   font-weight: 400;
-  line-height: 1.4;
+  line-height: 1.5;
   white-space: nowrap;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition: opacity 0.15s;
-  z-index: 20;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  text-align: left;
 }
 
-.biw-tip::before {
-  content: "";
+.biw-credit-pop__cost {
+  color: #fff;
+}
+
+.biw-credit-pop__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.biw-credit-pop__row--credits {
+  padding-top: 7px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.biw-credit-pop__label,
+.biw-credit-pop__hint {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.biw-credit-pop__value {
+  margin-left: auto;
+  color: #fff;
+  font-weight: 600;
+  min-width: 30px;
+  text-align: right;
+}
+
+.biw-credit-pop__refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-left: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.75);
+  cursor: pointer;
+}
+
+.biw-credit-pop__refresh:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+.biw-credit-pop__refresh:disabled {
+  cursor: default;
+}
+
+.biw-credit-refresh-icon.is-spinning {
+  animation: biw-credit-spin 0.6s linear infinite;
+}
+
+@keyframes biw-credit-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.biw-credit-pop__row--recharge {
+  margin-top: 4px;
+}
+
+.biw-credit-pop__recharge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #ff9148;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.biw-credit-pop__recharge::after {
+  content: "›";
+  font-size: 14px;
+  line-height: 1;
+}
+
+.biw-credit-pop__recharge:hover {
+  color: #ffb072;
+  text-decoration: underline;
+}
+
+.biw-credit-pop__arrow {
   position: absolute;
-  right: 1px;
-  bottom: calc(100% + 5px);
-  border: 5px solid transparent;
-  border-top-color: #303133;
-  border-bottom-width: 0;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition: opacity 0.15s;
-  z-index: 20;
+  right: 44px;
+  bottom: -5px;
+  width: 10px;
+  height: 10px;
+  background: #303133;
+  transform: rotate(45deg);
+  border-radius: 1px;
 }
 
-.biw-tip:hover::after,
-.biw-tip:hover::before {
-  opacity: 1;
-  visibility: visible;
+.biw-credit-pop--center .biw-credit-pop__arrow {
+  right: auto;
+  left: 50%;
+  margin-left: -5px;
 }
 
 /* ===== 图片网格 ===== */
@@ -910,220 +993,6 @@
   border-color: #ff9148;
   background: #fff5ee;
   color: #ff781f;
-}
-
-/* ===== 内置图片选择弹窗 ===== */
-
-.biw-dialog--icon-picker {
-  width: 720px;
-}
-
-.biw-icon-tabs {
-  display: flex;
-  gap: 24px;
-  padding: 0 20px;
-  border-bottom: 1px solid #e5e6eb;
-}
-
-.biw-icon-tab {
-  position: relative;
-  padding: 4px 2px 10px;
-  border: 0;
-  background: transparent;
-  color: #606266;
-  font-family: inherit;
-  font-size: 14px;
-  cursor: pointer;
-  transition: color 0.2s;
-}
-
-.biw-icon-tab:hover {
-  color: #ff781f;
-}
-
-.biw-icon-tab.is-active {
-  color: #ff781f;
-  font-weight: 600;
-}
-
-.biw-icon-tab.is-active::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 2px;
-  border-radius: 1px;
-  background: #ff781f;
-}
-
-.biw-icon-picker {
-  display: flex;
-  height: 500px;
-}
-
-.biw-icon-picker__cats {
-  width: 176px;
-  flex: none;
-  padding: 8px 0;
-  border-right: 1px solid #e5e6eb;
-  overflow-y: auto;
-}
-
-.biw-icon-picker__cat {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  width: 100%;
-  padding: 3px 10px 3px 14px;
-  border: none;
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-  transition: color 0.2s, background 0.2s;
-}
-
-.biw-icon-picker__cat-zh,
-.biw-icon-picker__cat-en {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.biw-icon-picker__cat-zh {
-  color: #606266;
-  font-size: 13px;
-  line-height: 18px;
-}
-
-.biw-icon-picker__cat-en {
-  color: #a8abb2;
-  font-size: 10px;
-  line-height: 12px;
-}
-
-.biw-icon-picker__cat:hover .biw-icon-picker__cat-zh {
-  color: #ff781f;
-}
-
-.biw-icon-picker__cat.is-active {
-  background: #fff7f1;
-}
-
-.biw-icon-picker__cat.is-active .biw-icon-picker__cat-zh {
-  color: #ff781f;
-  font-weight: 600;
-}
-
-.biw-icon-picker__cat.is-active .biw-icon-picker__cat-en {
-  color: #ffa26b;
-}
-
-.biw-icon-picker__grid {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 12px;
-  align-content: start;
-  padding: 16px;
-  overflow-y: auto;
-}
-
-.biw-icon-picker__item {
-  position: relative;
-  display: block;
-  width: 100%;
-  aspect-ratio: 1;
-  padding: 6px;
-  border: 1px solid #e5e6eb;
-  border-radius: 8px;
-  background: #fff;
-  cursor: pointer;
-  transition: border-color 0.2s, background 0.2s;
-}
-
-.biw-icon-picker__upload {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  width: 100%;
-  aspect-ratio: 1;
-  padding: 6px;
-  border: 1px dashed #c8ccd2;
-  border-radius: 8px;
-  background: #fafafa;
-  color: #909399;
-  font-family: inherit;
-  font-size: 11px;
-  cursor: pointer;
-  transition: border-color 0.2s, color 0.2s;
-}
-
-.biw-icon-picker__upload:hover {
-  border-color: #ff9148;
-  color: #ff781f;
-}
-
-.biw-icon-picker__item img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.biw-icon-picker__item:hover {
-  border-color: #ff9148;
-}
-
-.biw-icon-picker__item.is-checked {
-  border-color: #ff781f;
-  background: #fff7f1;
-}
-
-.biw-icon-picker__check {
-  position: absolute;
-  right: -1px;
-  bottom: -1px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 8px 0 8px 0;
-  background: #ff781f;
-  color: #fff;
-}
-
-.biw-icon-picker__footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  padding: 14px 20px 20px;
-}
-
-.biw-icon-picker__footer--end {
-  justify-content: flex-end;
-}
-
-.biw-icon-picker__bg {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.biw-icon-picker__bg-label {
-  font-size: 14px;
-  color: #606266;
-}
-
-.biw-icon-picker__actions {
-  display: flex;
-  align-items: center;
-  flex: none;
 }
 
 /* ===== 裁剪缩放 ===== */

@@ -675,7 +675,7 @@ function triggersBlock(link: string) {
   return detectPlatform(link) === '敦煌网' || /block|拦截/i.test(link);
 }
 
-const SKU_PRICE_TIP = '采集只支持前100个sku价格，采集sku价格会很慢，甚至失败，请谨慎开启';
+const SKU_PRICE_TIP = '采集sku价格会很慢，甚至失败，请谨慎开启，目前仅针对敦煌网生效';
 const REALTIME_TIP =
   '开启后从网上采集该商品的最新数据，耗时较长；\n关闭则采集平台上其他租户已采集并保存的商品数据，速度更快，\n但可能不是当前最新数据。';
 
@@ -687,6 +687,23 @@ interface CollectSettings {
   detailFallback: string;
   realtime: string;
   skuPrice: string;
+  freight: string;
+  filterTemplate: string;
+}
+
+interface GeneralSettings {
+  claimRepeat: string;
+  claimFilterBlockWords: string;
+  claimCopyLabel: string;
+  claimTrimTitle: string;
+  importAutoTranslate: string;
+  publishBlockWords: string;
+  publishLowPrice: string;
+}
+
+interface ProductConfig {
+  collect: CollectSettings;
+  general: GeneralSettings;
 }
 
 interface SettingsOption {
@@ -695,12 +712,13 @@ interface SettingsOption {
 }
 
 interface SettingsRowDef {
-  key: keyof CollectSettings;
+  key: string;
   label: string;
-  type: 'radio' | 'switch';
+  type: 'radio' | 'switch' | 'number';
   options?: SettingsOption[];
   tip?: string;
   placement?: 'top' | 'bottom';
+  unit?: string;
 }
 
 const SETTINGS_ROWS: SettingsRowDef[] = [
@@ -721,6 +739,8 @@ const SETTINGS_ROWS: SettingsRowDef[] = [
   { key: 'video', label: '采集视频', type: 'switch' },
   { key: 'skuPrice', label: '采集每个sku价格', type: 'switch', tip: SKU_PRICE_TIP },
   { key: 'detailFallback', label: '当无详情时自动附加标题和第2-第4张主图作为详情', type: 'switch' },
+  { key: 'freight', label: '采集运费', type: 'switch', tip: '目前仅针对敦煌网生效，默认只采集美国本土地区的运费' },
+  { key: 'filterTemplate', label: '采集时自动过滤产品模板', type: 'switch', tip: '目前仅针对敦煌网生效' },
 ];
 
 const DEFAULT_COLLECT_SETTINGS: CollectSettings = {
@@ -731,7 +751,74 @@ const DEFAULT_COLLECT_SETTINGS: CollectSettings = {
   detailFallback: 'yes',
   realtime: 'no',
   skuPrice: 'no',
+  freight: 'yes',
+  filterTemplate: 'yes',
 };
+
+const CLAIM_SETTINGS_ROWS: SettingsRowDef[] = [
+  { key: 'claimRepeat', label: '允许重复认领', type: 'switch' },
+  { key: 'claimFilterBlockWords', label: '自动过滤违禁词', type: 'switch' },
+  { key: 'claimCopyLabel', label: '自动将认领中心标记复制到分发中心', type: 'switch' },
+  {
+    key: 'claimTrimTitle',
+    label: '自动裁剪标题长度',
+    type: 'switch',
+    tip: '认领时，字符数超长的标题将自动裁剪为合适长度',
+  },
+];
+
+const IMPORT_SETTINGS_ROWS: SettingsRowDef[] = [
+  { key: 'importAutoTranslate', label: '采集时自动翻译', type: 'switch' },
+];
+
+const PUBLISH_SETTINGS_ROWS: SettingsRowDef[] = [
+  { key: 'publishBlockWords', label: '自动检测违禁词并拦截', type: 'switch' },
+  {
+    key: 'publishLowPrice',
+    label: '自动检测异常低价',
+    type: 'number',
+    unit: '美元',
+    tip: '当刊登价格低于X元时自动拦截(如果用户不填写金额默认为不拦截)',
+  },
+];
+
+const DEFAULT_GENERAL_SETTINGS: GeneralSettings = {
+  claimRepeat: 'yes',
+  claimFilterBlockWords: 'yes',
+  claimCopyLabel: 'yes',
+  claimTrimTitle: 'yes',
+  importAutoTranslate: 'no',
+  publishBlockWords: 'yes',
+  publishLowPrice: '0',
+};
+
+type ConfigCategory = 'collect' | 'claim' | 'import' | 'publish';
+
+const CONFIG_CATEGORIES: { key: ConfigCategory; label: string }[] = [
+  { key: 'collect', label: '采集默认项' },
+  { key: 'claim', label: '认领默认项' },
+  { key: 'import', label: '导入默认项' },
+  { key: 'publish', label: '发布默认项' },
+];
+
+function sanitizeNumberInput(raw: string) {
+  const digits = raw.replace(/[^\d.]/g, '');
+  const dot = digits.indexOf('.');
+  return dot === -1 ? digits : digits.slice(0, dot + 1) + digits.slice(dot + 1).replace(/\./g, '');
+}
+
+function HelpTip({ tip, placement }: { tip: string; placement?: 'top' | 'bottom' }) {
+  return (
+    <span className="pc-cs-help-wrap">
+      <button type="button" className="pc-cs-help" aria-label={tip}>
+        ?
+      </button>
+      <span className={`pc-cs-tip${placement === 'bottom' ? ' is-bottom' : ''}`} role="tooltip">
+        {tip}
+      </span>
+    </span>
+  );
+}
 
 function SettingsRowControl({
   row,
@@ -742,6 +829,21 @@ function SettingsRowControl({
   value: string;
   onChange: (value: string) => void;
 }) {
+  if (row.type === 'number') {
+    return (
+      <div className="pc-cs-number">
+        <input
+          type="text"
+          className="pc-cs-number-input"
+          aria-label={row.label}
+          value={value}
+          onChange={(event) => onChange(sanitizeNumberInput(event.target.value))}
+        />
+        {row.unit ? <span className="pc-cs-number-unit">{row.unit}</span> : null}
+        {row.tip ? <HelpTip tip={row.tip} /> : null}
+      </div>
+    );
+  }
   if (row.type === 'switch') {
     const on = value === 'yes';
     return (
@@ -788,16 +890,7 @@ function SettingsRow({
     <div className="pc-cs-row">
       <div className="pc-cs-row-label">
         <span className="pc-cs-label-text">{row.label}</span>
-        {row.tip ? (
-          <span className="pc-cs-help-wrap">
-            <button type="button" className="pc-cs-help" aria-label={row.tip}>
-              ?
-            </button>
-            <span className={`pc-cs-tip${row.placement === 'bottom' ? ' is-bottom' : ''}`} role="tooltip">
-              {row.tip}
-            </span>
-          </span>
-        ) : null}
+        {row.tip && row.type !== 'number' ? <HelpTip tip={row.tip} placement={row.placement} /> : null}
       </div>
       <SettingsRowControl row={row} value={value} onChange={onChange} />
     </div>
@@ -809,11 +902,12 @@ function CollectSettingsDialog({
   onSave,
   onClose,
 }: {
-  value: CollectSettings;
-  onSave: (value: CollectSettings) => void;
+  value: ProductConfig;
+  onSave: (value: ProductConfig) => void;
   onClose: () => void;
 }) {
-  const [draft, setDraft] = useState<CollectSettings>(value);
+  const [draft, setDraft] = useState<ProductConfig>(value);
+  const [category, setCategory] = useState<ConfigCategory>('collect');
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -823,34 +917,68 @@ function CollectSettingsDialog({
     return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
 
+  const generalRows =
+    category === 'claim' ? CLAIM_SETTINGS_ROWS : category === 'import' ? IMPORT_SETTINGS_ROWS : PUBLISH_SETTINGS_ROWS;
+
   return createPortal(
     <div className="pc-cs-mask">
-      <div className="pc-cs-dialog" role="dialog" aria-modal="true" aria-labelledby="pc-cs-title">
-        <div className="pc-cs-head">
-          <h2 className="pc-cs-title" id="pc-cs-title">
-            采集设置
+      <div className="pc-uc-dialog" role="dialog" aria-modal="true" aria-labelledby="pc-uc-title">
+        <div className="pc-uc-head">
+          <h2 className="pc-uc-title" id="pc-uc-title">
+            商品配置项
           </h2>
-          <button type="button" className="pc-cs-close" aria-label="关闭" onClick={onClose}>
+          <button type="button" className="pc-uc-close" aria-label="关闭" onClick={onClose}>
             ×
           </button>
         </div>
-        <div className="pc-cs-body">
-          {SETTINGS_ROWS.map((row) => (
-            <SettingsRow
-              key={row.key}
-              row={row}
-              value={draft[row.key]}
-              onChange={(next) => setDraft((prev) => ({ ...prev, [row.key]: next }))}
-            />
-          ))}
-        </div>
-        <div className="pc-cs-foot">
-          <button type="button" className="pc-cs-btn" onClick={onClose}>
-            取消
-          </button>
-          <button type="button" className="pc-cs-btn pc-cs-btn-primary" onClick={() => onSave(draft)}>
-            保存
-          </button>
+        <div className="pc-uc-body">
+          <div className="pc-uc-nav" role="tablist" aria-orientation="vertical">
+            {CONFIG_CATEGORIES.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                role="tab"
+                aria-selected={category === item.key}
+                className={`pc-uc-nav-item${category === item.key ? ' is-active' : ''}`}
+                onClick={() => setCategory(item.key)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <div className="pc-uc-main">
+            <div className="pc-uc-content">
+              {category === 'collect'
+                ? SETTINGS_ROWS.map((row) => (
+                    <SettingsRow
+                      key={row.key}
+                      row={row}
+                      value={draft.collect[row.key as keyof CollectSettings]}
+                      onChange={(next) =>
+                        setDraft((prev) => ({ ...prev, collect: { ...prev.collect, [row.key]: next } }))
+                      }
+                    />
+                  ))
+                : generalRows.map((row) => (
+                    <SettingsRow
+                      key={row.key}
+                      row={row}
+                      value={draft.general[row.key as keyof GeneralSettings]}
+                      onChange={(next) =>
+                        setDraft((prev) => ({ ...prev, general: { ...prev.general, [row.key]: next } }))
+                      }
+                    />
+                  ))}
+            </div>
+            <div className="pc-uc-foot">
+              <button type="button" className="pc-uc-btn" onClick={onClose}>
+                取消
+              </button>
+              <button type="button" className="pc-uc-btn pc-uc-btn-primary" onClick={() => onSave(draft)}>
+                确定
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>,
@@ -957,7 +1085,7 @@ function DuplicateDialog({
               <p className="pc-dup-hint">
                 以后遇到重复采集将直接按此处理，可在
                 <button type="button" className="pc-dup-settings-link" onClick={onOpenSettings}>
-                  采集设置 → 重复采集
+                  商品配置项 → 采集默认项 → 重复采集
                 </button>
                 中修改。
               </p>
@@ -1267,6 +1395,7 @@ export default function ProductCollection() {
   const [linkError, setLinkError] = useState('');
   const [shopError, setShopError] = useState('');
   const [collectSettings, setCollectSettings] = useState<CollectSettings>(DEFAULT_COLLECT_SETTINGS);
+  const [generalSettings, setGeneralSettings] = useState<GeneralSettings>(DEFAULT_GENERAL_SETTINGS);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [duplicatePrompt, setDuplicatePrompt] = useState<{ links: string[]; duplicates: string[] } | null>(null);
   const [blockedQueue, setBlockedQueue] = useState<BlockedRow[]>([]);
@@ -1704,12 +1833,13 @@ export default function ProductCollection() {
       ) : null}
       {settingsOpen ? (
         <CollectSettingsDialog
-          value={collectSettings}
+          value={{ collect: collectSettings, general: generalSettings }}
           onClose={() => setSettingsOpen(false)}
           onSave={(next) => {
-            setCollectSettings(next);
+            setCollectSettings(next.collect);
+            setGeneralSettings(next.general);
             setSettingsOpen(false);
-            showToast('采集设置已保存');
+            showToast('保存成功');
           }}
         />
       ) : null}
@@ -2101,3 +2231,6 @@ function RefreshIcon() {
     </svg>
   );
 }
+
+export { CollectSettingsDialog, ToastHost, DEFAULT_COLLECT_SETTINGS, DEFAULT_GENERAL_SETTINGS };
+export type { CollectSettings, GeneralSettings, ProductConfig };

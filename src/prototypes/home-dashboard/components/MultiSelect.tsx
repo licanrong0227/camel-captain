@@ -12,12 +12,16 @@ export function MultiSelect({
   onChange,
   placeholder = '请选择',
   width = 230,
+  searchPlaceholder = '搜索店铺',
+  emptyText = '没有匹配的店铺',
 }: {
   value: string[];
   options: MultiOption[];
   onChange: (next: string[]) => void;
   placeholder?: string;
-  width?: number;
+  width?: number | string;
+  searchPlaceholder?: string;
+  emptyText?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [keyword, setKeyword] = useState('');
@@ -102,13 +106,13 @@ export function MultiSelect({
           <div className="hd-mselect-search">
             <input
               className="hd-mselect-input"
-              placeholder="搜索店铺"
+              placeholder={searchPlaceholder}
               value={keyword}
               onChange={(event) => setKeyword(event.target.value)}
             />
           </div>
           <div className="hd-mselect-list">
-            {filtered.length === 0 ? <div className="hd-mselect-empty">没有匹配的店铺</div> : null}
+            {filtered.length === 0 ? <div className="hd-mselect-empty">{emptyText}</div> : null}
             {filtered.map((option) => {
               const on = value.includes(option.value);
               return (

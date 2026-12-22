@@ -1,0 +1,281 @@
+.epcat-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow-y: auto;
+  background: rgba(0, 0, 0, 0.5);
+  font-family: "Helvetica Neue", Helvetica, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Arial, sans-serif;
+  color: #606266;
+  font-size: 14px;
+}
+
+.epcat-mask *,
+.epcat-dialog * {
+  box-sizing: border-box;
+}
+
+.epcat-dialog {
+  width: 1000px;
+  max-width: calc(100vw - 32px);
+  margin: 15vh auto 40px;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
+}
+
+.epcat-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 20px 10px;
+}
+
+.epcat-title {
+  font-size: 18px;
+  font-weight: 400;
+  color: #303133;
+}
+
+.epcat-close {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #909399;
+  cursor: pointer;
+}
+
+.epcat-close:hover {
+  color: #ff781f;
+  background: #fff3eb;
+}
+
+.epcat-body {
+  padding: 30px 20px;
+}
+
+.epcat-searchbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.epcat-searchfield {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.epcat-searchicon {
+  position: absolute;
+  left: 11px;
+  color: #c0c4cc;
+  pointer-events: none;
+}
+
+.epcat-searchfield input {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px 0 30px;
+  border: 1px solid #dcdfe6;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 14px;
+  color: #303133;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.epcat-searchfield input::placeholder {
+  color: #c0c4cc;
+}
+
+.epcat-searchfield input:focus {
+  border-color: #ff781f;
+}
+
+.epcat-searchbtn {
+  flex: none;
+  height: 36px;
+  padding: 0 20px;
+  border: 1px solid #ff781f;
+  border-radius: 8px;
+  background: #ff781f;
+  color: #fff;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.epcat-searchbtn:hover {
+  background: #ff8f42;
+  border-color: #ff8f42;
+}
+
+.epcat-cascader {
+  display: flex;
+  width: 100%;
+  height: 492px;
+  border: 1px solid #dcdfe6;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.epcat-col {
+  flex: none;
+  width: 230px;
+  height: 100%;
+  overflow-y: auto;
+  border-right: 1px solid #dfe4ed;
+}
+
+.epcat-node {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 30px 0 20px;
+  font-size: 14px;
+  color: #606266;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.epcat-node:hover {
+  background: #f5f7fa;
+}
+
+.epcat-node.is-path {
+  color: #1890ff;
+  font-weight: 700;
+}
+
+.epcat-node.is-chosen {
+  color: #1890ff;
+}
+
+.epcat-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.epcat-check {
+  flex: none;
+  margin-right: 6px;
+  color: #1890ff;
+}
+
+.epcat-arrow {
+  position: absolute;
+  right: 16px;
+  color: #c0c4cc;
+}
+
+.epcat-results {
+  display: flex;
+  flex-direction: column;
+  height: 492px;
+  border: 1px solid #dcdfe6;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.epcat-results-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 15px;
+  background: #f5f7fa;
+  font-size: 14px;
+  color: #606266;
+}
+
+.epcat-results-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #909399;
+  cursor: pointer;
+}
+
+.epcat-results-clear:hover {
+  color: #ff781f;
+}
+
+.epcat-results-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.epcat-result {
+  display: block;
+  width: 100%;
+  padding: 10px 15px;
+  border: 0;
+  border-bottom: 1px solid #f0f0f0;
+  background: transparent;
+  text-align: left;
+  font-size: 14px;
+  color: #303133;
+  cursor: pointer;
+}
+
+.epcat-result:hover {
+  background: #f5f7fa;
+}
+
+.epcat-hl {
+  color: #f56c6c;
+}
+
+.epcat-empty {
+  padding: 24px 15px;
+  font-size: 14px;
+  color: #909399;
+}
+
+.epcat-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 10px 20px 20px;
+}
+
+.epcat-btn {
+  height: 36px;
+  padding: 0 20px;
+  border: 1px solid #ff781f;
+  border-radius: 8px;
+  background: #fff;
+  color: #ff781f;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.epcat-btn--primary {
+  background: #ff781f;
+  color: #fff;
+}
+
+.epcat-btn--primary:hover {
+  background: #ff8f42;
+  border-color: #ff8f42;
+}

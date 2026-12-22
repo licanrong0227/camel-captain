@@ -415,7 +415,7 @@
   text-overflow: ellipsis;
 }
 
-/* 问号 + 算力提示 */
+/* 问号（算力提示由整按钮悬停气泡展示） */
 
 .av-q {
   position: relative;
@@ -430,52 +430,12 @@
   font-size: 10px;
   line-height: 1;
   color: #909399;
-  cursor: help;
+  cursor: inherit;
 }
 
 .av-opt--on .av-q {
   border-color: #ff781f;
   color: #ff781f;
-}
-
-.av-q::after {
-  content: attr(data-tip);
-  position: absolute;
-  left: -12px;
-  bottom: calc(100% + 8px);
-  padding: 6px 10px;
-  border-radius: 4px;
-  background: rgba(48, 49, 51, 0.92);
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 18px;
-  color: #fff;
-  white-space: nowrap;
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 0.15s;
-  pointer-events: none;
-  z-index: 6;
-}
-
-.av-q::before {
-  content: "";
-  position: absolute;
-  left: 14px;
-  bottom: calc(100% + 3px);
-  border: 5px solid transparent;
-  border-top-color: rgba(48, 49, 51, 0.92);
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 0.15s;
-  pointer-events: none;
-  z-index: 6;
-}
-
-.av-q:hover::after,
-.av-q:hover::before {
-  opacity: 1;
-  visibility: visible;
 }
 
 /* ---------- 底部 ---------- */

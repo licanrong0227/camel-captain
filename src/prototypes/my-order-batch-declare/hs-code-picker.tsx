@@ -97,6 +97,12 @@ function codeMatches(code: HsCode, tokens: string[]) {
   return tokens.some((token) => haystack.includes(token));
 }
 
+export function findFirstHsCodeByKeyword(keyword: string): HsCode | null {
+  const tokens = tokenize(keyword);
+  if (!tokens.length) return null;
+  return HS_CODES.find((code) => code.status === 'valid' && codeMatches(code, tokens)) ?? null;
+}
+
 function filterTree(nodes: HsTreeNode[], keyword: string): HsTreeNode[] {
   const query = keyword.trim().toLowerCase();
   if (!query) return nodes;

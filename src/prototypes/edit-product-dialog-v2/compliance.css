@@ -1,125 +1,180 @@
 /* 商品合规检测（ERP 编辑产品弹窗） */
 
-/* ---------- footer 入口 ---------- */
+/* ---------- 底部操作按钮 ---------- */
 
 .ep-c-entry {
-  position: absolute;
-  right: 0;
-  top: 0;
   display: inline-flex;
   align-items: center;
+  gap: 12px;
 }
 
-.ep-c-help {
-  position: relative;
+.ep-c-records-btn {
+  flex: none;
+  min-width: 112px;
+  height: 36px;
+  padding: 0 10px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 14px;
-  height: 14px;
-  margin-left: 2px;
-  color: #cf8a55;
-  cursor: help;
+  gap: 6px;
+  border: 1px solid #e4e7ec;
+  border-radius: 6px;
+  background: #fff;
+  color: #344054;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
-.ep-c-help:hover {
-  color: #ff781f;
+.ep-c-records-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 19px;
+  padding: 0 6px 0 4px;
+  border: 1px solid #fff;
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  color: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.24);
 }
 
-.ep-c-tip {
-  position: absolute;
-  right: -12px;
-  bottom: calc(100% + 10px);
-  z-index: 46;
+.ep-c-records-badge svg {
+  flex: none;
+  color: #fff;
+}
+
+.ep-c-records-badge.is-pass {
+  background: #4caf50;
+}
+
+.ep-c-records-badge.is-issue {
+  background: #f44336;
+}
+
+.ep-c-records-badge.is-checking {
+  background: #ff9800;
+}
+
+.ep-c-records-badge .ep-c-spin {
+  width: 12px;
+  height: 12px;
+}
+
+.ep-c-records-badge .ep-c-spin span {
+  width: 1.5px;
+  height: 3.5px;
+  margin-left: -0.75px;
+  background: #fff;
+  transform-origin: 50% 6px;
+}
+
+.ep-c-records-tip {
+  position: fixed;
+  z-index: 1300;
   width: max-content;
-  max-width: 220px;
-  padding: 6px 10px;
+  max-width: 280px;
+  padding: 8px 10px;
   border-radius: 6px;
   background: #303133;
   color: #fff;
   font-size: 12px;
-  line-height: 1.6;
-  white-space: nowrap;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+  line-height: 18px;
+  text-align: left;
+  transform: translateY(-100%);
   pointer-events: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
 }
 
-.ep-c-tip::after {
+.ep-c-records-tip::after {
   content: '';
   position: absolute;
-  top: 100%;
-  right: 15px;
-  border: 5px solid transparent;
-  border-top-color: #303133;
+  right: 16px;
+  bottom: -4px;
+  width: 8px;
+  height: 8px;
+  background: #303133;
+  transform: rotate(45deg);
 }
 
-.ep-c-tip--fixed {
-  position: fixed;
-  z-index: 52;
+.ep-c-records-tip__title {
+  font-weight: 600;
+  margin-bottom: 2px;
 }
 
-.ep-c-tip--fixed::after {
-  right: 3px;
+.ep-c-records-tip__text {
+  color: #e4e7ed;
 }
 
-.ep-c-split {
+.ep-c-records-tip__meta {
+  margin-top: 4px;
+  color: #a8abb2;
+  font-size: 11px;
+}
+
+.ep-c-records-btn:hover {
+  background: #f9fafb;
+}
+
+.ep-c-detect {
+  position: relative;
+  flex: none;
+  width: 140px;
   height: 36px;
-  display: inline-flex;
-  align-items: stretch;
-  border: 1px solid #ffb366;
-  border-radius: 8px;
-  background: #fff7f0;
-  overflow: visible;
-}
-
-.ep-c-split__main {
-  height: 36px;
-  padding: 0 14px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: 0;
-  border-radius: 8px 0 0 8px;
-  background: transparent;
-  color: #ff781f;
-  font-size: 14px;
-  font-family: inherit;
-  cursor: pointer;
-}
-
-.ep-c-split__main:hover:not(:disabled) {
-  background: #fff;
-}
-
-.ep-c-split__main:disabled {
-  color: #ff9c55;
-  cursor: default;
-}
-
-.ep-c-split__caret {
-  width: 30px;
-  height: 36px;
+  padding: 0 12px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 0;
-  border-left: 1px solid #ffb366;
-  border-radius: 0 8px 8px 0;
-  background: transparent;
-  color: #ff781f;
+  gap: 4px;
+  border: 1.35px solid transparent;
+  border-radius: 8px;
+  background:
+    linear-gradient(90deg, #e8fbff 0%, #ffeefb 50%, #fff6e5 100%) padding-box,
+    linear-gradient(90deg, #a4e4ff 0%, #c8baff 33%, #fface4 67%, #ffd6b5 100%) border-box;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.ep-c-split__caret:hover {
-  background: #fff;
+.ep-c-detect:disabled {
+  cursor: default;
+  opacity: 0.72;
 }
 
-.ep-c-split__caret svg {
-  transition: transform 0.18s ease;
+.ep-c-detect__icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  display: inline-block;
 }
 
-.ep-c-split__caret.is-open svg {
-  transform: rotate(180deg);
+.ep-c-detect__text {
+  background: linear-gradient(90deg, #2b96ff 0%, #443bff 33%, #b149ff 66%, #ff3ab0 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+.ep-c-help {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ff7d29;
+  cursor: inherit;
 }
 
 .ep-c-spin {
@@ -138,7 +193,7 @@
   height: 4px;
   margin-left: -0.75px;
   border-radius: 1px;
-  background: #ff781f;
+  background: #ff7d29;
   transform-origin: 50% 6px;
   animation: ep-c-spin-fade 1s linear infinite;
 }
@@ -150,55 +205,6 @@
   100% {
     opacity: 0.15;
   }
-}
-
-/* ---------- 二级菜单 ---------- */
-
-.ep-c-menu-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 44;
-}
-
-.ep-c-menu {
-  position: fixed;
-  z-index: 45;
-  width: 208px;
-  padding: 6px;
-  background: #fff;
-  border: 1px solid #ebeef5;
-  border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
-}
-
-.ep-c-menu__item {
-  width: 100%;
-  height: 34px;
-  padding: 0 10px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  font-family: inherit;
-  font-size: 13px;
-  color: #303133;
-  cursor: pointer;
-}
-
-.ep-c-menu__item:hover {
-  background: #f7f8fa;
-}
-
-.ep-c-menu__count {
-  margin-left: auto;
-  font-size: 12px;
-  color: #909399;
-}
-
-.ep-c-menu__count.is-empty {
-  color: #c0c4cc;
 }
 
 /* ---------- 结果弹窗 ---------- */
@@ -281,6 +287,12 @@
   color: #c51708;
   background: #fee9e7;
   border-left: 3px solid #f44837;
+}
+
+.ep-c-conclusion--checking {
+  color: #b45309;
+  background: #fff7e6;
+  border-left: 3px solid #ff9800;
 }
 
 .ep-c-conclusion__dot {
@@ -468,10 +480,6 @@
   color: #e08a4c;
 }
 
-.ep-c-btn-mini .ep-c-help:hover {
-  color: #d25909;
-}
-
 .ep-c-miss-btn {
   height: 26px;
   padding: 0 10px;
@@ -498,8 +506,13 @@
   color: #ff781f;
 }
 
-.ep-c-records__retry {
+.ep-c-records > .ep-credit-trigger {
+  flex: none;
   margin-left: auto;
+}
+
+.ep-c-records__retry {
+  margin-left: 0;
 }
 
 .ep-c-hit__thumb {
@@ -624,7 +637,7 @@
 .ep-c-records__list {
   position: fixed;
   z-index: 53;
-  width: 176px;
+  width: 200px;
   max-height: 216px;
   overflow: auto;
   padding: 6px;
@@ -647,6 +660,7 @@
   font-family: inherit;
   font-size: 12px;
   color: #303133;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -660,6 +674,7 @@
 }
 
 .ep-c-records__item em {
+  flex: none;
   margin-left: auto;
   font-style: normal;
   font-size: 11px;

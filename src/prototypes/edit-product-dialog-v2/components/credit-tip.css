@@ -1,0 +1,132 @@
+/* 算力消耗气泡（与批量美图弹窗保持一致） */
+
+.ep-credit-trigger {
+  display: inline-flex;
+}
+
+.ep-credit-pop {
+  position: fixed;
+  z-index: 10100;
+  min-width: 196px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #303133;
+  color: #fff;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.5;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  text-align: left;
+}
+
+.ep-credit-pop__cost {
+  color: #fff;
+}
+
+.ep-credit-pop__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.ep-credit-pop__row--credits {
+  padding-top: 7px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.ep-credit-pop__label,
+.ep-credit-pop__hint {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.ep-credit-pop__value {
+  margin-left: auto;
+  color: #fff;
+  font-weight: 600;
+  min-width: 30px;
+  text-align: right;
+}
+
+.ep-credit-pop__refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-left: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.75);
+  cursor: pointer;
+}
+
+.ep-credit-pop__refresh:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+.ep-credit-pop__refresh:disabled {
+  cursor: default;
+}
+
+.ep-credit-refresh-icon.is-spinning {
+  animation: ep-credit-spin 0.6s linear infinite;
+}
+
+@keyframes ep-credit-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ep-credit-pop__row--recharge {
+  margin-top: 4px;
+}
+
+.ep-credit-pop__recharge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #ff9148;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.ep-credit-pop__recharge::after {
+  content: "›";
+  font-size: 14px;
+  line-height: 1;
+}
+
+.ep-credit-pop__recharge:hover {
+  color: #ffb072;
+  text-decoration: underline;
+}
+
+.ep-credit-pop__arrow {
+  position: absolute;
+  right: 44px;
+  bottom: -5px;
+  width: 10px;
+  height: 10px;
+  background: #303133;
+  transform: rotate(45deg);
+  border-radius: 1px;
+}
+
+.ep-credit-pop--center .ep-credit-pop__arrow {
+  right: auto;
+  left: 50%;
+  margin-left: -5px;
+}

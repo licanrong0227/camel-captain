@@ -67,8 +67,8 @@ const HOME_KPI_TIPS: Record<string, string> = {
   sales: '当日成交金额之和（不含税费）',
   orders: '当日成交订单数',
   qty: '当日成交商品件数',
-  adCost: '昨日广告花费之和',
-  roas: '昨日广告 GMV / 广告消耗',
+  adCost: '广告花费之和',
+  roas: '广告 GMV / 广告消耗',
 };
 
 const ALERT_STATUSES = [
@@ -114,7 +114,8 @@ const TREND_PERIODS: Array<{ key: HomeTrendPeriod; label: string }> = [
 const STORE_RANK_TABS: Array<{ key: 'sales' | 'traffic' | 'level'; label: string }> = [
   { key: 'sales', label: '销售额' },
   { key: 'traffic', label: '浏览量' },
-  { key: 'level', label: '等级' },
+  // 等级页签暂不展示
+  // { key: 'level', label: '等级' },
 ];
 
 const PRODUCT_METRICS: Array<{ key: ProductRankMetric; label: string }> = [
@@ -556,7 +557,7 @@ export function HomePage({
   onNavigate: (page: 'store-detail', options?: { tab?: 'ad' }) => void;
 }) {
   const [trendView, setTrendView] = useState<'store' | 'ad'>('store');
-  const [trendPeriod, setTrendPeriod] = useState<HomeTrendPeriod>('d30');
+  const [trendPeriod, setTrendPeriod] = useState<HomeTrendPeriod>('d7');
   const [storeSyncing, setStoreSyncing] = useState(true);
   useEffect(() => {
     const timer = window.setTimeout(() => setStoreSyncing(false), 2600);
@@ -564,8 +565,7 @@ export function HomePage({
   }, []);
   const [trendStoreIds, setTrendStoreIds] = useState<number[]>([]);
   const [hiddenSeries, setHiddenSeries] = useState<string[]>([]);
-  const [salesPeriod, setSalesPeriod] = useState<StorePeriodKey>('week');
-  const [trafficPeriod, setTrafficPeriod] = useState<StorePeriodKey>('week');
+  const [storePeriod, setStorePeriod] = useState<StorePeriodKey>('week');
   const [productPeriod, setProductPeriod] = useState<StorePeriodKey>('week');
   const [rankDialog, setRankDialog] = useState<'sales' | 'traffic' | 'product' | 'level' | null>(null);
   const [storeRankTab, setStoreRankTab] = useState<'sales' | 'traffic' | 'level'>('sales');
@@ -603,8 +603,8 @@ export function HomePage({
     () => buildHomeTrend(trendPeriod, exclusionEnabled, configs, trendStoreIds),
     [trendPeriod, exclusionEnabled, configs, trendStoreIds],
   );
-  const salesRows = useMemo(() => storeSalesRank(salesPeriod, exclusionEnabled, configs), [salesPeriod, exclusionEnabled, configs]);
-  const trafficRows = useMemo(() => storeTrafficRank(trafficPeriod), [trafficPeriod]);
+  const salesRows = useMemo(() => storeSalesRank(storePeriod, exclusionEnabled, configs), [storePeriod, exclusionEnabled, configs]);
+  const trafficRows = useMemo(() => storeTrafficRank(storePeriod), [storePeriod]);
   const productRows = useMemo(() => productRank(productPeriod, productMetric), [productPeriod, productMetric]);
   const levelRows = useMemo(() => levelRank(), []);
   const announcements = useMemo(() => DATA.announcements.slice(0, 10), []);
@@ -617,19 +617,17 @@ export function HomePage({
     { key: 'logistics', title: '异常物流', count: abnormal.abnormalLogisticsCount, desc: '物流还未显示录入的订单', tone: 'orange' },
   ];
 
-  const rankDialogPeriod = rankDialog === 'traffic' ? trafficPeriod : rankDialog === 'product' ? productPeriod : rankDialog === 'level' ? 'month' : salesPeriod;
+  const rankDialogPeriod = rankDialog === 'product' ? productPeriod : rankDialog === 'level' ? 'month' : storePeriod;
   const setRankDialogPeriod = (next: StorePeriodKey) => {
     if (rankDialog === 'level') return;
-    if (rankDialog === 'traffic') setTrafficPeriod(next);
-    else if (rankDialog === 'product') setProductPeriod(next);
-    else setSalesPeriod(next);
+    if (rankDialog === 'product') setProductPeriod(next);
+    else setStorePeriod(next);
   };
 
-  const rankTabPeriod = storeRankTab === 'traffic' ? trafficPeriod : salesPeriod;
+  const rankTabPeriod = storePeriod;
   const rankTabPeriods = RANK_PERIODS[storeRankTab === 'level' ? 'sales' : storeRankTab];
   const setRankTabPeriod = (next: StorePeriodKey) => {
-    if (storeRankTab === 'traffic') setTrafficPeriod(next);
-    else if (storeRankTab !== 'level') setSalesPeriod(next);
+    if (storeRankTab !== 'level') setStorePeriod(next);
   };
 
   const trendSeries: ChartSeries[] = trendView === 'store'
