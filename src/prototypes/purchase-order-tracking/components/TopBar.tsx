@@ -88,7 +88,7 @@ function NavIcon({ name }: { name: string }) {
   return <>{map[name] || <FileText size={14} />}</>;
 }
 
-export function TopBar({ activeMenu = '交易' }: { activeMenu?: string }) {
+export function TopBar({ activeMenu = '交易', onNavigate }: { activeMenu?: string; onNavigate?: (title: string) => void }) {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [popover, setPopover] = useState<null | 'theme' | 'message' | 'avatar'>(null);
   const [theme, setTheme] = useState('日落橙');
@@ -132,6 +132,7 @@ export function TopBar({ activeMenu = '交易' }: { activeMenu?: string }) {
                             key={`${group.title}-${item.title}`}
                             onClick={() => {
                               setOpenMenu(null);
+                              onNavigate?.(item.title);
                             }}
                           >
                             <NavIcon name={item.icon} />

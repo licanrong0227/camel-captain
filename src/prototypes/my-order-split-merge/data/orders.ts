@@ -49,6 +49,16 @@ export interface PurchaseRecord {
 
 export type PurchaseState = '未采购' | '部分采购' | '已采购';
 
+export type LogisticsStage =
+  | '未查询到物流信息'
+  | '物流商已收货'
+  | '运输中'
+  | '运输过久'
+  | '投递失败'
+  | '到达待取';
+
+export type PaymentStage = '待请款' | '请款成功' | '请款失败';
+
 export interface PurchaseSummary {
   state: PurchaseState;
   ordered: number;
@@ -199,8 +209,6 @@ export interface OrderCosts {
   goods: number;
   shipping: number;
   packaging: number;
-  procurement: number;
-  procurementShipping: number;
 }
 
 export interface OrderDelivery {
@@ -289,6 +297,14 @@ export interface Order {
   pickingRemark?: string;
   buyerRemark?: string;
   applyRequested?: boolean;
+  logisticsStage?: LogisticsStage;
+  paymentStage?: PaymentStage;
+  disputeRefund?: DisputeRefund;
+}
+
+export interface DisputeRefund {
+  mode: 'full' | 'partial';
+  amountUsd: number;
 }
 
 export type RowKind = 'normal' | 'split-original' | 'split-child' | 'merge-main' | 'merge-member';
@@ -603,6 +619,7 @@ export function createInitialOrders(): Order[] {
         incomeUsd: 0,
         packageNo: '80251',
         splitParentId: 80099,
+        logisticsStage: '运输中',
       },
       {
         id: 80252,
@@ -625,6 +642,7 @@ export function createInitialOrders(): Order[] {
         incomeUsd: 0,
         packageNo: '80252',
         splitParentId: 80099,
+        logisticsStage: '未查询到物流信息',
       },
     ],
   };
@@ -650,6 +668,7 @@ export function createInitialOrders(): Order[] {
     incomeUsd: 45.92,
     packageNo: '261119M73NMH',
     mergeStatus: 2,
+    logisticsStage: '到达待取',
     mergedOrders: [
       {
         id: 80103,
@@ -706,6 +725,50 @@ export function createInitialOrders(): Order[] {
       incomeUsd: 103.6,
     },
     {
+      id: 80112,
+      platOrderNo: '323800622135',
+      tags: ['已支付', '已退款', '已签收'],
+      statusKey: 'completed',
+      storeId: 2,
+      storeName: '日常精选',
+      products: [pTote(1, [purchase('PO20261208000002', '线下采购', '测试供应商', 1, '已出库', '2026-12-08 15:20:18')])],
+      buyer: LENA,
+      times: times({
+        create: '2026-11-14 11:20:00',
+        pay: '2026-11-14 11:23:00',
+        purchase: '2026-11-14 12:05:00',
+        ship: '2026-11-15 09:30:00',
+        deadline: '2026-11-26 11:23:00',
+      }),
+      warnings: { purchase: '-', ship: '-', onlineStatus: '已上网', trackUpdate: '-' },
+      logistics: { provider: DEFAULT_PROVIDER, deliveryNos: ['LP425834266CN'] },
+      salesUsd: 32.0,
+      incomeUsd: 20.0,
+      disputeRefund: { mode: 'partial', amountUsd: 12.0 },
+    },
+    {
+      id: 80113,
+      platOrderNo: '323800622300',
+      tags: ['已支付', '已退款', '已签收'],
+      statusKey: 'completed',
+      storeId: 2,
+      storeName: '日常精选',
+      products: [pTote(1, [purchase('PO20261209000003', '线下采购', '测试供应商', 1, '已出库', '2026-12-09 10:08:42')])],
+      buyer: LENA,
+      times: times({
+        create: '2026-11-15 08:40:00',
+        pay: '2026-11-15 08:43:00',
+        purchase: '2026-11-15 09:20:00',
+        ship: '2026-11-16 10:15:00',
+        deadline: '2026-11-27 08:43:00',
+      }),
+      warnings: { purchase: '-', ship: '-', onlineStatus: '已上网', trackUpdate: '-' },
+      logistics: { provider: DEFAULT_PROVIDER, deliveryNos: ['LP425834318CN'] },
+      salesUsd: 32.0,
+      incomeUsd: 0,
+      disputeRefund: { mode: 'full', amountUsd: 32.0 },
+    },
+    {
       id: 80100,
       platOrderNo: '323800620000',
       tags: ['已支付', '已签收'],
@@ -745,6 +808,7 @@ export function createInitialOrders(): Order[] {
       logistics: { provider: DEFAULT_PROVIDER, deliveryNos: ['LP425834239CN'] },
       salesUsd: 26.12,
       incomeUsd: 21.42,
+      logisticsStage: '物流商已收货',
     },
     {
       id: 80104,
@@ -805,6 +869,7 @@ export function createInitialOrders(): Order[] {
       logistics: { provider: DEFAULT_PROVIDER, deliveryNos: ['LP425834301CN'] },
       salesUsd: 54.62,
       incomeUsd: 44.79,
+      logisticsStage: '运输过久',
     },
     {
       id: 80107,
@@ -825,6 +890,7 @@ export function createInitialOrders(): Order[] {
       logistics: { provider: DEFAULT_PROVIDER, deliveryNos: ['LP425834302CN'] },
       salesUsd: 32.0,
       incomeUsd: 26.24,
+      logisticsStage: '投递失败',
     },
     {
       id: 80108,
@@ -882,6 +948,7 @@ export function createInitialOrders(): Order[] {
       logistics: { provider: DEFAULT_PROVIDER, deliveryNos: ['LP425834288CN'] },
       salesUsd: 32.0,
       incomeUsd: 26.24,
+      paymentStage: '请款失败',
     },
   ];
 }
@@ -932,6 +999,29 @@ export function buildBlocks(orders: Order[]): OrderBlock[] {
       },
     ];
   });
+}
+
+export function isHighRiskOrder(order: Order): boolean {
+  const w = order.warnings;
+  const alerts = [w.purchase, w.ship, w.trackUpdate].filter(Boolean);
+  return order.tags.includes('高风险') || alerts.some((text) => text.includes('超'));
+}
+
+export function orderLogisticsStage(order: Order): LogisticsStage {
+  if (order.logisticsStage) return order.logisticsStage;
+  const hasNo = (order.logistics.deliveryNos || []).some(Boolean);
+  if (!hasNo || order.warnings.onlineStatus === '-') return '未查询到物流信息';
+  if (order.tags.includes('已签收')) return '到达待取';
+  return '运输中';
+}
+
+export function orderSubmittedToPlatform(order: Order): boolean {
+  return order.times.tracking !== '-' || Boolean(order.logistics.trackSubmitted);
+}
+
+export function orderPaymentStage(order: Order): PaymentStage {
+  if (order.paymentStage) return order.paymentStage;
+  return order.applyRequested ? '请款成功' : '待请款';
 }
 
 export function isOrderMergedRow(row: OrderRowRef): boolean {

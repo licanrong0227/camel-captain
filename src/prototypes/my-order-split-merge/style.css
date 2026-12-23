@@ -521,6 +521,142 @@ input {
   color: var(--mo-text-3);
 }
 
+/* ===== 页签子状态筛选 ===== */
+.mo-subfilter {
+  position: relative;
+  z-index: 22;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+  padding: 10px 14px 0;
+  background: #fff;
+}
+
+.mo-subfilter-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mo-subchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--mo-border);
+  border-radius: 15px;
+  background: #fff;
+  color: var(--mo-text-2);
+  font-size: 12.5px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background-color 0.15s;
+}
+
+.mo-subchip:hover {
+  color: var(--mo-primary);
+  border-color: #ffb98a;
+}
+
+.mo-subchip.is-active {
+  color: var(--mo-primary);
+  border-color: var(--mo-primary);
+  background: #fff7f0;
+  font-weight: 500;
+}
+
+.mo-subchip-num {
+  font-weight: 400;
+  opacity: 0.9;
+}
+
+.mo-subcontrol {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-left: auto;
+  font-size: 12.5px;
+  color: var(--mo-text-2);
+  white-space: nowrap;
+}
+
+.mo-subcheck {
+  gap: 8px;
+}
+
+.mo-subcheck-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.mo-subcheck-label input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--mo-primary);
+  cursor: pointer;
+}
+
+.mo-subtip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  color: var(--mo-text-3);
+  cursor: help;
+  outline: none;
+}
+
+.mo-subtip:hover,
+.mo-subtip:focus-visible {
+  color: var(--mo-primary);
+}
+
+.mo-subtip-bubble {
+  position: absolute;
+  right: -8px;
+  bottom: calc(100% + 8px);
+  z-index: 30;
+  width: max-content;
+  max-width: 240px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(29, 33, 41, 0.92);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  white-space: normal;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(2px);
+  transition: opacity 0.15s, visibility 0.15s, transform 0.15s;
+  pointer-events: none;
+}
+
+.mo-subtip-bubble::after {
+  content: "";
+  position: absolute;
+  right: 12px;
+  top: 100%;
+  border: 5px solid transparent;
+  border-top-color: rgba(29, 33, 41, 0.92);
+}
+
+.mo-subtip:hover .mo-subtip-bubble,
+.mo-subtip:focus-visible .mo-subtip-bubble {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
 /* ===== 筛选区 ===== */
 .mo-filter-card {
   position: relative;
@@ -1245,6 +1381,44 @@ input {
   color: #2c7bfc;
 }
 
+.o-tag--dispute {
+  gap: 4px;
+  background: #fff1ef;
+  color: #f53f3f;
+  box-shadow: inset 0 0 0 1px #ffd0cb;
+  cursor: default;
+}
+
+.o-dispute-row {
+  display: flex;
+  margin-bottom: 6px;
+}
+
+.o-refund-tip {
+  position: fixed;
+  z-index: 5000;
+  transform: translate(-50%, -100%);
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: #303133;
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+}
+
+.o-refund-tip::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%);
+  border: 5px solid transparent;
+  border-top-color: #303133;
+}
+
 .o-order-no {
   display: flex;
   align-items: center;
@@ -1432,7 +1606,7 @@ input {
 
 .prod-source {
   height: 24px;
-  padding: 0 10px;
+  padding: 0 7px 0 10px;
   border: 1px solid #ffd3b5;
   border-radius: 12px;
   background: #fff7f0;
@@ -4282,10 +4456,6 @@ input {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px 20px;
   margin-bottom: 10px;
-}
-
-.mo-od-fin-grid--6 {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 
 .mo-od-fin-item {

@@ -131,7 +131,16 @@
       "purchaseStatus": 0,
       "purchaseStatusText": "未知",
       "purchaseSpecId": "",
-      "purchaseSkuInfo": null,
+      "purchaseSkuInfo": [
+        {
+          "label": "SKU规格型号",
+          "value": "PKG-BOX-01"
+        },
+        {
+          "label": "颜色",
+          "value": "Packaging Box"
+        }
+      ],
       "purchaseItemImage": "",
       "orderProducts": null,
       "supplyQty": 0,
@@ -241,7 +250,16 @@
       "purchaseStatus": 0,
       "purchaseStatusText": "未知",
       "purchaseSpecId": "",
-      "purchaseSkuInfo": null,
+      "purchaseSkuInfo": [
+        {
+          "label": "SKU规格型号",
+          "value": "SC-MINI-20"
+        },
+        {
+          "label": "颜色",
+          "value": "Silver caviar mini 20*22 silver chain"
+        }
+      ],
       "purchaseItemImage": "",
       "orderProducts": null,
       "supplyQty": 1,
@@ -372,7 +390,20 @@
       "purchaseStatus": 0,
       "purchaseStatusText": "未知",
       "purchaseSpecId": "",
-      "purchaseSkuInfo": null,
+      "purchaseSkuInfo": [
+        {
+          "label": "SKU规格型号",
+          "value": "DR-37-GB"
+        },
+        {
+          "label": "尺码",
+          "value": "#37"
+        },
+        {
+          "label": "颜色",
+          "value": "Gray and black"
+        }
+      ],
       "purchaseItemImage": "",
       "orderProducts": null,
       "supplyQty": 4,
@@ -468,7 +499,7 @@
         "orderNo": "PO20261221000010",
         "platformCode": "1688",
         "platformName": "1688",
-        "platformOrderNo": "11313",
+        "platformOrderNo": "2436980123456789012",
         "platformStatus": "0",
         "buyerNo": "",
         "payStatus": 0,
@@ -517,8 +548,21 @@
       "purchaseStatus": 0,
       "purchaseStatusText": "未知",
       "purchaseSpecId": "",
-      "purchaseSkuInfo": null,
-      "purchaseItemImage": "",
+      "purchaseSkuInfo": [
+        {
+          "label": "Options",
+          "value": "size：18*13CM"
+        },
+        {
+          "label": "颜色",
+          "value": "Pink"
+        },
+        {
+          "label": "Options",
+          "value": "China"
+        }
+      ],
+      "purchaseItemImage": "https://image.dhgate.com/f3/albu/bw/l/22/448e4174-1166-4072-bed1-6bd87d3b41a4.png",
       "orderProducts": null,
       "supplyQty": 1,
       "supplyStatus": 2,
@@ -3594,8 +3638,13 @@
       "purchaseStatus": 0,
       "purchaseStatusText": "未知",
       "purchaseSpecId": "",
-      "purchaseSkuInfo": null,
-      "purchaseItemImage": "",
+      "purchaseSkuInfo": [
+        {
+          "label": "Options",
+          "value": "Color grey"
+        }
+      ],
+      "purchaseItemImage": "https://image.dhgate.com/f3/albu/bw/l/14/e03fda58-de8c-4c65-bcab-f5087b2bc53c.jpg",
       "orderProducts": null,
       "supplyQty": 1,
       "supplyStatus": 5,
@@ -4973,7 +5022,7 @@
         "orderNo": "PO20261204000001",
         "platformCode": "1688",
         "platformName": "1688",
-        "platformOrderNo": "11313",
+        "platformOrderNo": "2345123456789012345",
         "platformStatus": "0",
         "buyerNo": "",
         "payStatus": 0,
@@ -5022,8 +5071,21 @@
       "purchaseStatus": 0,
       "purchaseStatusText": "未知",
       "purchaseSpecId": "",
-      "purchaseSkuInfo": null,
-      "purchaseItemImage": "",
+      "purchaseSkuInfo": [
+        {
+          "label": "Options",
+          "value": "size：18*13CM"
+        },
+        {
+          "label": "颜色",
+          "value": "Pink"
+        },
+        {
+          "label": "Options",
+          "value": "China"
+        }
+      ],
+      "purchaseItemImage": "https://image.dhgate.com/f3/albu/bw/l/22/448e4174-1166-4072-bed1-6bd87d3b41a4.png",
       "orderProducts": null,
       "supplyQty": 1,
       "supplyStatus": 1,

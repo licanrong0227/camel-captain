@@ -476,8 +476,6 @@ function OrderDetailContent({
     goods: 0,
     shipping: 0,
     packaging: 0,
-    procurement: 0,
-    procurementShipping: 0,
     ...(order.costs || {}),
   };
   const pkgNo = delivery.packageNo !== undefined ? delivery.packageNo : order.packageNo || '';
@@ -582,13 +580,7 @@ function OrderDetailContent({
   };
 
   // ---- 财务 ----
-  const totalCost = (
-    costs.goods +
-    costs.procurement +
-    costs.procurementShipping +
-    costs.shipping +
-    costs.packaging
-  ).toFixed(2);
+  const totalCost = (costs.goods + costs.shipping + costs.packaging).toFixed(2);
   const income = order.incomeUsd || 0;
   const initialAmount = order.salesUsd || 0;
   const gatewayFee = round2(income * 0.0417);
@@ -1775,7 +1767,7 @@ function OrderDetailContent({
 
                   <div className="mo-od-block">
                     <h4 className="mo-od-section-title">支出RMB</h4>
-                    <div className="mo-od-fin-grid mo-od-fin-grid--6">
+                    <div className="mo-od-fin-grid">
                       <div className="mo-od-fin-item">
                         <span className="mo-od-fin-label">合计支出</span>
                         <span className="mo-od-fin-value mo-od-fin-value--brand">{totalCost}</span>
@@ -1785,24 +1777,6 @@ function OrderDetailContent({
                         <button type="button" className="mo-od-edit-val" onClick={() => editCost('goods', '货品成本')}>
                           <Pencil size={12} className="mo-od-edit-icon" />
                           <span>{costs.goods || '0'}</span>
-                        </button>
-                      </div>
-                      <div className="mo-od-fin-item">
-                        <span className="mo-od-fin-label">采购成本</span>
-                        <button type="button" className="mo-od-edit-val" onClick={() => editCost('procurement', '采购成本')}>
-                          <Pencil size={12} className="mo-od-edit-icon" />
-                          <span>{costs.procurement || '0'}</span>
-                        </button>
-                      </div>
-                      <div className="mo-od-fin-item">
-                        <span className="mo-od-fin-label">采购运费</span>
-                        <button
-                          type="button"
-                          className="mo-od-edit-val"
-                          onClick={() => editCost('procurementShipping', '采购运费')}
-                        >
-                          <Pencil size={12} className="mo-od-edit-icon" />
-                          <span>{costs.procurementShipping || '0'}</span>
                         </button>
                       </div>
                       <div className="mo-od-fin-item">

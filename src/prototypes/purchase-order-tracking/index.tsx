@@ -2,8 +2,13 @@
  * @name 采购单跟踪
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Check, CircleAlert, Copy, ImageOff, Pencil, X } from 'lucide-react';
 import './style.css';
+import { AnnotationViewer, type AnnotationSourceDocument } from '@axhub/annotation';
+import annotationSourceDocument from './annotation-source.json';
 import { TopBar } from './components/TopBar';
+import AddressPage from './components/AddressPage';
+import VirtualPurchasePage from './components/VirtualPurchasePage';
 import { Select, type SelectOption } from './components/Select';
 import { DateRange } from './components/DateRange';
 import {
@@ -19,7 +24,18 @@ import {
   type TraceStep,
 } from './components/Dialogs';
 import { downloadCostTemplate } from './components/costTemplate';
+import { PURCHASE_ACCOUNTS, PURCHASE_PLATFORMS } from './components/purchasePlatforms';
+import { defineHashPageRoute, useHashPage } from '../../common/useHashPage';
 import ordersJson from './data/orders.json';
+
+const ROUTE = defineHashPageRoute(
+  [
+    { id: 'purchase-order-tracking', title: '采购单跟踪' },
+    { id: 'virtual-purchase-orders', title: '虚拟采购单' },
+    { id: 'shipping-address-management', title: '收货地址管理' },
+  ],
+  { defaultPageId: 'purchase-order-tracking' },
+);
 
 type Row = Record<string, any>;
 type ToastType = 'success' | 'warning' | 'error' | 'info';
@@ -29,14 +45,8 @@ interface ToastState {
   text: string;
 }
 
-const PRODUCT_SOURCES = [
-  { id: 3, name: '1688', code: '1688' },
-  { code: 'offline', name: '线下采购' },
-];
+const PRODUCT_SOURCES = PURCHASE_PLATFORMS;
 
-const PURCHASE_ACCOUNTS = [
-  { id: 83, name: '1', platformUserId: '', platformUserName: '1', platformCode: '1688' },
-];
 
 const ORDER_STATUS_LIST: { label: string; value: number; statusClass: string }[] = [
   { label: '订单取消', value: 111000, statusClass: 'status-red' },
@@ -76,7 +86,7 @@ const PURCHASE_STATUS_LIST = [
 
 const SEARCH_TYPE_OPTIONS: SelectOption[] = [
   { label: '平台订单号', value: 'saleOrderNo' },
-  { label: '采购平台订单号', value: 'platformOrderNo' },
+  { label: '采购渠道订单号', value: 'platformOrderNo' },
   { label: '国内物流单号', value: 'domesticShippingNo' },
   { label: '国际物流单号', value: 'internationalShippingNo' },
 ];
@@ -269,6 +279,28 @@ function platformStatusInfo(row: Row): { label: string; cls: string } {
   return { label: found.label, cls: found.statusClass || 'is-accent' };
 }
 
+function purchaseStatusTagTone(statusText: string): string {
+  const map: Record<string, string> = {
+    待确认: 'warn',
+    待发货: 'orange',
+    运输中: 'blue',
+    已签收待入库: 'blue',
+    已入库: 'success',
+    已出库: 'success',
+    已驳回: 'danger',
+    已作废: 'gray',
+  };
+  return map[statusText] || 'gray';
+}
+
+function platformStatusTagTone(cls: string): string {
+  if (cls === 'status-yellow') return 'warn';
+  if (cls === 'status-red') return 'danger';
+  if (cls === 'status-green') return 'success';
+  if (cls === 'status-gray') return 'gray';
+  return 'orange';
+}
+
 function intlStatusLabel(item: any): string {
   if (!item || item.logisticsStatus == null || item.logisticsStatus === '') return '-';
   const found = NODE_TYPES_OPTIONS.find((n) => String(n.value) === String(item.logisticsStatus));
@@ -413,6 +445,44 @@ const TAB_PATH_OTHER_STROKE =
   'M0 48 C22 48 34 44 46 36 L74 14 C84 5 98 0 122 0 H278 C302 0 316 5 326 14 L354 36 C366 44 378 48 400 48';
 
 export default function PurchaseOrderTrackingPage() {
+  const { page, setPage } = useHashPage(ROUTE);
+
+  const handleNavigate = (title: string) => {
+    if (title === '收货地址管理') setPage('shipping-address-management');
+    else if (title === '虚拟采购单') setPage('virtual-purchase-orders');
+    else if (title === '采购单跟踪') setPage('purchase-order-tracking');
+  };
+
+  return (
+    <>
+      {page === 'shipping-address-management' ? (
+        <AddressPage onNavigate={handleNavigate} />
+      ) : page === 'virtual-purchase-orders' ? (
+        <VirtualPurchasePage onNavigate={handleNavigate} />
+      ) : (
+        <TrackingPage onNavigate={handleNavigate} />
+      )}
+      <AnnotationViewer
+        source={annotationSourceDocument as unknown as AnnotationSourceDocument}
+        options={{
+          currentPageId: page,
+          onDirectoryRoute: (node) => {
+            if (typeof node.route === 'string' && /^[a-z0-9-]+$/u.test(node.route)) {
+              setPage(node.route);
+            }
+          },
+          toolbarEdge: 'right',
+          showToolbar: true,
+          showThemeToggle: true,
+          showColorFilter: true,
+          emptyWhenNoData: true,
+        }}
+      />
+    </>
+  );
+}
+
+function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
   const [rows, setRows] = useState<Row[]>(() => cloneRows());
   const [params, setParams] = useState<QueryParams>(() => createDefaultParams());
   const [dateRange1, setDateRange1] = useState<string[]>([]);
@@ -427,6 +497,7 @@ export default function PurchaseOrderTrackingPage() {
   const [crossPageActive, setCrossPageActive] = useState(false);
   const [excludedIds, setExcludedIds] = useState<number[]>([]);
   const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [platformOrderEdit, setPlatformOrderEdit] = useState<{ rowId: number; value: string } | null>(null);
   const [jumpText, setJumpText] = useState('');
 
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -496,6 +567,35 @@ export default function PurchaseOrderTrackingPage() {
     },
     [notify],
   );
+
+  // 标注运行时 1.0.19 的 :host 重置会把标注层压到弹窗遮罩下方，这里在宿主 shadowRoot 内补规则把标注层抬高
+  useEffect(() => {
+    const ensureAnnotationLayer = () => {
+      const host = document.getElementById('__axhub_annotation_host__');
+      const root = host?.shadowRoot;
+      if (!root || root.getElementById('annotation-host-layer-fix')) return false;
+      const style = document.createElement('style');
+      style.id = 'annotation-host-layer-fix';
+      style.textContent =
+        ':host { all: initial !important; display: block !important; position: fixed !important; inset: 0 !important; z-index: 2147483647 !important; pointer-events: none !important; }';
+      root.appendChild(style);
+      return true;
+    };
+    if (!ensureAnnotationLayer()) {
+      const timer = window.setInterval(() => {
+        if (ensureAnnotationLayer()) window.clearInterval(timer);
+      }, 200);
+      const observer = new MutationObserver(() => {
+        ensureAnnotationLayer();
+      });
+      observer.observe(document.documentElement, { childList: true });
+      return () => {
+        window.clearInterval(timer);
+        observer.disconnect();
+      };
+    }
+    return undefined;
+  }, []);
 
   /* ---------- 过滤 ---------- */
   const matchesNonStatus = useCallback(
@@ -766,6 +866,30 @@ export default function PurchaseOrderTrackingPage() {
     setRows((prev) => prev.map((row) => (idSet.has(row.id) ? updater({ ...row, purchaseOrder: { ...(row.purchaseOrder || {}) }, saleOrder: { ...(row.saleOrder || {}) } }) : row)));
   }, []);
 
+  const startPlatformOrderEdit = useCallback((row: Row) => {
+    const po = row.purchaseOrder || {};
+    setPlatformOrderEdit({ rowId: row.id, value: String(po.platformOrderNo || '') });
+  }, []);
+
+  const savePlatformOrderEdit = useCallback(() => {
+    if (!platformOrderEdit) return;
+    const value = platformOrderEdit.value.trim();
+    if (!value) {
+      notify('warning', '请输入采购单号');
+      return;
+    }
+    applyRowsUpdate([platformOrderEdit.rowId], (target) => ({
+      ...target,
+      purchaseOrder: { ...(target.purchaseOrder || {}), platformOrderNo: value },
+    }));
+    setPlatformOrderEdit(null);
+    notify('success', '修改成功，正在同步订单信息…');
+    if (actionTimer.current) window.clearTimeout(actionTimer.current);
+    actionTimer.current = window.setTimeout(() => {
+      notify('success', '同步成功');
+    }, 900);
+  }, [platformOrderEdit, applyRowsUpdate, notify]);
+
   const handleVoid = useCallback(
     (row?: Row) => {
       const ids = row ? [row.id] : effectiveSelectedIds;
@@ -1032,7 +1156,7 @@ export default function PurchaseOrderTrackingPage() {
       return;
     }
     downloadCostTemplate(sourceRows, '采购成本模板.xls');
-    notify('success', '采购成本模板已导出');
+    notify('success', '采购数据模板已导出');
   }, [effectiveSelectedIds, filteredRows, notify]);
 
   /* ---------- 分页 ---------- */
@@ -1101,7 +1225,7 @@ export default function PurchaseOrderTrackingPage() {
 
   return (
     <div className="hd-page pt-page">
-      <TopBar activeMenu="采购" />
+      <TopBar activeMenu="采购" onNavigate={onNavigate} />
       <div className="pt-body">
         <div className="pt-breadcrumb">
           <span className="crumb-link">采购</span>
@@ -1168,7 +1292,7 @@ export default function PurchaseOrderTrackingPage() {
                   <div className="page-query-form__fields">
                     <div className="pt-form-row">
                       <div className="pt-query-item">
-                        <span className="pt-query-label">采购平台</span>
+                        <span className="pt-query-label">采购渠道</span>
                         <Select
                           value={params.platformCode === undefined ? '' : params.platformCode}
                           options={platformSelectOptions}
@@ -1279,7 +1403,7 @@ export default function PurchaseOrderTrackingPage() {
                       </svg>
                       <span>重置</span>
                     </button>
-                    <button type="button" className="pt-btn cm-btn-ghost" onClick={() => setImportOpen(true)}>导入采购成本</button>
+                    <button type="button" className="pt-btn cm-btn-ghost" onClick={() => setImportOpen(true)}>导入采购数据</button>
                     <button type="button" className="pt-btn cm-btn-ghost" onClick={handleExport}>导出</button>
                   </div>
                 </div>
@@ -1404,10 +1528,10 @@ export default function PurchaseOrderTrackingPage() {
                     <colgroup>
                       <col style={{ width: 1 }} />
                       <col style={{ width: 50 }} />
-                      <col style={{ width: 140 }} />
-                      <col style={{ width: 110 }} />
-                      <col style={{ width: 130 }} />
+                      <col style={{ width: 200 }} />
+                      <col style={{ width: 200 }} />
                       <col style={{ width: 180 }} />
+                      <col style={{ width: 200 }} />
                       <col style={{ width: 180 }} />
                       <col style={{ width: 120 }} />
                       <col style={{ width: 200 }} />
@@ -1441,16 +1565,13 @@ export default function PurchaseOrderTrackingPage() {
                             />
                           </span>
                         </th>
-                        <th className="is-center">采购平台订单号</th>
-                        <th className="is-center">平台订单号</th>
-                        <th className="is-center">
-                          <div>平台订单状态</div>
-                          <div>采购订单状态</div>
-                        </th>
+                        <th>采购单号</th>
+                        <th>平台订单号</th>
                         <th>平台产品信息</th>
+                        <th>采购渠道</th>
                         <th>采购货品信息</th>
                         <th>
-                          <div>货品成本</div>
+                          <div>采购成本</div>
                           <div>RMB</div>
                         </th>
                         <th>国内快递跟踪</th>
@@ -1478,8 +1599,16 @@ export default function PurchaseOrderTrackingPage() {
                         const varietals: any[] = resolveProductVarietals(row);
                         const rejectReason = String((row as any).rejectReason || '').trim();
                         const voidReason = String((row as any).voidReason || '').trim();
+                        const purchaseStatusReason = rejectReason
+                          ? `驳回意见：${rejectReason}`
+                          : voidReason
+                            ? `作废原因：${voidReason}`
+                            : '';
+                        const platformStatusReason = String(
+                          (row as any).platformReason || (row as any).platformStatusReason || (po as any).closeReason || '',
+                        ).trim();
                         const purchaseSkuInfo: any[] = Array.isArray(row.purchaseSkuInfo) ? row.purchaseSkuInfo : [];
-                        const purchaseGoodsAvailable = !(po && po.platformCode === 'offline') && !!row.purchaseItemImage;
+                        const isOfflinePurchase = po.platformCode === 'offline' || po.platformName === '线下采购';
                         return (
                           <React.Fragment key={row.id}>
                             <tr
@@ -1492,35 +1621,77 @@ export default function PurchaseOrderTrackingPage() {
                               <td className="is-center selection-column-cell" onClick={(event) => event.stopPropagation()}>
                                 <Checkbox checked={selected} onChange={() => handleRowCheckbox(row)} />
                               </td>
-                              <td className="is-center">
+                              <td>
                                 <span
-                                  className={`order-id-value${po.platformOrderNo ? ' pt-copy' : ''}`}
+                                  className={`pt-copy-pill${po.platformOrderNo ? '' : ' is-empty'}`}
+                                  role="button"
+                                  tabIndex={po.platformOrderNo ? 0 : -1}
                                   title={po.platformOrderNo ? '点击复制' : undefined}
                                   onClick={(event) => {
                                     event.stopPropagation();
                                     copyValue(po.platformOrderNo);
                                   }}
+                                  onKeyDown={(event) => {
+                                    if (po.platformOrderNo && (event.key === 'Enter' || event.key === ' ')) {
+                                      event.preventDefault();
+                                      event.stopPropagation();
+                                      copyValue(po.platformOrderNo);
+                                    }
+                                  }}
                                 >
-                                  {po.platformOrderNo || '-'}
+                                  <span className="pt-copy-pill__text">{po.platformOrderNo || '-'}</span>
+                                  {po.platformOrderNo ? <Copy size={11} className="pt-copy-pill__icon" aria-hidden="true" /> : null}
                                 </span>
+                                {row.statusText ? (
+                                  <div
+                                    className={`pt-status-tag pt-status-tag--${purchaseStatusTagTone(row.statusText)}${purchaseStatusReason ? ' has-reason' : ''}`}
+                                    tabIndex={purchaseStatusReason ? 0 : undefined}
+                                  >
+                                    {row.statusText}
+                                    {purchaseStatusReason ? (
+                                      <>
+                                        <CircleAlert size={12} className="pt-status-tag__warn" aria-hidden="true" />
+                                        <span className="pt-status-tag__tip" role="tooltip">{purchaseStatusReason}</span>
+                                      </>
+                                    ) : null}
+                                  </div>
+                                ) : null}
                               </td>
-                              <td className="is-center">
+                              <td>
                                 <span
-                                  className={`order-id-value${row.saleOrderNo ? ' pt-copy' : ''}`}
+                                  className={`pt-copy-pill${row.saleOrderNo ? '' : ' is-empty'}`}
+                                  role="button"
+                                  tabIndex={row.saleOrderNo ? 0 : -1}
                                   title={row.saleOrderNo ? '点击复制' : undefined}
                                   onClick={(event) => {
                                     event.stopPropagation();
                                     copyValue(row.saleOrderNo);
                                   }}
+                                  onKeyDown={(event) => {
+                                    if (row.saleOrderNo && (event.key === 'Enter' || event.key === ' ')) {
+                                      event.preventDefault();
+                                      event.stopPropagation();
+                                      copyValue(row.saleOrderNo);
+                                    }
+                                  }}
                                 >
-                                  {row.saleOrderNo || '-'}
+                                  <span className="pt-copy-pill__text">{row.saleOrderNo || '-'}</span>
+                                  {row.saleOrderNo ? <Copy size={11} className="pt-copy-pill__icon" aria-hidden="true" /> : null}
                                 </span>
-                              </td>
-                              <td className="is-center">
-                                <div className={`cell-value ${pStatus.cls}`}>{pStatus.label}</div>
-                                <div className={`cell-value${row.purchaseStatusText ? ' is-accent' : ''}`}>
-                                  {row.purchaseStatusText || '-'}
-                                </div>
+                                {pStatus.label !== '-' ? (
+                                  <div
+                                    className={`pt-status-tag pt-status-tag--${platformStatusTagTone(pStatus.cls)}${platformStatusReason ? ' has-reason' : ''}`}
+                                    tabIndex={platformStatusReason ? 0 : undefined}
+                                  >
+                                    {pStatus.label}
+                                    {platformStatusReason ? (
+                                      <>
+                                        <CircleAlert size={12} className="pt-status-tag__warn" aria-hidden="true" />
+                                        <span className="pt-status-tag__tip" role="tooltip">{platformStatusReason}</span>
+                                      </>
+                                    ) : null}
+                                  </div>
+                                ) : null}
                               </td>
                               <td>
                                 {row.image ? (
@@ -1550,18 +1721,132 @@ export default function PurchaseOrderTrackingPage() {
                                 ) : null}
                               </td>
                               <td>
-                                {purchaseGoodsAvailable ? (
+                                <div className="pt-platform-cell">
+                                  <span className="pt-platform-name">{(po.platformName || '-') as any}</span>
+                                  {po.platformCode === '1688' || po.platformName === '1688' ? (
+                                    platformOrderEdit && platformOrderEdit.rowId === row.id ? (
+                                      <div
+                                        className="pt-platform-order-edit"
+                                        onClick={(event) => event.stopPropagation()}
+                                        onKeyDown={(event) => event.stopPropagation()}
+                                      >
+                                        <input
+                                          className="pt-platform-order-input"
+                                          autoFocus
+                                          value={platformOrderEdit.value}
+                                          placeholder="请输入单号"
+                                          aria-label="1688 采购单号"
+                                          onChange={(event) =>
+                                            setPlatformOrderEdit((prev) => (prev ? { ...prev, value: event.target.value } : prev))
+                                          }
+                                          onKeyDown={(event) => {
+                                            if (event.key === 'Enter') {
+                                              event.preventDefault();
+                                              savePlatformOrderEdit();
+                                            } else if (event.key === 'Escape') {
+                                              event.preventDefault();
+                                              setPlatformOrderEdit(null);
+                                            }
+                                          }}
+                                        />
+                                        <button
+                                          type="button"
+                                          className="pt-inline-icon-btn pt-inline-icon-btn--confirm"
+                                          title="保存"
+                                          aria-label="保存"
+                                          onMouseDown={(event) => event.preventDefault()}
+                                          onClick={(event) => {
+                                            event.stopPropagation();
+                                            savePlatformOrderEdit();
+                                          }}
+                                        >
+                                          <Check size={13} />
+                                        </button>
+                                        <button
+                                          type="button"
+                                          className="pt-inline-icon-btn"
+                                          title="取消"
+                                          aria-label="取消"
+                                          onMouseDown={(event) => event.preventDefault()}
+                                          onClick={(event) => {
+                                            event.stopPropagation();
+                                            setPlatformOrderEdit(null);
+                                          }}
+                                        >
+                                          <X size={13} />
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <div className="pt-platform-order" onClick={(event) => event.stopPropagation()}>
+                                        <span className={`pt-platform-order-pill${po.platformOrderNo ? '' : ' is-empty'}`}>
+                                          <span
+                                            className="pt-platform-order-copy"
+                                            role="button"
+                                            tabIndex={po.platformOrderNo ? 0 : -1}
+                                            title={po.platformOrderNo ? `点击复制：${po.platformOrderNo}` : '未填写单号'}
+                                            onClick={() => copyValue(po.platformOrderNo)}
+                                            onKeyDown={(event) => {
+                                              if (po.platformOrderNo && (event.key === 'Enter' || event.key === ' ')) {
+                                                event.preventDefault();
+                                                copyValue(po.platformOrderNo);
+                                              }
+                                            }}
+                                          >
+                                            <span className="pt-copy-pill__text pt-platform-order-text">
+                                              <span className="pt-platform-order-label">订单号：</span>
+                                              <span className="pt-platform-order-value">{po.platformOrderNo || '-'}</span>
+                                            </span>
+                                          </span>
+                                          <span className="pt-platform-order-actions">
+                                            {po.platformOrderNo ? (
+                                              <>
+                                                <button
+                                                  type="button"
+                                                  className="pt-platform-order-icon-btn"
+                                                  title="复制单号"
+                                                  aria-label="复制单号"
+                                                  onClick={() => copyValue(po.platformOrderNo)}
+                                                >
+                                                  <Copy size={11} aria-hidden="true" />
+                                                </button>
+                                                <span className="pt-platform-order-sep" aria-hidden="true">|</span>
+                                              </>
+                                            ) : null}
+                                            <button
+                                              type="button"
+                                              className="pt-platform-order-icon-btn"
+                                              title="编辑单号"
+                                              aria-label="编辑单号"
+                                              onClick={() => startPlatformOrderEdit(row)}
+                                            >
+                                              <Pencil size={12} />
+                                            </button>
+                                          </span>
+                                        </span>
+                                      </div>
+                                    )
+                                  ) : null}
+                                </div>
+                              </td>
+                              <td>
+                                {purchaseSkuInfo.length || row.purchaseItemImage ? (
                                   <div>
-                                    <img
-                                      className="pt-thumb"
-                                      src={row.purchaseItemImage}
-                                      alt=""
-                                      referrerPolicy="no-referrer"
-                                      onClick={(event) => {
-                                        event.stopPropagation();
-                                        setPreviewSrc(row.purchaseItemImage);
-                                      }}
-                                    />
+                                    {row.purchaseItemImage ? (
+                                      <img
+                                        className="pt-thumb"
+                                        src={row.purchaseItemImage}
+                                        alt=""
+                                        referrerPolicy="no-referrer"
+                                        onClick={(event) => {
+                                          event.stopPropagation();
+                                          setPreviewSrc(row.purchaseItemImage);
+                                        }}
+                                      />
+                                    ) : (
+                                      <span className="pt-thumb-placeholder" role="img" aria-label="暂无采购商品图片">
+                                        <ImageOff size={18} aria-hidden="true" />
+                                      </span>
+                                    )}
                                     {purchaseSkuInfo.length ? (
                                       <div>
                                         {purchaseSkuInfo.map((item: any, idx: number) => (
@@ -1579,22 +1864,36 @@ export default function PurchaseOrderTrackingPage() {
                               <td>
                                 <div>采购数量: {row.purchaseQty || '0'}</div>
                                 <div>供货数量: {row.supplyQty || '0'}</div>
-                                <div>货品总额: {(po.orderAmount || '-') as any}</div>
+                                <div>采购总额: {(po.orderAmount || '-') as any}</div>
                                 <div>采购运费: {(po.shippingFee || '-') as any}</div>
                               </td>
                               <td>
                                 <div>
                                   国内运单号:{' '}
-                                  <span
-                                    className={po.shippingNo ? 'pt-copy' : ''}
-                                    title={po.shippingNo ? '点击复制' : undefined}
-                                    onClick={(event) => {
-                                      event.stopPropagation();
-                                      copyValue(po.shippingNo);
-                                    }}
-                                  >
-                                    {po.shippingNo || '-'}
-                                  </span>
+                                  {po.shippingNo ? (
+                                    <span
+                                      className="pt-inline-copy"
+                                      role="button"
+                                      tabIndex={0}
+                                      title="点击复制"
+                                      onClick={(event) => {
+                                        event.stopPropagation();
+                                        copyValue(po.shippingNo);
+                                      }}
+                                      onKeyDown={(event) => {
+                                        if (event.key === 'Enter' || event.key === ' ') {
+                                          event.preventDefault();
+                                          event.stopPropagation();
+                                          copyValue(po.shippingNo);
+                                        }
+                                      }}
+                                    >
+                                      <span className="pt-inline-copy__text">{po.shippingNo}</span>
+                                      <Copy size={11} className="pt-inline-copy__icon" aria-hidden="true" />
+                                    </span>
+                                  ) : (
+                                    <span>-</span>
+                                  )}
                                 </div>
                                 <div>
                                   国内包裹状态:{' '}
@@ -1602,29 +1901,40 @@ export default function PurchaseOrderTrackingPage() {
                                     {row.statusText || '-'}
                                   </span>
                                 </div>
-                                {rejectReason ? <div className="pt-reject-reason">驳回意见: {rejectReason}</div> : null}
-                                {voidReason ? <div className="pt-void-reason">作废原因: {voidReason}</div> : null}
                                 <div>国内跟踪信息: {po.shippingTrace || '-'}</div>
                               </td>
                               <td>
                                 <div>
                                   国际运单号:{' '}
-                                  <span
-                                    className={`cell-value${intl && intl.trackingNo ? ' is-link pt-copy' : ''}`}
-                                    title={intl && intl.trackingNo ? '点击复制' : undefined}
-                                    onClick={(event) => {
-                                      event.stopPropagation();
-                                      copyValue(intl && intl.trackingNo);
-                                    }}
-                                  >
-                                    {(intl && intl.trackingNo) || '-'}
-                                  </span>
+                                  {intl && intl.trackingNo ? (
+                                    <span
+                                      className="pt-inline-copy"
+                                      role="button"
+                                      tabIndex={0}
+                                      title="点击复制"
+                                      onClick={(event) => {
+                                        event.stopPropagation();
+                                        copyValue(intl.trackingNo);
+                                      }}
+                                      onKeyDown={(event) => {
+                                        if (event.key === 'Enter' || event.key === ' ') {
+                                          event.preventDefault();
+                                          event.stopPropagation();
+                                          copyValue(intl.trackingNo);
+                                        }
+                                      }}
+                                    >
+                                      <span className="pt-inline-copy__text">{intl.trackingNo}</span>
+                                      <Copy size={11} className="pt-inline-copy__icon" aria-hidden="true" />
+                                    </span>
+                                  ) : (
+                                    <span>-</span>
+                                  )}
                                 </div>
                                 <div>国际物流状态: {intlStatusLabel(intl)}</div>
                                 <div>国际跟踪信息: {(intl && intl.trackingInfo) || '-'}</div>
                               </td>
                               <td>
-                                <div>采购平台:{po.platformName || '-'}</div>
                                 <div>
                                   买手号:{' '}
                                   <span
@@ -1740,26 +2050,30 @@ export default function PurchaseOrderTrackingPage() {
                                     >
                                       入库
                                     </button>
-                                    <button
-                                      type="button"
-                                      className="pt-action-btn"
-                                      onClick={(event) => {
-                                        event.stopPropagation();
-                                        handleSync(row);
-                                      }}
-                                    >
-                                      同步
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className="pt-action-btn"
-                                      onClick={(event) => {
-                                        event.stopPropagation();
-                                        handleLogisticsTrace(row);
-                                      }}
-                                    >
-                                      物流轨迹
-                                    </button>
+                                    {isOfflinePurchase ? null : (
+                                      <>
+                                        <button
+                                          type="button"
+                                          className="pt-action-btn"
+                                          onClick={(event) => {
+                                            event.stopPropagation();
+                                            handleSync(row);
+                                          }}
+                                        >
+                                          同步
+                                        </button>
+                                        <button
+                                          type="button"
+                                          className="pt-action-btn"
+                                          onClick={(event) => {
+                                            event.stopPropagation();
+                                            handleLogisticsTrace(row);
+                                          }}
+                                        >
+                                          物流轨迹
+                                        </button>
+                                      </>
+                                    )}
                                   </div>
                                 </td>
                               </tr>
@@ -1816,7 +2130,7 @@ export default function PurchaseOrderTrackingPage() {
                           <span>批量同步</span>
                         </button>
                         <button type="button" className="pt-btn cm-btn-batch" onClick={handleExportCostTemplate}>
-                          导出采购成本模板
+                          导出采购数据模板
                         </button>
                       </>
                     ) : null}
@@ -1905,6 +2219,7 @@ export default function PurchaseOrderTrackingPage() {
             setEditTargetId(null);
           }}
           onSubmit={submitEditForm}
+          onCopy={copyValue}
         />
       ) : null}
 

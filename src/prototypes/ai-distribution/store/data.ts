@@ -49,16 +49,20 @@ export interface TaskStore {
     finishedAt?: string;
 }
 
+export type TerminateReason = 'manual' | 'auto' | 'category';
+
 export interface DistTask {
     id: string;
     categories: string[];
     stores: TaskStore[];
     createdAt: string;
-    terminateReason?: 'manual' | 'auto';
+    terminateReason?: TerminateReason;
 }
 
-export function terminateReasonText(reason?: 'manual' | 'auto') {
-    return reason === 'auto' ? '超过半小时未匹配到合适的铺货商品，系统自动终止' : '用户手动终止';
+export function terminateReasonText(reason?: TerminateReason) {
+    if (reason === 'auto') return '超过半小时未匹配到合适的铺货商品，系统自动终止';
+    if (reason === 'category') return '所选类目均不在所选店铺的经营类目中，无法铺货';
+    return '用户手动终止';
 }
 
 export interface DistData {
@@ -418,6 +422,36 @@ export function createSeedData(): DistData {
                     afterSaleTemplate: '默认模板',
                     discount: 90,
                     status: 'queued',
+                    reviewingCount: 0,
+                    products: [],
+                },
+            ],
+        },
+        {
+            id: 'BW20261210005',
+            categories: ['服饰', '家居生活'],
+            createdAt: '2026-12-10 10:30',
+            terminateReason: 'category',
+            stores: [
+                {
+                    storeId: 'S1001',
+                    planCount: 20,
+                    shippingTemplate: '8美金运费不包邮',
+                    afterSaleTemplate: '30天退换货',
+                    discount: 85,
+                    status: 'terminated',
+                    finishedAt: '2026-12-10 10:31',
+                    reviewingCount: 0,
+                    products: [],
+                },
+                {
+                    storeId: 'S1004',
+                    planCount: 20,
+                    shippingTemplate: '30美金运费不包邮',
+                    afterSaleTemplate: '默认模板',
+                    discount: 95,
+                    status: 'terminated',
+                    finishedAt: '2026-12-10 10:31',
                     reviewingCount: 0,
                     products: [],
                 },

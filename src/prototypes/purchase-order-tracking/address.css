@@ -1,0 +1,602 @@
+/* ===== 收货地址管理 ===== */
+.addr-card {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 20px 10px;
+  background: #fff;
+  border: 1px solid #e6ebf5;
+  border-radius: 10px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+}
+
+.addr-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 15px;
+  padding: 10px 14px;
+  border: 1px solid #ffd8b5;
+  border-left: 3px solid #ff781f;
+  border-radius: 6px;
+  background: #fff7f0;
+  color: #8a4b16;
+  font-size: 13px;
+  line-height: 20px;
+  flex-shrink: 0;
+}
+
+.addr-notice__icon {
+  margin-top: 2px;
+  color: #ff781f;
+  flex-shrink: 0;
+}
+
+.addr-notice__text strong {
+  margin-right: 6px;
+  color: #d95f00;
+  font-weight: 600;
+}
+
+.addr-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 15px;
+  flex-shrink: 0;
+}
+
+.addr-toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 15px;
+  border: 1px solid #ff781f;
+  border-radius: 8px;
+  background: #ff781f;
+  color: #fff;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.addr-toolbar-btn:hover {
+  background: #e86c1a;
+  border-color: #e86c1a;
+}
+
+.addr-table-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.addr-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 12px;
+  color: #606266;
+}
+
+.addr-table thead th {
+  padding: 11px 12px;
+  background: #fff3e8;
+  color: #606266;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+  border-bottom: 1px solid #dfe4ed;
+  white-space: nowrap;
+}
+
+.addr-table tbody td {
+  padding: 10px 12px;
+  height: 38px;
+  border-bottom: 1px solid #ebeef5;
+  color: #606266;
+  line-height: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.addr-row {
+  cursor: pointer;
+}
+
+.addr-row:hover td,
+.addr-row.is-expanded td {
+  background: #f7f8fa;
+}
+
+.addr-expand-row td {
+  padding: 8px 12px 10px;
+  background: #f7f8fa;
+  border-bottom: 1px solid #ebeef5;
+}
+
+.addr-expand-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.addr-row-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 8px;
+  color: #fff;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.addr-row-btn:hover {
+  opacity: 0.86;
+}
+
+.addr-row-btn--edit {
+  background: #ff781f;
+}
+
+.addr-row-btn--delete {
+  background: #f56c6c;
+}
+
+.addr-empty {
+  text-align: center;
+  color: #909399 !important;
+  padding: 48px 12px !important;
+  border-bottom: none !important;
+}
+
+.addr-total {
+  margin-top: auto;
+  padding: 10px 4px 2px;
+  border-top: 1px solid #ebeef5;
+  font-size: 12px;
+  color: #606266;
+}
+
+/* ---------- 弹窗外壳 ---------- */
+.addr-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 6vh;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.addr-modal {
+  width: 700px;
+  max-width: calc(100vw - 32px);
+  background: #fff;
+  border-radius: 4px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+}
+
+.addr-modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 20px 10px;
+}
+
+.addr-modal__title {
+  font-size: 18px;
+  line-height: 24px;
+  color: #303133;
+}
+
+.addr-modal__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  color: #909399;
+  cursor: pointer;
+}
+
+.addr-modal__close:hover {
+  color: #ff781f;
+}
+
+.addr-modal__body {
+  padding: 22px 40px 0;
+}
+
+.addr-modal__footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  padding: 16px 0 24px;
+}
+
+/* ---------- 表单 ---------- */
+.addr-form-item {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 20px;
+}
+
+.addr-form-row {
+  display: flex;
+  gap: 20px;
+}
+
+.addr-form-row .addr-form-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.addr-form-label {
+  flex: 0 0 130px;
+  width: 130px;
+  padding-right: 12px;
+  text-align: right;
+  font-size: 13px;
+  line-height: 36px;
+  color: #606266;
+}
+
+.addr-form-item.is-required .addr-form-label::before {
+  content: '*';
+  margin-right: 4px;
+  color: #f56c6c;
+}
+
+.addr-form-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.addr-input,
+.addr-textarea {
+  width: 100%;
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  background: #fff;
+  color: #606266;
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+.addr-input {
+  height: 36px;
+  padding: 0 12px;
+  line-height: 34px;
+}
+
+.addr-textarea {
+  min-height: 56px;
+  padding: 8px 12px;
+  line-height: 20px;
+  resize: vertical;
+}
+
+.addr-input::placeholder,
+.addr-textarea::placeholder {
+  color: #c0c4cc;
+}
+
+.addr-input:hover,
+.addr-textarea:hover {
+  border-color: #c0c4cc;
+}
+
+.addr-input:focus,
+.addr-textarea:focus {
+  border-color: #ff781f;
+}
+
+.addr-input.is-error,
+.addr-textarea.is-error,
+.addr-cascader-input.is-error {
+  border-color: #f56c6c;
+}
+
+.addr-form-error {
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 16px;
+  color: #f56c6c;
+}
+
+.addr-cascader {
+  position: relative;
+}
+
+.addr-cascader-input {
+  position: relative;
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+
+.addr-cascader-input .addr-input {
+  padding-right: 32px;
+  cursor: pointer;
+}
+
+.addr-cascader-input.is-open .addr-input,
+.addr-cascader-input:hover .addr-input {
+  border-color: #c0c4cc;
+}
+
+.addr-cascader-input.is-open .addr-input {
+  border-color: #ff781f;
+}
+
+.addr-cascader-arrow {
+  position: absolute;
+  right: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #c0c4cc;
+  pointer-events: none;
+  transition: transform 0.15s;
+}
+
+.addr-cascader-input.is-open .addr-cascader-arrow {
+  transform: translateY(-50%) rotate(180deg);
+}
+
+.addr-cascader-panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 60;
+  display: flex;
+  background: #fff;
+  border: 1px solid #e4e7ed;
+  border-radius: 4px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.12);
+}
+
+.addr-cascader-col {
+  width: 170px;
+  max-height: 252px;
+  overflow-y: auto;
+  padding: 6px 0;
+  border-right: 1px solid #ebeef5;
+}
+
+.addr-cascader-col:last-child {
+  border-right: none;
+}
+
+.addr-cascader-node {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+  padding: 0 10px;
+  font-size: 13px;
+  color: #606266;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.addr-cascader-node span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.addr-cascader-node:hover {
+  background: #f5f7fa;
+}
+
+.addr-cascader-node.is-active,
+.addr-cascader-node.is-selected {
+  color: #ff781f;
+  font-weight: 600;
+}
+
+.addr-cascader-node.is-active {
+  background: #fff5ef;
+}
+
+.addr-form-item--check {
+  margin-top: -2px;
+  margin-bottom: 6px;
+}
+
+.addr-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #606266;
+  cursor: pointer;
+  user-select: none;
+}
+
+.addr-checkbox input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.addr-checkbox__box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border: 1px solid #dcdfe6;
+  border-radius: 2px;
+  background: #fff;
+  color: transparent;
+  transition: all 0.15s;
+}
+
+.addr-checkbox input:checked + .addr-checkbox__box {
+  background: #ff781f;
+  border-color: #ff781f;
+  color: #fff;
+}
+
+.addr-checkbox:hover .addr-checkbox__box {
+  border-color: #ff781f;
+}
+
+/* ---------- 底部按钮 ---------- */
+.addr-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 60px;
+  height: 36px;
+  padding: 0 20px;
+  border-radius: 4px;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.addr-btn--sm {
+  height: 32px;
+  min-width: 68px;
+  padding: 0 18px;
+  font-size: 12px;
+  border-radius: 3px;
+}
+
+.addr-btn--default {
+  border: 1px solid #ff781f;
+  background: #fff;
+  color: #ff781f;
+}
+
+.addr-btn--default:hover {
+  background: #fff5ef;
+}
+
+.addr-btn--primary {
+  border: 1px solid #ff781f;
+  background: #ff781f;
+  color: #fff;
+}
+
+.addr-btn--primary:hover {
+  background: #e86c1a;
+  border-color: #e86c1a;
+}
+
+/* ---------- 删除确认弹窗 ---------- */
+.addr-confirm {
+  width: 420px;
+  max-width: calc(100vw - 32px);
+  background: #fff;
+  border-radius: 4px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+.addr-confirm__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 20px 0;
+}
+
+.addr-confirm__title {
+  font-size: 16px;
+  color: #303133;
+}
+
+.addr-confirm__content {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 18px 20px 10px;
+  font-size: 14px;
+  color: #606266;
+}
+
+.addr-confirm__content p {
+  margin: 0;
+  line-height: 22px;
+}
+
+.addr-confirm__icon {
+  display: inline-flex;
+  color: #e6a23c;
+  flex-shrink: 0;
+}
+
+.addr-confirm__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 20px 18px;
+}
+
+/* ---------- 全局提示 ---------- */
+.addr-message {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  z-index: 3000;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 200px;
+  padding: 10px 16px;
+  border: 1px solid #fde2e2;
+  border-radius: 4px;
+  background: #fef0f0;
+  color: #f56c6c;
+  font-size: 13px;
+  line-height: 20px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.addr-message.is-success {
+  border-color: #e1f3d8;
+  background: #f0f9eb;
+  color: #67c23a;
+}
+
+.addr-message__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: currentColor;
+  color: #fff;
+  font-size: 10px;
+  line-height: 1;
+}
+
+.addr-message.is-error .addr-message__icon {
+  background: #f56c6c;
+}
+
+.addr-message.is-success .addr-message__icon {
+  background: #67c23a;
+}

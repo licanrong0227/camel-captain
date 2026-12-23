@@ -304,7 +304,7 @@ export function AiDistributionPage() {
                                             <td>
                                                 <StatusTag
                                                     status={status}
-                                                    tip={status === 'terminated' ? terminateReasonText(task.terminateReason) : undefined}
+                                                    tip={task.terminateReason ? terminateReasonText(task.terminateReason) : undefined}
                                                 />
                                             </td>
                                             <td>{task.createdAt}</td>

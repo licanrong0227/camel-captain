@@ -2,12 +2,15 @@
  * @name 我的订单 · 拆单合单
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnnotationViewer, type AnnotationSourceDocument } from '@axhub/annotation';
+import annotationSourceDocument from './annotation-source.json';
 import {
   ArrowDownUp,
   ChevronLeft,
   ChevronRight,
   Download,
   Flag,
+  HelpCircle,
   Loader2,
   MoreHorizontal,
   PackageCheck,
@@ -19,7 +22,6 @@ import {
   Search,
   Send,
   Settings,
-  SlidersHorizontal,
   Truck,
   UserPen,
   ClipboardList,
@@ -33,6 +35,19 @@ import { MergeDialog, type MergeTrackChoice } from './components/MergeDialog';
 import { SplitOriginDialog, ChannelDialog, ZipDialog, PurchaseInfoDialog } from './components/Dialogs';
 import { OrderDetailDialog } from './components/OrderDetailDialog';
 import { BatchDeclareDialog } from '../my-order-batch-declare/BatchDeclareDialog';
+import {
+  ActiveFiltersBar,
+  AdvancedFilterDialog,
+  createEmptyAdvFilter,
+  isAdvancedFilterActive,
+  matchesAdvancedFilter,
+  type AdvFilterValues,
+} from './components/AdvancedFilterDialog';
+import {
+  OrderConfigDialog,
+  createDefaultOrderConfig,
+  type OrderConfigValues,
+} from './components/OrderConfigDialog';
 import { ToastHost, ConfirmDialog, Copyable, type ToastState, type ToastType } from './components/ui';
 import {
   TABS,
@@ -40,6 +55,11 @@ import {
   findOrderProduct,
   appendProductPurchase,
   buildBlocks,
+  summarizePurchase,
+  isHighRiskOrder,
+  orderLogisticsStage,
+  orderSubmittedToPlatform,
+  orderPaymentStage,
   sumQty,
   sumSales,
   isOrderMergedRow,
@@ -51,6 +71,7 @@ import {
   cloneOrderShallow,
   cloneProductWithQty,
   type Order,
+  type OrderBlock,
   type OrderRowRef,
   type Product,
   type PurchaseRecord,
@@ -75,6 +96,87 @@ const SORT_OPTIONS: { key: SortMode; label: string }[] = [
 
 const SEARCH_FIELDS = ['平台订单号', '采购平台订单号', '线上产品编号'];
 const PLATFORM_OPTIONS = ['全部平台', 'DHgate'];
+
+const SUB_CHIPS: Partial<Record<TabKey, { key: string; label: string }[]>> = {
+  new: [
+    { key: 'all', label: '全部' },
+    { key: 'high', label: '高风险' },
+    { key: 'normal', label: '非高风险' },
+  ],
+  picking: [
+    { key: 'all', label: '全部' },
+    { key: 'none', label: '未采购' },
+    { key: 'doing', label: '采购中' },
+    { key: 'done', label: '已采购' },
+  ],
+  warehouse: [
+    { key: 'all', label: '全部' },
+    { key: 'submitted', label: '已提交平台' },
+    { key: 'unsubmitted', label: '未提交平台' },
+  ],
+  shipping: [
+    { key: 'all', label: '全部' },
+    { key: 'noInfo', label: '未查询到物流信息' },
+    { key: 'received', label: '物流商已收货' },
+    { key: 'transit', label: '运输中' },
+    { key: 'overdue', label: '运输过久' },
+    { key: 'failed', label: '投递失败' },
+    { key: 'pickup', label: '到达待取' },
+  ],
+  completed: [
+    { key: 'all', label: '全部' },
+    { key: 'pending', label: '待请款' },
+    { key: 'success', label: '请款成功' },
+    { key: 'failed', label: '请款失败' },
+  ],
+};
+
+const LOGISTICS_STAGE_KEYS: Record<string, string> = {
+  未查询到物流信息: 'noInfo',
+  物流商已收货: 'received',
+  运输中: 'transit',
+  运输过久: 'overdue',
+  投递失败: 'failed',
+  到达待取: 'pickup',
+};
+
+const PAYMENT_STAGE_KEYS: Record<string, string> = {
+  待请款: 'pending',
+  请款成功: 'success',
+  请款失败: 'failed',
+};
+
+function blockPurchaseStage(block: OrderBlock): string {
+  let purchased = 0;
+  let remaining = 0;
+  block.rows.forEach((row) => {
+    row.order.products.forEach((product) => {
+      const summary = summarizePurchase(product);
+      purchased += summary.purchased;
+      remaining += summary.remaining;
+    });
+  });
+  if (purchased <= 0) return 'none';
+  if (remaining > 0) return 'doing';
+  return 'done';
+}
+
+function classifySubStatus(tab: TabKey, block: OrderBlock): string {
+  switch (tab) {
+    case 'new':
+      return isHighRiskOrder(block.main) ? 'high' : 'normal';
+    case 'picking':
+      return blockPurchaseStage(block);
+    case 'warehouse':
+      return orderSubmittedToPlatform(block.main) ? 'submitted' : 'unsubmitted';
+    case 'shipping':
+      return LOGISTICS_STAGE_KEYS[orderLogisticsStage(block.main)] || 'transit';
+    case 'completed':
+      return PAYMENT_STAGE_KEYS[orderPaymentStage(block.main)] || 'pending';
+    default:
+      return 'all';
+  }
+}
 
 function sortTime(order: Order): string {
   return order.times.pay && order.times.pay !== '-' ? order.times.pay : order.times.create === '-' ? '' : order.times.create;
@@ -174,15 +276,18 @@ export default function MyOrderSplitMergePage() {
   const [activeTab, setActiveTab] = useState<TabKey>('all');
   const [platform, setPlatform] = useState(PLATFORM_OPTIONS[0]);
   const [storeFilter, setStoreFilter] = useState('全部店铺');
+  const [subStatus, setSubStatus] = useState('all');
+  const [noTrackingOnly, setNoTrackingOnly] = useState(false);
+  const [submitPlatformFilter, setSubmitPlatformFilter] = useState('');
+  const [requestPaymentFilter, setRequestPaymentFilter] = useState('');
   const [searchField, setSearchField] = useState(SEARCH_FIELDS[0]);
   const [keyword, setKeyword] = useState('');
   const [advOpen, setAdvOpen] = useState(false);
-  const [advBuyer, setAdvBuyer] = useState('');
-  const [advProduct, setAdvProduct] = useState('');
+  const [advFilter, setAdvFilter] = useState<AdvFilterValues>(() => createEmptyAdvFilter());
   const [sortMode, setSortMode] = useState<SortMode>('default');
   const [sortOpen, setSortOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [density, setDensity] = useState<'normal' | 'compact'>('normal');
+  const [configOpen, setConfigOpen] = useState(false);
+  const [orderConfig, setOrderConfig] = useState<OrderConfigValues>(() => createDefaultOrderConfig());
   const [syncLoading, setSyncLoading] = useState(false);
 
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
@@ -239,7 +344,6 @@ export default function MyOrderSplitMergePage() {
     const onDown = (event: MouseEvent) => {
       const target = event.target as Element;
       if (!target.closest('.filter-sort-wrap')) setSortOpen(false);
-      if (!target.closest('.filter-settings-wrap')) setSettingsOpen(false);
       if (!target.closest('.batch-more-wrap')) setMoreOpen(false);
       if (!target.closest('.batch-mark-wrap')) setBatchMarkOpen(false);
     };
@@ -263,35 +367,69 @@ export default function MyOrderSplitMergePage() {
     return counts;
   }, [allBlocks]);
 
+  const baseFilteredBlocks = useMemo(
+    () =>
+      allBlocks.filter((b) => {
+        if (activeTab !== 'all' && b.main.statusKey !== activeTab) return false;
+        if (platform !== '全部平台' && platform !== 'DHgate') return false;
+        if (storeFilter !== '全部店铺' && b.main.storeName !== storeFilter) return false;
+        const kw = keyword.trim().toLowerCase();
+        if (kw) {
+          const hit = b.rows.some((row) => {
+            if (searchField === '线上产品编号') {
+              return row.order.products.some((p) =>
+                `${p.itemCode} ${p.localPair} ${p.skuCode}`.toLowerCase().includes(kw),
+              );
+            }
+            return `${row.order.platOrderNo || ''} ${row.order.packageNo || ''} ${row.order.id}`
+              .toLowerCase()
+              .includes(kw);
+          });
+          if (!hit) return false;
+        }
+        if (isAdvancedFilterActive(advFilter) && !matchesAdvancedFilter(b, advFilter)) return false;
+        return true;
+      }),
+    [allBlocks, activeTab, platform, storeFilter, keyword, searchField, advFilter],
+  );
+
+  const activeSubChips = SUB_CHIPS[activeTab];
+
+  const subCounts = useMemo(() => {
+    if (!activeSubChips) return {} as Record<string, number>;
+    const counts: Record<string, number> = { all: baseFilteredBlocks.length };
+    baseFilteredBlocks.forEach((b) => {
+      const key = classifySubStatus(activeTab, b);
+      counts[key] = (counts[key] || 0) + 1;
+    });
+    return counts;
+  }, [baseFilteredBlocks, activeTab, activeSubChips]);
+
   const filteredBlocks = useMemo(() => {
-    let list = allBlocks.filter((b) => {
-      if (activeTab !== 'all' && b.main.statusKey !== activeTab) return false;
-      if (platform !== '全部平台' && platform !== 'DHgate') return false;
-      if (storeFilter !== '全部店铺' && b.main.storeName !== storeFilter) return false;
-      const kw = keyword.trim().toLowerCase();
-      if (kw) {
-        const hit = b.rows.some((row) => {
-          if (searchField === '线上产品编号') {
-            return row.order.products.some((p) =>
-              `${p.itemCode} ${p.localPair} ${p.skuCode}`.toLowerCase().includes(kw),
-            );
-          }
-          return `${row.order.platOrderNo || ''} ${row.order.packageNo || ''} ${row.order.id}`
-            .toLowerCase()
-            .includes(kw);
-        });
-        if (!hit) return false;
-      }
-      const buyerKw = advBuyer.trim().toLowerCase();
-      if (buyerKw && !b.rows.some((row) => row.order.buyer.name.toLowerCase().includes(buyerKw))) {
+    let list = baseFilteredBlocks.filter((b) => {
+      if (activeSubChips && subStatus !== 'all' && classifySubStatus(activeTab, b) !== subStatus) {
         return false;
       }
-      const productKw = advProduct.trim().toLowerCase();
-      if (
-        productKw &&
-        !b.rows.some((row) => row.order.products.some((p) => p.itemName.toLowerCase().includes(productKw)))
-      ) {
-        return false;
+      if (activeTab === 'picking' && noTrackingOnly) {
+        if (b.rows.some((row) => (row.order.logistics.deliveryNos || []).some(Boolean))) return false;
+      }
+      if (activeTab === 'warehouse' && submitPlatformFilter) {
+        const submitted = orderSubmittedToPlatform(b.main);
+        if (submitPlatformFilter === '已提交' && !submitted) return false;
+        if (submitPlatformFilter === '未提交' && submitted) return false;
+      }
+      if (activeTab === 'completed' && requestPaymentFilter) {
+        const order = b.main;
+        const stage = orderPaymentStage(order);
+        const requested = Boolean(order.applyRequested) || stage !== '待请款';
+        if (requestPaymentFilter === '未请款' && requested) return false;
+        if (requestPaymentFilter === '已请款' && !requested) return false;
+        if (requestPaymentFilter === '可请款' && !(order.statusKey === 'completed' && stage === '待请款')) {
+          return false;
+        }
+        if (requestPaymentFilter === '不可请款' && !(order.statusKey === 'completed' && stage !== '待请款')) {
+          return false;
+        }
       }
       return true;
     });
@@ -309,7 +447,16 @@ export default function MyOrderSplitMergePage() {
       list = [...list].sort((a, b) => b.main.salesUsd - a.main.salesUsd);
     }
     return list;
-  }, [allBlocks, activeTab, platform, storeFilter, keyword, searchField, advBuyer, advProduct, sortMode]);
+  }, [
+    baseFilteredBlocks,
+    activeSubChips,
+    activeTab,
+    subStatus,
+    noTrackingOnly,
+    submitPlatformFilter,
+    requestPaymentFilter,
+    sortMode,
+  ]);
 
   const totalPages = Math.max(1, Math.ceil(filteredBlocks.length / pageSize));
   const currentPage = Math.min(page, totalPages);
@@ -317,7 +464,20 @@ export default function MyOrderSplitMergePage() {
 
   useEffect(() => {
     setPage(1);
-  }, [activeTab, platform, storeFilter, keyword, searchField, advBuyer, advProduct, sortMode, pageSize]);
+  }, [
+    activeTab,
+    platform,
+    storeFilter,
+    keyword,
+    searchField,
+    advFilter,
+    sortMode,
+    pageSize,
+    subStatus,
+    noTrackingOnly,
+    submitPlatformFilter,
+    requestPaymentFilter,
+  ]);
 
   const selectedRows = useMemo(() => allRows.filter((r) => selectedIds.has(r.order.id)), [allRows, selectedIds]);
   const selectedCount = selectedRows.length;
@@ -351,8 +511,16 @@ export default function MyOrderSplitMergePage() {
     setExpandedProducts((prev) => ({ ...prev, [key]: next }));
   };
 
+  const resetSubFilters = () => {
+    setSubStatus('all');
+    setNoTrackingOnly(false);
+    setSubmitPlatformFilter('');
+    setRequestPaymentFilter('');
+  };
+
   const handleTabChange = (key: TabKey) => {
     setActiveTab(key);
+    resetSubFilters();
     clearSelection();
     setExpandedId(null);
     setPage(1);
@@ -362,10 +530,10 @@ export default function MyOrderSplitMergePage() {
     setActiveTab('all');
     setPlatform(PLATFORM_OPTIONS[0]);
     setStoreFilter('全部店铺');
+    resetSubFilters();
     setSearchField(SEARCH_FIELDS[0]);
     setKeyword('');
-    setAdvBuyer('');
-    setAdvProduct('');
+    setAdvFilter(createEmptyAdvFilter());
     setAdvOpen(false);
     setSortMode('default');
     setSortOpen(false);
@@ -828,6 +996,98 @@ export default function MyOrderSplitMergePage() {
           })}
         </div>
 
+        {activeSubChips ? (
+          <div className="mo-subfilter">
+            <div className="mo-subfilter-chips" role="tablist" aria-label="页签子状态筛选">
+              {activeSubChips.map((chip) => {
+                const active = subStatus === chip.key;
+                return (
+                  <button
+                    type="button"
+                    key={chip.key}
+                    role="tab"
+                    aria-selected={active}
+                    className={`mo-subchip${active ? ' is-active' : ''}`}
+                    onClick={() => {
+                      setSubStatus(chip.key);
+                      if (activeTab === 'warehouse') setSubmitPlatformFilter('');
+                      if (activeTab === 'completed') setRequestPaymentFilter('');
+                      clearSelection();
+                      setExpandedId(null);
+                    }}
+                  >
+                    <span>{chip.label}</span>
+                    <span className="mo-subchip-num">{subCounts[chip.key] ?? 0}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {activeTab === 'picking' ? (
+              <div className="mo-subcontrol mo-subcheck">
+                <label className="mo-subcheck-label">
+                  <input
+                    type="checkbox"
+                    checked={noTrackingOnly}
+                    onChange={(event) => {
+                      setNoTrackingOnly(event.target.checked);
+                      clearSelection();
+                      setExpandedId(null);
+                    }}
+                  />
+                  <span>展示未申请运单号的订单</span>
+                </label>
+                <span
+                  className="mo-subtip"
+                  tabIndex={0}
+                  role="img"
+                  aria-label="勾选后只展示没有申请过运单号的订单"
+                >
+                  <HelpCircle size={14} />
+                  <span className="mo-subtip-bubble" role="tooltip">
+                    勾选后只展示没有申请过运单号的订单
+                  </span>
+                </span>
+              </div>
+            ) : null}
+            {activeTab === 'warehouse' ? (
+              <div className="mo-subcontrol">
+                <span className="filter-label">提交平台状态</span>
+                <SelectBox
+                  value={submitPlatformFilter}
+                  options={['已提交', '未提交']}
+                  onChange={(value) => {
+                    setSubmitPlatformFilter(value);
+                    setSubStatus('all');
+                    clearSelection();
+                    setExpandedId(null);
+                  }}
+                  placeholder="提交平台状态"
+                  allowClear
+                  width={132}
+                />
+              </div>
+            ) : null}
+            {activeTab === 'completed' ? (
+              <div className="mo-subcontrol">
+                <span className="filter-label">请款状态</span>
+                <SelectBox
+                  value={requestPaymentFilter}
+                  options={['未请款', '已请款', '可请款', '不可请款']}
+                  onChange={(value) => {
+                    setRequestPaymentFilter(value);
+                    setSubStatus('all');
+                    clearSelection();
+                    setExpandedId(null);
+                  }}
+                  placeholder="请款状态"
+                  allowClear
+                  width={124}
+                />
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
         <div className="mo-filter-card">
           <div className="filter-item">
             <span className="filter-label">平台名称</span>
@@ -869,10 +1129,9 @@ export default function MyOrderSplitMergePage() {
           </button>
           <button
             type="button"
-            className={`mo-btn filter-action${advOpen ? ' is-active' : ''}`}
-            onClick={() => setAdvOpen((v) => !v)}
+            className="mo-btn mo-btn--primary filter-action"
+            onClick={() => setAdvOpen(true)}
           >
-            <SlidersHorizontal size={14} />
             <span>高级筛选</span>
           </button>
           <div className="filter-sort-wrap">
@@ -911,76 +1170,21 @@ export default function MyOrderSplitMergePage() {
             <Download size={14} />
             <span>导入/导出</span>
           </button>
-          <div className="filter-settings-wrap">
-            <button
-              type="button"
-              className="filter-gear-btn"
-              title="表格设置"
-              onClick={() => setSettingsOpen((v) => !v)}
-            >
-              <Settings size={16} />
-            </button>
-            {settingsOpen ? (
-              <div className="filter-popover settings-popover">
-                <div className="settings-title">表格密度</div>
-                <div className="settings-options">
-                  <button
-                    type="button"
-                    className={`settings-option${density === 'normal' ? ' is-active' : ''}`}
-                    onClick={() => setDensity('normal')}
-                  >
-                    标准
-                  </button>
-                  <button
-                    type="button"
-                    className={`settings-option${density === 'compact' ? ' is-active' : ''}`}
-                    onClick={() => setDensity('compact')}
-                  >
-                    紧凑
-                  </button>
-                </div>
-              </div>
-            ) : null}
-          </div>
+          <button
+            type="button"
+            className="mo-btn filter-settings-btn"
+            onClick={() => setConfigOpen(true)}
+          >
+            <Settings size={14} />
+            <span>设置</span>
+          </button>
         </div>
 
-        {advOpen ? (
-          <div className="mo-adv-panel">
-            <div className="filter-item">
-              <span className="filter-label">买家姓名</span>
-              <input
-                className="mo-input adv-input"
-                value={advBuyer}
-                placeholder="输入买家姓名"
-                onChange={(event) => setAdvBuyer(event.target.value)}
-              />
-            </div>
-            <div className="filter-item">
-              <span className="filter-label">产品名称</span>
-              <input
-                className="mo-input adv-input adv-input--wide"
-                value={advProduct}
-                placeholder="输入产品名称关键词"
-                onChange={(event) => setAdvProduct(event.target.value)}
-              />
-            </div>
-            <button
-              type="button"
-              className="adv-clear"
-              onClick={() => {
-                setAdvBuyer('');
-                setAdvProduct('');
-              }}
-            >
-              清空高级条件
-            </button>
-            <button type="button" className="adv-collapse" onClick={() => setAdvOpen(false)}>
-              收起
-            </button>
-          </div>
+        {isAdvancedFilterActive(advFilter) ? (
+          <ActiveFiltersBar value={advFilter} onChange={setAdvFilter} />
         ) : null}
 
-        <div className={`mo-table-card${density === 'compact' ? ' is-compact' : ''}`}>
+        <div className="mo-table-card">
           <OrderTable
             blocks={pageBlocks}
             selectedIds={selectedIds}
@@ -1002,6 +1206,9 @@ export default function MyOrderSplitMergePage() {
             onToggleMark={handleToggleMark}
             onViewSource={handleViewSource}
             onViewPurchase={handleViewPurchase}
+            showPurchaseWarning={orderConfig.purchaseWarning}
+            showShipWarning={orderConfig.shipWarning}
+            autoCollapseProducts={orderConfig.autoCollapse}
           />
         </div>
 
@@ -1291,6 +1498,42 @@ export default function MyOrderSplitMergePage() {
       {declareOpen ? (
         <BatchDeclareDialog onClose={() => setDeclareOpen(false)} annotationIds={false} />
       ) : null}
+      {advOpen ? (
+        <AdvancedFilterDialog
+          value={advFilter}
+          stores={storeNames}
+          onClose={() => setAdvOpen(false)}
+          onApply={(next) => {
+            setAdvFilter(next);
+            setAdvOpen(false);
+            clearSelection();
+            setExpandedId(null);
+            setPage(1);
+          }}
+        />
+      ) : null}
+      {configOpen ? (
+        <OrderConfigDialog
+          value={orderConfig}
+          onClose={() => setConfigOpen(false)}
+          onSave={(next) => {
+            setOrderConfig(next);
+            setConfigOpen(false);
+            notify('success', '配置已保存');
+          }}
+        />
+      ) : null}
+      <AnnotationViewer
+        source={annotationSourceDocument as unknown as AnnotationSourceDocument}
+        options={{
+          currentPageId: 'my-order-split-merge',
+          toolbarEdge: 'right',
+          showToolbar: true,
+          showThemeToggle: true,
+          showColorFilter: true,
+          emptyWhenNoData: true,
+        }}
+      />
     </div>
   );
 }

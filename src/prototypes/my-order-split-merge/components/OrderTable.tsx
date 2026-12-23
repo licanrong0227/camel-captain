@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
+  AlertCircle,
   Check,
   Copy,
   ChevronDown,
@@ -46,6 +48,8 @@ interface RowProps {
   selected: boolean;
   expanded: boolean;
   showAllProducts: boolean;
+  showPurchaseWarning: boolean;
+  showShipWarning: boolean;
   onToggleSelect: (id: number) => void;
   onToggleExpand: (id: number) => void;
   onToggleProducts: (key: string, next: boolean) => void;
@@ -68,6 +72,8 @@ function OrderRowItem({
   selected,
   expanded,
   showAllProducts,
+  showPurchaseWarning,
+  showShipWarning,
   onToggleSelect,
   onToggleExpand,
   onToggleProducts,
@@ -85,6 +91,7 @@ function OrderRowItem({
   onViewPurchase,
 }: RowProps) {
   const [menu, setMenu] = useState<null | 'mark' | 'route'>(null);
+  const [refundTip, setRefundTip] = useState<{ top: number; left: number } | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const order = row.order;
   const isChild = row.kind === 'split-child';
@@ -223,6 +230,22 @@ function OrderRowItem({
               <div className="o-order-sub">
                 <Copyable value={String(order.id)} onCopied={onCopy}>ID: {order.id}</Copyable>
               </div>
+              {order.disputeRefund ? (
+                <div className="o-dispute-row">
+                  <span
+                    className="o-tag o-tag--dispute"
+                    data-annotation-id={order.id === 80112 ? 'order-dispute-refund' : undefined}
+                    onMouseEnter={(event) => {
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      setRefundTip({ top: rect.top - 8, left: rect.left + rect.width / 2 });
+                    }}
+                    onMouseLeave={() => setRefundTip(null)}
+                  >
+                    <AlertCircle size={12} strokeWidth={2.4} />
+                    <span>{order.disputeRefund.mode === 'full' ? '纠纷全额退款' : '纠纷部分退款'}</span>
+                  </span>
+                </div>
+              ) : null}
               <div className="o-mini-icons">
                 <Printer size={15} />
                 <FileText size={15} />
@@ -284,6 +307,7 @@ function OrderRowItem({
                   >
                     <PackageSearch size={13} />
                     <span>查看货源</span>
+                    <ChevronRight size={12} />
                   </button>
                   {(() => {
                     const purchase = summarizePurchase(product);
@@ -363,12 +387,14 @@ function OrderRowItem({
           <div className="warn-line">
             <span className="info-label">采购预警：</span>
             <span className={order.warnings.purchase !== '-' ? 'warn-orange' : 'warn-dash'}>
-              {order.warnings.purchase}
+              {showPurchaseWarning ? order.warnings.purchase : '-'}
             </span>
           </div>
           <div className="warn-line">
             <span className="info-label">发货预警：</span>
-            <span className={order.warnings.ship !== '-' ? 'warn-orange' : 'warn-dash'}>{order.warnings.ship}</span>
+            <span className={order.warnings.ship !== '-' ? 'warn-orange' : 'warn-dash'}>
+              {showShipWarning ? order.warnings.ship : '-'}
+            </span>
           </div>
           <div className="warn-line">
             <span className="info-label">上网状态：</span>
@@ -514,6 +540,14 @@ function OrderRowItem({
           </button>
         </div>
       ) : null}
+      {refundTip && order.disputeRefund
+        ? createPortal(
+            <div className="o-refund-tip" role="tooltip" style={{ top: refundTip.top, left: refundTip.left }}>
+              退款金额：USD {money(order.disputeRefund.amountUsd)}
+            </div>,
+            document.body,
+          )
+        : null}
     </>
   );
 }
@@ -539,6 +573,9 @@ export function OrderTable({
   onToggleMark,
   onViewSource,
   onViewPurchase,
+  showPurchaseWarning,
+  showShipWarning,
+  autoCollapseProducts,
 }: {
   blocks: OrderBlock[];
   selectedIds: Set<number>;
@@ -560,6 +597,9 @@ export function OrderTable({
   onToggleMark: (row: OrderRowRef, tag: string) => void;
   onViewSource: (product: Product) => void;
   onViewPurchase: (orderId: number, productIndex: number) => void;
+  showPurchaseWarning: boolean;
+  showShipWarning: boolean;
+  autoCollapseProducts: boolean;
 }) {
   const allRowIds = blocks.flatMap((b) => b.rows.map((r) => r.order.id));
   const selectedOnPage = allRowIds.filter((id) => selectedIds.has(id)).length;
@@ -632,7 +672,9 @@ export function OrderTable({
                 <div className="order-block-rows">
                   {block.rows.map((row) => {
                     const key = row.key;
-                    const defaultShow = row.kind === 'merge-main' && row.order.products.length > 1;
+                    const defaultShow = autoCollapseProducts
+                      ? row.kind === 'merge-main' && row.order.products.length > 1
+                      : row.order.products.length > 1;
                     const showAll = expandedProducts[key] ?? defaultShow;
                     return (
                       <OrderRowItem
@@ -641,6 +683,8 @@ export function OrderTable({
                         selected={selectedIds.has(row.order.id)}
                         expanded={expandedId === row.order.id}
                         showAllProducts={showAll}
+                        showPurchaseWarning={showPurchaseWarning}
+                        showShipWarning={showShipWarning}
                         onToggleSelect={onToggleSelect}
                         onToggleExpand={onToggleExpand}
                         onToggleProducts={onToggleProducts}

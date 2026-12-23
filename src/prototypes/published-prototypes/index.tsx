@@ -94,10 +94,12 @@ const PUBLISHED_PROTOTYPES: PublishedPrototype[] = [
     name: '供应商系统',
     id: 'supplier-end',
     summary: [
-      '供应商工作台「供货列表」：采购单状态页签与筛选、批量搜索、导出供货列表',
-      '采购单处理：确认供货（含二次确认）、部分有货、驳回采购、发货登记等操作',
-      '个人中心五个模块：基础资料（资料编辑、修改密码、修改头像）、会员中心、订单中心、发票管理、分销中心',
-      '支持主题色切换（沙漠黄 / 商务蓝 / 日落橙）',
+      '还原「采购 → 采购管理 → 采购单跟踪」：九个状态页签、展开筛选表单、宽表、行展开操作栏、跨页全选批量栏与分页；顶部「采购」菜单可在采购单跟踪 / 虚拟采购单 / 收货地址管理之间切换',
+      '已驳回 / 已作废采购单在列表中展示驳回原因、作废原因；作废需填写作废原因后才能确定；1688 采购单展示 1688 订单号胶囊（复制 / 就地编辑并自动同步）',
+      '弹窗：编辑采购信息（含操作日志）、导入采购数据（模板下载、跳过 / 覆盖、导入校验未通过逐格标红与行内编辑 / 删除）、物流轨迹、批量查找、统一导出与导出采购数据模板',
+      '虚拟采购单：关键字搜索即时筛选、列表编辑 / 删除 / 批量删除与分页，新增 / 编辑虚拟采购单弹窗与导入校验弹窗',
+      '收货地址管理：同步 1688 地址（未授权提示）、新增收货地址、行展开编辑 / 删除，新增 / 编辑收货地址弹窗（省市区三级选择、设为默认地址）',
+      '演示数据覆盖全部采购单状态，并包含虚拟采购单、收货地址示例数据',
     ],
     createdAt: '2026-12-22T13:04:50.677Z',
     updatedAt: '2026-12-22T13:04:50.677Z',
@@ -113,7 +115,7 @@ const PUBLISHED_PROTOTYPES: PublishedPrototype[] = [
       '43 条演示数据覆盖待确认、待发货、运输中、已签收待入库、已入库、已出库、已驳回、已作废等状态',
     ],
     createdAt: '2026-12-22T13:04:22.513Z',
-    updatedAt: '2026-12-22T13:04:22.513Z',
+    updatedAt: '2026-12-23T13:01:34.112Z',
     url: 'https://licanrong0227.github.io/camel-captain/purchase-order-tracking/',
   },
   {
@@ -132,9 +134,12 @@ const PUBLISHED_PROTOTYPES: PublishedPrototype[] = [
     name: 'anime.js 动画实验室',
     id: 'animejs-demo',
     summary: [
-      'anime.js 常用特性交互演示：基础补间、缓动函数对比、Stagger 交错、时间线编排、弹簧物理与拖拽交互',
-      '进阶效果：鼠标跟随、SVG 描边与路径跟随、文字拆分动画、数字滚动、滚动驱动动画',
-      '每张演示卡附对应 API 代码片段，用于评估动画方案在原型中的使用效果',
+      '还原「交易 / 订单管理 / 我的订单」页：状态页签、筛选区、订单列表与底部批量操作栏，重点还原拆包、取消拆包、合包、解除合包完整链路',
+      '拆包、取消拆包、合包、解除合包均真实改变订单结构：子单作为独立订单展示，可打开原订单信息弹窗查看主单与全部子单（主单只读、子单可批量操作）；拆包弹窗支持添加 / 删除包裹、数量夹取、校验与运单号分配，取消拆包确认时展示子单运单号并提示可复用',
+      '「查看订单」打开订单详情弹窗（顶部汇总 + 9 个页签）；「处理申报信息」弹出与「我的订单 - 批处理申报信息」共用的申报弹窗，修改两端实时同步',
+      '页签下方新增对应子状态筛选行：新订单（高风险 / 非高风险）、采购配货（采购状态 + 展示未申请运单号的订单）、仓库处理（提交平台状态）、物流运输（物流阶段）、已妥投（请款状态），接入列表筛选与数量统计',
+      '「高级筛选」弹窗（左侧分类导航 + 全部筛选项，含纠纷退款筛选）与「设置」订单配置项弹窗；筛选区下方展示已选条件标签，支持单条移除与清空筛选',
+      '行数据新增纠纷退款标识（纠纷全额退款 / 纠纷部分退款 + 感叹号，悬停显示退款金额），作为独立标签展示',
     ],
     createdAt: '2026-12-22T13:03:47.153Z',
     updatedAt: '2026-12-22T13:03:47.153Z',
@@ -150,17 +155,20 @@ const PUBLISHED_PROTOTYPES: PublishedPrototype[] = [
       '「查看订单」打开订单详情弹窗（顶部汇总 + 9 个页签）；「处理申报信息」在当前页弹出与「我的订单 - 批处理申报信息」共用的申报弹窗，修改两端实时同步',
     ],
     createdAt: '2026-12-19T10:11:03.742Z',
-    updatedAt: '2026-12-22T13:03:30.915Z',
+    updatedAt: '2026-12-23T12:14:27.093Z',
     url: 'https://licanrong0227.github.io/camel-captain/my-order-split-merge/',
   },
   {
     name: '我的订单 · 批处理申报信息弹窗 · 新增申报参数',
     id: 'my-order-batch-declare',
     summary: [
-      '「处理申报信息」弹窗抽取为共享组件，与「我的订单 · 拆单合单」共用，两原型任一端修改实时同步',
-      '按渠道刷新 Pid 码时，未选渠道订单先弹窗选择「清空 Pid」或「保留原值」，清空时保留 mPid',
-      '海关编码查询：全量类 / 章 / 品目 / 子目编码库，查询只展示站点 6 列，明细按需展开',
-      '详情改为带遮罩抽屉，「所属章节」用连接线逐级展示；结果分页 20 条/页并显示数据更新时间',
+      '任务列表筛选行下方新增统计指标：进行中任务、累计计划铺货、累计已上架，按全部任务统计并随进度实时更新',
+      '发起铺货的类目仅展示后台已裂变商品的类目（可刊登数量不为 0 的父商品类目），不再提供全部类目',
+      '刊登失败的采集商品先同步删除敦煌网对应商品，再回裂变池等待后台二次裂变',
+      '刊登时按商品尺码表创建尺码模板，命名为「尺码表类型_父商品itemcode」，同父商品同类型模板已存在则直接复用',
+      '任务列表按状态、创建时间筛选，展示店铺、类目、计划数量、已上架与进度；任务详情支持终止任务，有在审商品时先进入终止中',
+      '状态标签悬停提示终止方式（用户手动终止 / 超过半小时未匹配到合适的铺货商品，系统自动终止 / 所选类目均不在所选店铺的经营类目中，无法铺货）；所选类目全部不在店铺经营类目中时任务提前自动终止',
+      '标注面板提供页面目录，并挂载需求说明（PRD）与处理流程图两份文档',
     ],
     createdAt: '2026-10-19T10:27:40.425Z',
     updatedAt: '2026-12-22T13:03:07.843Z',
@@ -178,7 +186,7 @@ const PUBLISHED_PROTOTYPES: PublishedPrototype[] = [
       '标注面板提供页面目录，并挂载需求说明（PRD）与处理流程图两份文档',
     ],
     createdAt: '2026-12-10T10:26:04.208Z',
-    updatedAt: '2026-12-22T13:02:41.441Z',
+    updatedAt: '2026-12-23T11:46:40.895Z',
     url: 'https://licanrong0227.github.io/camel-captain/ai-distribution/',
   },
   {
@@ -1021,18 +1029,26 @@ function SortableTimeHeader({
 export default function PublishedPrototypesPage() {
   const [sortKey, setSortKey] = useState<SortKey>('updatedAt');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
+  const [keyword, setKeyword] = useState('');
+
+  const filteredPrototypes = useMemo(() => {
+    const q = keyword.trim().toLowerCase();
+    if (!q) return PUBLISHED_PROTOTYPES;
+    return PUBLISHED_PROTOTYPES.filter((item) => item.name.toLowerCase().includes(q));
+  }, [keyword]);
 
   const sortedPrototypes = useMemo(() => {
-    const list = [...PUBLISHED_PROTOTYPES];
+    const list = [...filteredPrototypes];
     list.sort((a, b) => {
       const diff = new Date(a[sortKey]).getTime() - new Date(b[sortKey]).getTime();
       return sortDir === 'desc' ? -diff : diff;
     });
     return list;
-  }, [sortKey, sortDir]);
+  }, [filteredPrototypes, sortKey, sortDir]);
 
   const newCount = sortedPrototypes.filter((item) => getBadgeKind(item) === 'new').length;
   const updatedCount = sortedPrototypes.filter((item) => getBadgeKind(item) === 'updated').length;
+  const totalCount = PUBLISHED_PROTOTYPES.length;
 
   const handleSort = (key: SortKey) => {
     if (key === sortKey) {
@@ -1049,12 +1065,36 @@ export default function PublishedPrototypesPage() {
         <div className="pp-card__header">
           <h1 className="pp-title">原型发布地址</h1>
           <span className="pp-count">
-            已发布 {sortedPrototypes.length} 个原型
-            {newCount > 0 || updatedCount > 0
-              ? `，近 ${NEW_WINDOW_DAYS} 天新增 ${newCount} 个、更新 ${updatedCount} 个`
-              : ''}
+            {keyword.trim()
+              ? `共 ${totalCount} 个原型，匹配到 ${sortedPrototypes.length} 个`
+              : `已发布 ${totalCount} 个原型${
+                  newCount > 0 || updatedCount > 0
+                    ? `，近 ${NEW_WINDOW_DAYS} 天新增 ${newCount} 个、更新 ${updatedCount} 个`
+                    : ''
+                }`}
           </span>
+          <div className="pp-search">
+            <input
+              type="text"
+              className="pp-search__input"
+              value={keyword}
+              onChange={(e) => setKeyword(e.target.value)}
+              placeholder="搜索原型名称"
+              aria-label="搜索原型名称"
+            />
+            {keyword && (
+              <button
+                type="button"
+                className="pp-search__clear"
+                onClick={() => setKeyword('')}
+                aria-label="清空搜索"
+              >
+                ✕
+              </button>
+            )}
+          </div>
         </div>
+        <div className="pp-table-wrap">
         <table className="pp-table">
           <thead>
             <tr>
@@ -1078,6 +1118,13 @@ export default function PublishedPrototypesPage() {
             </tr>
           </thead>
           <tbody>
+            {sortedPrototypes.length === 0 && (
+              <tr>
+                <td className="pp-empty" colSpan={5}>
+                  没有找到名称包含「{keyword.trim()}」的原型
+                </td>
+              </tr>
+            )}
             {sortedPrototypes.map((item) => {
             const badge = getBadgeKind(item);
             return (
@@ -1110,6 +1157,7 @@ export default function PublishedPrototypesPage() {
           })}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   );

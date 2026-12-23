@@ -1,17 +1,17 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-22T03:40:56.698Z",
+  "updatedAt": "2026-12-23T06:34:42.851Z",
   "prototypes": [
     {
       "id": "item:prototypes:my-order-split-merge",
       "kind": "item",
-      "title": "我的订单 · 拆单合单",
+      "title": "我的订单",
       "itemKey": "prototypes/my-order-split-merge"
     },
     {
       "id": "item:prototypes:purchase-order-tracking",
       "kind": "item",
-      "title": "采购单跟踪",
+      "title": "采购模块",
       "itemKey": "prototypes/purchase-order-tracking"
     },
     {

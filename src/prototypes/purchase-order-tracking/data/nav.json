@@ -99,6 +99,12 @@
             "children": []
           },
           {
+            "title": "虚拟采购单",
+            "path": "",
+            "icon": "shopping",
+            "children": []
+          },
+          {
             "title": "出入库管理",
             "path": "",
             "icon": "archived",

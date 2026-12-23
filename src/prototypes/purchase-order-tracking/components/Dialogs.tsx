@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { animate } from 'animejs';
 import { Select, type SelectOption } from './Select';
-import { downloadCostTemplate } from './costTemplate';
+import { COST_TEMPLATE_HEADERS, downloadCostTemplate } from './costTemplate';
+import { PURCHASE_ACCOUNTS, PURCHASE_PLATFORMS, SYSTEM_SUPPLIERS } from './purchasePlatforms';
+import ordersJson from '../data/orders.json';
 
 /* ---------- 基础弹窗外壳 ---------- */
 interface ModalProps {
@@ -149,7 +151,7 @@ export function Btn({
   );
 }
 
-/* ---------- 编辑代打包信息 ---------- */
+/* ---------- 编辑采购信息 ---------- */
 export interface EditSubmitPayload {
   id: number;
   platformCode: string;
@@ -216,62 +218,6 @@ export function filterAmountInput(raw: any): string {
   return text;
 }
 
-function AmountStepper({
-  value,
-  onChange,
-  ariaLabel,
-  unit,
-}: {
-  value: string;
-  onChange: (next: string) => void;
-  ariaLabel: string;
-  unit: string;
-}) {
-  const parsed = value === '' ? 0 : Number(value);
-  const num = Number.isFinite(parsed) ? parsed : 0;
-  const bump = (delta: number) => {
-    const next = Math.max(0, Math.round((num + delta) * 100) / 100);
-    onChange(String(next));
-  };
-  return (
-    <div className="pt-amount-field">
-      <div className="pt-amount-stepper">
-      <button
-        type="button"
-        className="pt-amount-step-btn"
-        aria-label={`${ariaLabel}减少`}
-        disabled={num <= 0}
-        onClick={() => bump(-1)}
-      >
-        −
-      </button>
-      <input
-        className="pt-amount-step-input"
-        type="text"
-        inputMode="decimal"
-        autoComplete="off"
-        placeholder="请输入"
-        aria-label={ariaLabel}
-        value={value}
-        onChange={(event) => onChange(filterAmountInput(event.target.value))}
-        onBlur={(event) => {
-          if (event.target.value.endsWith('.')) onChange(event.target.value.slice(0, -1));
-        }}
-      />
-        <button
-          type="button"
-          className="pt-amount-step-btn"
-          aria-label={`${ariaLabel}增加`}
-          onClick={() => bump(1)}
-        >
-          +
-        </button>
-      </div>
-      <span className="pt-amount-unit">{unit}</span>
-    </div>
-  );
-}
-
 function formatTime(value: any): string {
   if (!value) return '-';
   const date = new Date(value);
@@ -296,6 +242,7 @@ export function EditDialog({
   buildLogs,
   onClose,
   onSubmit,
+  onCopy,
 }: {
   data: EditDialogData;
   productSources: EditProductSource[];
@@ -303,15 +250,15 @@ export function EditDialog({
   buildLogs: (data: EditDialogData) => EditLog[];
   onClose: () => void;
   onSubmit: (payload: EditSubmitPayload) => void;
+  onCopy: (value: string) => void;
 }) {
   const [tab, setTab] = useState<'basic' | 'log'>('basic');
   const [platformCode, setPlatformCode] = useState(data.platformCode);
   const [buyerAccount, setBuyerAccount] = useState(data.buyerAccount);
-  const [platformOrderNo, setPlatformOrderNo] = useState(data.platformOrderNo);
+  const [platformOrderNo] = useState(data.platformOrderNo);
   const [purchaseAccountId, setPurchaseAccountId] = useState<number | ''>(data.purchaseAccountId);
   const [purchaseQty, setPurchaseQty] = useState(String(data.purchaseQty === null || data.purchaseQty === undefined ? '' : data.purchaseQty));
   const [orderAmount, setOrderAmount] = useState(String(data.orderAmount === null || data.orderAmount === undefined ? '' : data.orderAmount));
-  const [goodsCost, setGoodsCost] = useState(String(data.goodsCost === null || data.goodsCost === undefined ? '' : data.goodsCost));
   const [shippingFee, setShippingFee] = useState(String(data.shippingFee === null || data.shippingFee === undefined ? '' : data.shippingFee));
   const [shippingNo, setShippingNo] = useState(data.shippingNo || '');
   const [remark, setRemark] = useState(data.remark || '');
@@ -337,7 +284,7 @@ export function EditDialog({
       purchaseAccountName: account ? account.platformUserName : '',
       purchaseQty: Number(purchaseQty) || 0,
       orderAmount: Number(orderAmount) || 0,
-      goodsCost: Number(goodsCost) || 0,
+      goodsCost: Number(data.goodsCost) || 0,
       shippingFee: Number(shippingFee) || 0,
       shippingNo: String(shippingNo || '').trim(),
       remark: String(remark || '').trim(),
@@ -346,7 +293,7 @@ export function EditDialog({
 
   return (
     <Modal
-      title="编辑代打包信息"
+      title="编辑采购信息"
       width={960}
       top="15vh"
       className="pt-edit-modal"
@@ -402,7 +349,38 @@ export function EditDialog({
                 <div className="edit-section-title">采购信息</div>
                 <div className="pt-form-grid">
                   <div className="pt-form-item">
-                    <label>采购平台</label>
+                    <label>采购单号</label>
+                    <div className="pt-form-control">
+                      <button
+                        type="button"
+                        className={`pt-copy-pill${platformOrderNo ? '' : ' is-empty'}`}
+                        disabled={!platformOrderNo}
+                        title={platformOrderNo ? '点击复制' : ''}
+                        onClick={() => {
+                          if (platformOrderNo) onCopy(platformOrderNo);
+                        }}
+                      >
+                        <span className="pt-copy-pill__text">{platformOrderNo || '-'}</span>
+                        <svg
+                          className="pt-copy-pill__icon"
+                          width="12"
+                          height="12"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+                  <div className="pt-form-item">
+                    <label>采购渠道</label>
                     <div className="pt-form-control">
                       <Select
                         value={platformCode}
@@ -422,17 +400,6 @@ export function EditDialog({
                         placeholder="请输入"
                         value={buyerAccount}
                         onChange={(event) => setBuyerAccount(event.target.value)}
-                      />
-                    </div>
-                  </div>
-                  <div className="pt-form-item">
-                    <label>采购平台订单号</label>
-                    <div className="pt-form-control">
-                      <input
-                        className="pt-input"
-                        placeholder="请输入"
-                        value={platformOrderNo}
-                        onChange={(event) => setPlatformOrderNo(event.target.value)}
                       />
                     </div>
                   </div>
@@ -468,21 +435,37 @@ export function EditDialog({
                 <div className="edit-section-title">金额与单号</div>
                 <div className="pt-form-grid">
                   <div className="pt-form-item">
-                    <label>货品成本</label>
+                    <label>采购总额</label>
                     <div className="pt-form-control">
-                      <AmountStepper value={goodsCost} onChange={setGoodsCost} ariaLabel="货品成本" unit="RMB/件" />
-                    </div>
-                  </div>
-                  <div className="pt-form-item">
-                    <label>采购成本</label>
-                    <div className="pt-form-control">
-                      <AmountStepper value={orderAmount} onChange={setOrderAmount} ariaLabel="采购成本" unit="RMB" />
+                      <div className="pt-input-group">
+                        <input
+                          className="pt-input"
+                          placeholder="请输入"
+                          value={orderAmount}
+                          onChange={(event) => setOrderAmount(filterAmountInput(event.target.value))}
+                          onBlur={(event) => {
+                            if (event.target.value.endsWith('.')) setOrderAmount(event.target.value.slice(0, -1));
+                          }}
+                        />
+                        <span className="pt-input-group__suffix">RMB</span>
+                      </div>
                     </div>
                   </div>
                   <div className="pt-form-item">
                     <label>采购运费</label>
                     <div className="pt-form-control">
-                      <AmountStepper value={shippingFee} onChange={setShippingFee} ariaLabel="采购运费" unit="RMB" />
+                      <div className="pt-input-group">
+                        <input
+                          className="pt-input"
+                          placeholder="请输入"
+                          value={shippingFee}
+                          onChange={(event) => setShippingFee(filterAmountInput(event.target.value))}
+                          onBlur={(event) => {
+                            if (event.target.value.endsWith('.')) setShippingFee(event.target.value.slice(0, -1));
+                          }}
+                        />
+                        <span className="pt-input-group__suffix">RMB</span>
+                      </div>
                     </div>
                   </div>
                   <div className="pt-form-item">
@@ -541,7 +524,343 @@ export function EditDialog({
   );
 }
 
-/* ---------- 导入采购成本 ---------- */
+/* ---------- 导入采购数据 ---------- */
+const IMPORT_ERROR_INITIAL: string[][] = [
+  [
+    '',
+    '324000056377',
+    '1123231016',
+    '667cf71',
+    'abc',
+    '-5',
+    '0',
+    '',
+    'Packaging Box',
+    '线下采购',
+    '',
+    '测试供应商',
+    '',
+    '',
+    '',
+  ],
+  [
+    'PO20261221000008',
+    '324000056390',
+    '1123231018',
+    '667cf71',
+    '120.567',
+    '5.678',
+    '1.5',
+    'SF1234567890',
+    '单肩包',
+    '未知平台',
+    'detail.1688.com/offer/123.html',
+    '未知供应商',
+    '',
+    '',
+    '',
+  ],
+  [
+    'PO20261221000099',
+    '324000056391',
+    '1123231018',
+    '667cf75',
+    '',
+    '',
+    '3',
+    'SF1234567891',
+    '单肩包',
+    '1688',
+    '',
+    '测试供应商',
+    '',
+    'unknown_01',
+    '',
+  ],
+  [
+    'PO20261221000009',
+    '324000056400',
+    '1123231020',
+    '667cf80',
+    '88',
+    '6',
+    '3',
+    'SF1234567892',
+    '单肩包',
+    '1688',
+    'https://detail.1688.com/offer/123456.html',
+    '测试供应商',
+    '',
+    '1',
+    '',
+  ],
+  [
+    'PO20261221000009',
+    '324000056400',
+    '1123231020',
+    '667cf80',
+    '88',
+    '6',
+    '3',
+    'SF1234567893',
+    '单肩包',
+    '1688',
+    '',
+    '测试供应商',
+    '',
+    '',
+    '',
+  ],
+];
+
+interface ImportRow {
+  rowNo: number;
+  cells: string[];
+}
+
+const SYSTEM_PURCHASE_ORDER_NOS = new Set<string>(
+  ((ordersJson as { rows?: Array<{ purchaseOrder?: { orderNo?: string } }> }).rows || [])
+    .map((row) => row.purchaseOrder?.orderNo)
+    .filter((no): no is string => Boolean(no)),
+);
+
+function isValidLink(value: string): boolean {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+    return url.hostname.includes('.') || url.hostname === 'localhost';
+  } catch {
+    return false;
+  }
+}
+
+function validateImportRows(rows: ImportRow[], checkSystem = false): string[][][] {
+  const amountPattern = /^-?\d+(\.\d+)?$/;
+  const maxTwoDecimalsPattern = /^\d+(\.\d{1,2})?$/;
+  const platformNames = PURCHASE_PLATFORMS.map((platform) => platform.name).filter(Boolean);
+  const accountNames = PURCHASE_ACCOUNTS.map((account) => account.platformUserName || account.name).filter(Boolean);
+  const identityKeys = rows.map((row) => row.cells.slice(0, 4).map((cell) => cell.trim()));
+  return rows.map((row, rowIndex) =>
+    row.cells.map((raw, colIndex) => {
+      const value = raw.trim();
+      const errors: string[] = [];
+      if (colIndex === 0) {
+        if (!value) errors.push('必填项，不能为空');
+        else if (checkSystem && !SYSTEM_PURCHASE_ORDER_NOS.has(value)) errors.push('采购单号在系统中不存在');
+      } else if (colIndex === 1 || colIndex === 2) {
+        if (!value) errors.push('必填项，不能为空');
+      } else if (colIndex === 3) {
+        if (!value) errors.push('必填项，不能为空');
+        else {
+          const key = identityKeys[rowIndex];
+          if (key.every(Boolean)) {
+            const firstIndex = identityKeys.findIndex(
+              (other, index) => index < rowIndex && other.every(Boolean) && other.every((v, i) => v === key[i]),
+            );
+            if (firstIndex !== -1) errors.push(`与第 ${rows[firstIndex].rowNo} 行数据重复`);
+          }
+        }
+      } else if (colIndex === 4) {
+        if (!value) errors.push('必填项，不能为空');
+        else if (!amountPattern.test(value)) errors.push('金额格式不正确，请输入数字');
+        else if (Number(value) < 0) errors.push('金额不能为负数');
+        else if (!maxTwoDecimalsPattern.test(value)) errors.push('金额最多保留 2 位小数');
+      } else if (colIndex === 5) {
+        if (value) {
+          if (!amountPattern.test(value)) errors.push('金额格式不正确，请输入数字');
+          else if (Number(value) < 0) errors.push('金额不能为负数');
+          else if (!maxTwoDecimalsPattern.test(value)) errors.push('金额最多保留 2 位小数');
+        }
+      } else if (colIndex === 6) {
+        if (value) {
+          if (!amountPattern.test(value)) errors.push('采购数量必须为正整数');
+          else if (Number(value) <= 0) errors.push('采购数量必须大于 0');
+          else if (!/^\d+$/.test(value)) errors.push('采购数量必须为正整数');
+        }
+      } else if (colIndex === 9) {
+        if (value && !platformNames.includes(value)) {
+          errors.push(`采购渠道不存在，可选：${platformNames.join('、')}`);
+        }
+      } else if (colIndex === 10) {
+        if (value && !isValidLink(value)) {
+          errors.push('采购源需为有效链接，请以 http:// 或 https:// 开头');
+        }
+      } else if (colIndex === 11) {
+        if (value && !SYSTEM_SUPPLIERS.includes(value)) {
+          errors.push('供应商不存在，请核对系统中的供应商名称');
+        }
+      } else if (colIndex === 13) {
+        if (value && !accountNames.includes(value)) {
+          errors.push('采购账号不存在，请核对系统中的采购账号');
+        }
+      }
+      return errors;
+    }),
+  );
+}
+
+function ImportErrorDialog({
+  onClose,
+  onInvalid,
+  onReimport,
+}: {
+  onClose: () => void;
+  onInvalid: (count: number) => void;
+  onReimport: () => void;
+}) {
+  const [rows, setRows] = useState<ImportRow[]>(() =>
+    IMPORT_ERROR_INITIAL.map((cells, index) => ({ rowNo: index + 2, cells: [...cells] })),
+  );
+  const [deleteIndex, setDeleteIndex] = useState<number | null>(null);
+  const [systemCheckApplied, setSystemCheckApplied] = useState(false);
+  const errors = validateImportRows(rows, systemCheckApplied);
+  const errorCount = errors.reduce(
+    (total, row) => total + row.reduce((sum, cellErrors) => sum + cellErrors.length, 0),
+    0,
+  );
+
+  const updateCell = (rowIndex: number, colIndex: number, value: string) => {
+    setRows((prev) =>
+      prev.map((row, r) =>
+        r === rowIndex
+          ? { ...row, cells: row.cells.map((cell, c) => (c === colIndex ? value : cell)) }
+          : row,
+      ),
+    );
+  };
+
+  const confirmDeleteRow = () => {
+    if (deleteIndex === null) return;
+    setRows((prev) => prev.filter((_, index) => index !== deleteIndex));
+    setDeleteIndex(null);
+  };
+
+  const handleReimport = () => {
+    if (errorCount > 0) {
+      onInvalid(errorCount);
+      return;
+    }
+    if (!systemCheckApplied) {
+      const sysErrors = validateImportRows(rows, true);
+      const sysCount = sysErrors.reduce(
+        (total, row) => total + row.reduce((sum, cellErrors) => sum + cellErrors.length, 0),
+        0,
+      );
+      if (sysCount > 0) {
+        setSystemCheckApplied(true);
+        onInvalid(sysCount);
+        return;
+      }
+    }
+    onReimport();
+  };
+
+  const deleteRowNo = deleteIndex === null ? 0 : (rows[deleteIndex]?.rowNo ?? 0);
+  const deleteOrderNo = deleteIndex === null ? '' : (rows[deleteIndex]?.cells[0] || '').trim();
+
+  return (
+    <>
+    <Modal
+      title={rows.length === 0 ? '导入采购数据' : errorCount > 0 ? '导入校验未通过' : '导入校验通过'}
+      width={1320}
+      top="6vh"
+      className="pt-import-error-modal"
+      onClose={onClose}
+      footer={
+        <div>
+          <Btn onClick={onClose}>关闭</Btn>
+          <Btn type="primary" disabled={rows.length === 0} onClick={handleReimport}>重新导入</Btn>
+        </div>
+      }
+    >
+      <div className={`import-error-summary${rows.length > 0 && errorCount === 0 ? ' is-success' : ''}`} data-annotation-id="import-validation-rules">
+        {rows.length === 0
+          ? '数据行已全部删除，请关闭弹窗后重新选择文件导入。'
+          : errorCount > 0
+            ? `${systemCheckApplied ? '二次校验未通过：' : ''}共 ${rows.length} 行数据，发现 ${errorCount} 处错误，请直接修改标红单元格后点击「重新导入」。`
+            : `共 ${rows.length} 行数据，错误已全部修正，点击「重新导入」即可完成导入。`}
+      </div>
+      <div className="import-error-table-wrap">
+        <table className="import-error-table">
+          <colgroup><col style={{ width: '64px' }} /><col style={{ width: '48px' }} /><col style={{ width: '130px' }} /><col style={{ width: '140px' }} /><col style={{ width: '150px' }} /><col style={{ width: '150px' }} /><col style={{ width: '130px' }} /><col style={{ width: '95px' }} /><col style={{ width: '95px' }} /><col style={{ width: '115px' }} /><col style={{ width: '115px' }} /><col style={{ width: '90px' }} /><col style={{ width: '75px' }} /><col style={{ width: '100px' }} /><col style={{ width: '75px' }} /><col style={{ width: '90px' }} /><col style={{ width: '75px' }} /></colgroup>
+          <thead>
+            <tr>
+              <th className="import-error-op">操作</th>
+              <th className="import-error-rowno">行号</th>
+              {COST_TEMPLATE_HEADERS.map((header) => (
+                <th key={header}>{header}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 ? (
+              <tr>
+                <td colSpan={COST_TEMPLATE_HEADERS.length + 2} className="import-error-empty">
+                  暂无数据行
+                </td>
+              </tr>
+            ) : null}
+            {rows.map((row, rowIndex) => (
+              <tr key={row.rowNo}>
+                <td className="import-error-op">
+                  <button
+                    type="button"
+                    className="import-error-delete"
+                    onClick={() => setDeleteIndex(rowIndex)}
+                  >
+                    删除
+                  </button>
+                </td>
+                <td className="import-error-rowno">{row.rowNo}</td>
+                {row.cells.map((cell, colIndex) => {
+                  const cellErrors = errors[rowIndex][colIndex];
+                  const hasError = cellErrors.length > 0;
+                  return (
+                    <td key={colIndex} className={hasError ? 'is-error' : ''}>
+                      <input
+                        className={`import-error-input${hasError ? ' is-error' : ''}`}
+                        value={cell}
+                        placeholder={hasError ? '（空）' : ''}
+                        aria-label={`第 ${row.rowNo} 行 ${COST_TEMPLATE_HEADERS[colIndex]}`}
+                        onChange={(event) => updateCell(rowIndex, colIndex, event.target.value)}
+                      />
+                      {cellErrors.map((reason) => (
+                        <span key={reason} className="import-error-reason">
+                          {reason}
+                        </span>
+                      ))}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Modal>
+    {deleteIndex !== null ? (
+      <Modal
+        title="删除行数据"
+        width={440}
+        top="24vh"
+        className="pt-row-delete-modal"
+        onClose={() => setDeleteIndex(null)}
+        footer={
+          <div>
+            <Btn onClick={() => setDeleteIndex(null)}>取消</Btn>
+            <Btn type="primary" onClick={confirmDeleteRow}>确定删除</Btn>
+          </div>
+        }
+      >
+        <div className="pt-row-delete-tip">
+          {`确定删除第 ${deleteRowNo} 行${deleteOrderNo ? `（采购单号：${deleteOrderNo}）` : ''}数据吗？删除后该行将不再参与本次导入。`}
+        </div>
+      </Modal>
+    ) : null}
+    </>
+  );
+}
+
 export function ImportDialog({
   onClose,
   onImported,
@@ -555,6 +874,7 @@ export function ImportDialog({
   const [loading, setLoading] = useState(false);
   const [existingAction, setExistingAction] = useState<'skip' | 'overwrite'>('skip');
   const [closing, setClosing] = useState(false);
+  const [errorOpen, setErrorOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const timerRef = useRef<number | null>(null);
   const afterCloseRef = useRef<(() => void) | null>(null);
@@ -583,15 +903,14 @@ export function ImportDialog({
     setLoading(true);
     timerRef.current = window.setTimeout(() => {
       setLoading(false);
-      notify('success', '导入成功');
-      onImported();
-      startClose();
+      setErrorOpen(true);
     }, 700);
   };
 
   return (
-    <Modal
-      title="导入采购成本"
+    <>
+      <Modal
+        title="导入采购成本"
       width={420}
       top="6vh"
       className="pt-import-modal"
@@ -609,7 +928,7 @@ export function ImportDialog({
       <div className="cm-import-dialog__body">
         <div className="cm-import-notice" role="note">
           <span className="cm-import-notice-icon" aria-hidden="true">!</span>
-          <span>您可在采购单列表勾选采购单后，在底部批量操作区点击「导出采购成本模板」导出模板，在导出的模板基础上编辑后再导入。</span>
+          <span>您可在采购单列表勾选采购单后，在底部批量操作区点击「导出采购数据模板」导出模板，在导出的模板基础上编辑后再导入。</span>
         </div>
         <div className="cm-import-panel">
           <div className="cm-import-excel-icon" aria-hidden="true">
@@ -681,8 +1000,24 @@ export function ImportDialog({
             })}
           </div>
         </div>
+        {existingAction === 'skip' ? (
+          <div className="cm-import-existing-hint">采购总额和采购运费为 0 时视为无数据，选择「跳过」也会直接覆盖已有数据。</div>
+        ) : null}
       </div>
-    </Modal>
+      </Modal>
+      {errorOpen ? (
+        <ImportErrorDialog
+          onClose={() => setErrorOpen(false)}
+          onInvalid={(count) => notify('warning', `仍有 ${count} 处错误，请修改后重新导入`)}
+          onReimport={() => {
+            setErrorOpen(false);
+            notify('success', '导入成功');
+            onImported();
+            startClose();
+          }}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -870,10 +1205,10 @@ interface ExportField {
 }
 
 const PURCHASE_GROUPS: { title: string; fields: string[] }[] = [
-  { title: '基础信息', fields: ['采购平台订单号', '平台订单号', '平台订单状态', '平台订单标记'] },
-  { title: '金额信息', fields: ['货品总额', '采购运费', '付款状态'] },
+  { title: '基础信息', fields: ['采购渠道订单号', '平台订单号', '平台订单状态', '平台订单标记'] },
+  { title: '金额信息', fields: ['采购总额', '采购运费', '付款状态'] },
   { title: '物流信息', fields: ['国内运单号', '国内包裹状态', '国内跟踪信息', '国际运单号', '国际物流状态', '国际跟踪信息'] },
-  { title: '采购信息', fields: ['采购平台', '买手号', '采购账号'] },
+  { title: '采购信息', fields: ['采购渠道', '买手号', '采购账号'] },
   {
     title: '时间节点',
     fields: ['平台订单创建时间', '平台订单付款时间', '采购订单创建时间', '采购订单付款时间', '国内物流签收时间', '平台订单提交平台时间', '采购订单出库时间'],
@@ -921,7 +1256,7 @@ const PURCHASE_FIELDS: ExportField[] = PURCHASE_GROUPS.flatMap((group) =>
     source: '采购单跟踪',
     group: group.title,
     name,
-    primary: name === '采购平台订单号',
+    primary: name === '采购渠道订单号',
   })),
 );
 
@@ -944,7 +1279,7 @@ const FIELD_MAP: Record<string, ExportField> = ALL_FIELDS.reduce((acc, field) =>
   return acc;
 }, {} as Record<string, ExportField>);
 
-const DEFAULT_SELECTED = ['采购单跟踪|采购平台订单号'];
+const DEFAULT_SELECTED = ['采购单跟踪|采购渠道订单号'];
 
 interface ExportTemplate {
   name: string;
@@ -952,15 +1287,15 @@ interface ExportTemplate {
 }
 
 const BUILTIN_TEMPLATES: ExportTemplate[] = [
-  { name: '默认模板', fields: ['采购单跟踪|采购平台订单号'] },
+  { name: '默认模板', fields: ['采购单跟踪|采购渠道订单号'] },
   {
     name: '采购成本导出',
     fields: [
-      '采购单跟踪|采购平台订单号',
+      '采购单跟踪|采购渠道订单号',
       '采购单跟踪|平台订单号',
-      '采购单跟踪|采购平台',
+      '采购单跟踪|采购渠道',
       '采购单跟踪|采购账号',
-      '采购单跟踪|货品总额',
+      '采购单跟踪|采购总额',
       '采购单跟踪|采购运费',
       '采购单跟踪|付款状态',
     ],
@@ -968,7 +1303,7 @@ const BUILTIN_TEMPLATES: ExportTemplate[] = [
   {
     name: '物流跟踪导出',
     fields: [
-      '采购单跟踪|采购平台订单号',
+      '采购单跟踪|采购渠道订单号',
       '采购单跟踪|国内运单号',
       '采购单跟踪|国内包裹状态',
       '采购单跟踪|国际运单号',

@@ -60,7 +60,7 @@ export function TaskDetailDialog({
                 <div className="ad-detail-head-main">
                     <div className="ad-detail-store">{task.stores.length} 家店铺 · 敦煌</div>
                 </div>
-                <StatusTag status={status} tip={status === 'terminated' ? terminateReasonText(task.terminateReason) : undefined} />
+                <StatusTag status={status} tip={task.terminateReason ? terminateReasonText(task.terminateReason) : undefined} />
             </div>
 
             <div className="ad-detail-progress">
@@ -163,7 +163,7 @@ export function TaskDetailDialog({
                                             <td>
                                                 <StatusTag
                                                     status={entry.status}
-                                                    tip={entry.status === 'terminated' ? terminateReasonText(task.terminateReason) : undefined}
+                                                    tip={task.terminateReason ? terminateReasonText(task.terminateReason) : undefined}
                                                 />
                                             </td>
                                             <td className={entry.finishedAt ? '' : 'ad-muted'}>{entry.finishedAt || '-'}</td>
