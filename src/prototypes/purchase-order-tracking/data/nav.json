@@ -99,7 +99,7 @@
             "children": []
           },
           {
-            "title": "虚拟采购单",
+            "title": "补录采购单",
             "path": "",
             "icon": "shopping",
             "children": []
@@ -191,6 +191,19 @@
             "title": "店铺看板",
             "path": "",
             "icon": "calendar",
+            "children": []
+          }
+        ]
+      },
+      {
+        "title": "采购",
+        "path": "",
+        "icon": "",
+        "children": [
+          {
+            "title": "采购报表",
+            "path": "",
+            "icon": "documentation",
             "children": []
           }
         ]

@@ -59,8 +59,8 @@ export function AdListCard({
     );
     metrics = [
       { label: '广告消耗', value: fmtMoney(item.cost) },
-      { label: '广告 GMV', value: fmtMoney(item.gmv) },
-      { label: '商品 GMV', value: fmtMoney(item.productGmv) },
+      { label: '广告归因整单 GMV', value: fmtMoney(item.gmv) },
+      { label: '整店 GMV', value: fmtMoney(item.storeGmv) },
       { label: '广告 GMV 占比', value: fmtPct(item.adRatio) },
       { label: '投产比', value: fmtRoas(item.roas) },
     ];
@@ -107,7 +107,7 @@ export function AdListCard({
         </div>
         <Sparkline values={trend} width={62} height={20} />
       </div>
-      <div className="cc-ad-metrics">
+      <div className={`cc-ad-metrics${view === 'item' ? ' is-item' : ''}`}>
         {metrics.map((metric) => (
           <div className="cc-ad-metric" key={metric.label}>
             <span>{metric.label}</span>

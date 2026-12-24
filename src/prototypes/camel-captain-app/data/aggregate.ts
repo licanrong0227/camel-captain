@@ -104,7 +104,7 @@ function flags(metrics: Metrics) {
   };
 }
 
-export function buildItemRows(rows: ProdReportRow[]): ItemRow[] {
+export function buildItemRows(rows: ProdReportRow[], storeGmvByStore?: Map<number, number>): ItemRow[] {
   const groups = new Map<string, { storeId: number; itemcode: string; acc: Acc; types: Set<AdType> }>();
   rows.forEach((row) => {
     const key = `${row.storeId}__${row.itemcode}`;
@@ -121,24 +121,10 @@ export function buildItemRows(rows: ProdReportRow[]): ItemRow[] {
       types: new Set([row.adType]),
     });
   });
-  let rangeFrom = '';
-  let rangeTo = '';
-  rows.forEach((row) => {
-    if (!rangeFrom || row.date < rangeFrom) rangeFrom = row.date;
-    if (!rangeTo || row.date > rangeTo) rangeTo = row.date;
-  });
-  const productGmvMap = new Map<string, number>();
-  if (rangeFrom) {
-    getDataset().itemDay.forEach((row) => {
-      if (row.date < rangeFrom || row.date > rangeTo) return;
-      const key = `${row.storeId}__${row.itemcode}`;
-      productGmvMap.set(key, round2((productGmvMap.get(key) ?? 0) + row.gmv));
-    });
-  }
   return Array.from(groups.entries()).map(([key, group]) => {
     const metrics = finalize(group.acc);
     const product = PRODUCT_MAP[group.itemcode];
-    const productGmv = Math.max(productGmvMap.get(key) ?? 0, metrics.gmv);
+    const storeGmv = storeGmvByStore?.get(group.storeId) ?? 0;
     return {
       key,
       storeId: group.storeId,
@@ -148,8 +134,8 @@ export function buildItemRows(rows: ProdReportRow[]): ItemRow[] {
       thumb: product?.thumb ?? '',
       adTypes: sortAdTypes(group.types),
       ...metrics,
-      productGmv,
-      adRatio: productGmv > 0 ? metrics.gmv / productGmv : null,
+      storeGmv,
+      adRatio: storeGmv > 0 ? metrics.gmv / storeGmv : null,
       ...flags(metrics),
     };
   });

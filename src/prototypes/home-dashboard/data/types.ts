@@ -140,7 +140,7 @@ export interface ItemRow extends Metrics {
   name: string;
   thumb: string;
   adTypes: AdType[];
-  productGmv: number;
+  storeGmv: number;
   adRatio: number | null;
   zeroConv: boolean;
   lowRoas: boolean;

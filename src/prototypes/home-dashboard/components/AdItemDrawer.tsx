@@ -4,19 +4,17 @@ import { X } from 'lucide-react';
 import { accOfProd, buildAdTrend, buildItemRows, buildPlanRows, buildStoreSnapshot, buildWordRows, finalize } from '../data/aggregate';
 import type { AdTrendView } from '../data/adTrend';
 import { fmtInt, fmtMoney, fmtMoneyAxis, fmtPct, fmtRoas } from '../data/format';
-import { getDataset } from '../data/generate';
 import { METRIC_TIPS } from '../data/metricTips';
 import { AD_TYPE_LABEL, type AdType, type ExclusionConfig, type ItemRow, type OrderRow, type PlanRow, type ProdReportRow } from '../data/types';
 import { Chart } from './Chart';
 import { MetricHelp } from './MetricHelp';
 
-type DrawerTrendMetric = 'cost' | 'gmv' | 'productGmv' | 'storeGmv' | 'share' | 'orders' | 'click' | 'roas';
+type DrawerTrendMetric = 'cost' | 'gmv' | 'storeGmv' | 'share' | 'orders' | 'click' | 'roas';
 type DrawerScope = 'item' | 'store' | 'plan';
 
 function allDrawerKeys(scope: DrawerScope): DrawerTrendMetric[] {
   if (scope === 'plan') return ['cost', 'gmv', 'orders', 'click', 'roas'];
-  if (scope === 'store') return ['cost', 'gmv', 'storeGmv', 'share', 'roas'];
-  return ['cost', 'gmv', 'productGmv', 'share', 'roas'];
+  return ['cost', 'gmv', 'storeGmv', 'share', 'roas'];
 }
 
 function resolveInitialMetric(initial: AdTrendView | undefined, scope: DrawerScope): DrawerTrendMetric {
@@ -24,13 +22,13 @@ function resolveInitialMetric(initial: AdTrendView | undefined, scope: DrawerSco
     if (initial === 'cost' || initial === 'gmv' || initial === 'orders' || initial === 'click' || initial === 'roas') return initial;
     return 'gmv';
   }
-  if (initial === 'storeGmv') return scope === 'store' ? 'storeGmv' : 'productGmv';
+  if (initial === 'storeGmv') return 'storeGmv';
   if (initial === 'cost' || initial === 'gmv' || initial === 'share' || initial === 'roas') return initial;
   return 'cost';
 }
 
 function toDrawerKey(key: string, scope: DrawerScope): DrawerTrendMetric | null {
-  if (key === 'storeGmv') return scope === 'store' ? 'storeGmv' : 'productGmv';
+  if (key === 'storeGmv') return scope === 'plan' ? null : 'storeGmv';
   if (key === 'ratio') return 'share';
   if (key === 'cost' || key === 'gmv' || key === 'roas') return key;
   return null;
@@ -129,21 +127,13 @@ export function AdItemDrawer({
   const totalDaily = useMemo(() => {
     const map = new Map<string, number>();
     if (scope === 'plan') return map;
-    if (store) {
-      const snapshot = buildStoreSnapshot([store.storeId], 'TOTAL', from, to, exclusionEnabled ?? false, configs ?? []);
-      snapshot.dates.forEach((date, index) => map.set(date, snapshot.series.confirmGmv[index] ?? 0));
-    } else {
-      getDataset().itemDay.forEach((item) => {
-        if (item.storeId !== row?.storeId || item.itemcode !== row?.itemcode) return;
-        if (item.date < from || item.date > to) return;
-        map.set(item.date, (map.get(item.date) ?? 0) + item.gmv);
-      });
-    }
+    const storeId = store ? store.storeId : row?.storeId;
+    if (storeId === undefined) return map;
+    const snapshot = buildStoreSnapshot([storeId], 'TOTAL', from, to, exclusionEnabled ?? false, configs ?? []);
+    snapshot.dates.forEach((date, index) => map.set(date, snapshot.series.confirmGmv[index] ?? 0));
     return map;
   }, [scope, store, row, from, to, exclusionEnabled, configs]);
-  const totalGmv = store
-    ? Array.from(totalDaily.values()).reduce((sum, value) => sum + value, 0)
-    : (row?.productGmv ?? 0);
+  const totalGmv = Array.from(totalDaily.values()).reduce((sum, value) => sum + value, 0);
   const share = totalGmv > 0 ? metrics.gmv / totalGmv : null;
   const cards: Array<{ key: DrawerTrendMetric; label: string; value: string; danger: boolean; tip: string }> = plan
     ? [
@@ -155,9 +145,9 @@ export function AdItemDrawer({
       ]
     : [
         { key: 'cost', label: '广告消耗', value: fmtMoney(metrics.cost), danger: false, tip: METRIC_TIPS.cost },
-        { key: 'gmv', label: '广告 GMV', value: fmtMoney(metrics.gmv), danger: false, tip: METRIC_TIPS.gmv },
-        { key: scope === 'store' ? 'storeGmv' : 'productGmv', label: scope === 'store' ? '整店 GMV' : '商品 GMV', value: fmtMoney(totalGmv), danger: false, tip: scope === 'store' ? METRIC_TIPS.storeGmv : METRIC_TIPS.productGmv },
-        { key: 'share', label: '广告 GMV 占比', value: fmtPct(share), danger: false, tip: METRIC_TIPS.ratio },
+        { key: 'gmv', label: scope === 'item' ? '广告归因整单 GMV' : '广告 GMV', value: fmtMoney(metrics.gmv), danger: false, tip: scope === 'item' ? METRIC_TIPS.itemGmv : METRIC_TIPS.gmv },
+        { key: 'storeGmv', label: '整店 GMV', value: fmtMoney(totalGmv), danger: false, tip: scope === 'item' ? METRIC_TIPS.itemStoreGmv : METRIC_TIPS.storeGmv },
+        { key: 'share', label: '广告 GMV 占比', value: fmtPct(share), danger: false, tip: scope === 'item' ? METRIC_TIPS.itemRatio : METRIC_TIPS.ratio },
         { key: 'roas', label: '投产比', value: fmtRoas(metrics.roas), danger: metrics.roas !== null && metrics.roas < 1, tip: METRIC_TIPS.roas },
       ];
   const visibleCards = visibleKeys
@@ -165,7 +155,7 @@ export function AdItemDrawer({
     .filter((card): card is (typeof cards)[number] => Boolean(card));
   const metricLabel = cards.find((card) => card.key === metric)?.label ?? '广告消耗';
   const trendValues = trend.map((point) => {
-    if (metric === 'productGmv' || metric === 'storeGmv') return totalDaily.get(point.date) ?? 0;
+    if (metric === 'storeGmv') return totalDaily.get(point.date) ?? 0;
     if (metric === 'share') {
       const dayGmv = totalDaily.get(point.date) ?? 0;
       return dayGmv > 0 ? point.gmv / dayGmv : null;

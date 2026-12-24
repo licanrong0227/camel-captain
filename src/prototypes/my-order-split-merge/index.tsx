@@ -2,7 +2,7 @@
  * @name 我的订单 · 拆单合单
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnnotationViewer, type AnnotationSourceDocument } from '@axhub/annotation';
+import { AnnotationViewer, useProtoDevState, type AnnotationSourceDocument } from '@axhub/annotation';
 import annotationSourceDocument from './annotation-source.json';
 import {
   ArrowDownUp,
@@ -23,6 +23,7 @@ import {
   Send,
   Settings,
   Truck,
+  Upload,
   UserPen,
   ClipboardList,
 } from 'lucide-react';
@@ -32,7 +33,10 @@ import { OrderTable, MARK_TAGS } from './components/OrderTable';
 import { SelectBox } from './components/SelectBox';
 import { SplitDialog } from './components/SplitDialog';
 import { MergeDialog, type MergeTrackChoice } from './components/MergeDialog';
-import { SplitOriginDialog, ChannelDialog, ZipDialog, PurchaseInfoDialog } from './components/Dialogs';
+import { SplitOriginDialog, ChannelDialog, ZipDialog, PurchaseInfoDialog, ImportSourceDialog } from './components/Dialogs';
+import UnifiedExportDialog from '../common/UnifiedExportDialog';
+import { EXPORT_PAGE_KEYS, type ExportSourcePage } from '../common/unified-export-data';
+import ExportCreatedDialog from '../common/ExportCreatedDialog';
 import { OrderDetailDialog } from './components/OrderDetailDialog';
 import { BatchDeclareDialog } from '../my-order-batch-declare/BatchDeclareDialog';
 import {
@@ -267,8 +271,12 @@ function pageNumbers(current: number, total: number): (number | '...')[] {
   return list;
 }
 
-function escapeCsv(value: string | number): string {
-  return `"${String(value).replace(/"/g, '""')}"`;
+const EXPORT_SOURCE_PAGE_FALLBACK: ExportSourcePage = 'my-order';
+
+function resolveExportSourcePage(value: unknown): ExportSourcePage {
+  return typeof value === 'string' && (EXPORT_PAGE_KEYS as string[]).includes(value)
+    ? (value as ExportSourcePage)
+    : EXPORT_SOURCE_PAGE_FALLBACK;
 }
 
 export default function MyOrderSplitMergePage() {
@@ -289,6 +297,11 @@ export default function MyOrderSplitMergePage() {
   const [configOpen, setConfigOpen] = useState(false);
   const [orderConfig, setOrderConfig] = useState<OrderConfigValues>(() => createDefaultOrderConfig());
   const [syncLoading, setSyncLoading] = useState(false);
+  const [importSourceOpen, setImportSourceOpen] = useState(false);
+  const protoState = useProtoDevState<Record<string, unknown>>();
+  const exportSourcePage = resolveExportSourcePage(protoState.export_source_page);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportCreatedOpen, setExportCreatedOpen] = useState(false);
 
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [expandedId, setExpandedId] = useState<number | null>(null);
@@ -458,6 +471,33 @@ export default function MyOrderSplitMergePage() {
     sortMode,
   ]);
 
+  // 标注运行时 1.0.19 的 :host 重置会把标注层压到弹窗遮罩下方，这里在宿主 shadowRoot 内补规则把标注层抬高
+  useEffect(() => {
+    const ensureAnnotationLayer = () => {
+      const host = document.getElementById('__axhub_annotation_host__');
+      const root = host?.shadowRoot;
+      if (!root || root.getElementById('annotation-host-layer-fix')) return Boolean(root);
+      const style = document.createElement('style');
+      style.id = 'annotation-host-layer-fix';
+      style.textContent =
+        ':host { all: initial !important; display: block !important; position: fixed !important; inset: 0 !important; z-index: 2147483647 !important; pointer-events: none !important; }';
+      root.appendChild(style);
+      return true;
+    };
+    if (ensureAnnotationLayer()) return undefined;
+    const timer = window.setInterval(() => {
+      if (ensureAnnotationLayer()) window.clearInterval(timer);
+    }, 200);
+    const observer = new MutationObserver(() => {
+      ensureAnnotationLayer();
+    });
+    observer.observe(document.documentElement, { childList: true });
+    return () => {
+      window.clearInterval(timer);
+      observer.disconnect();
+    };
+  }, []);
+
   const totalPages = Math.max(1, Math.ceil(filteredBlocks.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const pageBlocks = filteredBlocks.slice((currentPage - 1) * pageSize, currentPage * pageSize);
@@ -550,39 +590,6 @@ export default function MyOrderSplitMergePage() {
       setSyncLoading(false);
       notify('success', '店铺订单同步完成');
     }, 800);
-  };
-
-  const handleExport = () => {
-    const lines: (string | number)[][] = [
-      ['订单号', '包裹号', '状态', '店铺', '买家', '销售额(USD)', '收入(USD)', '物流渠道', '运单号'],
-    ];
-    filteredBlocks.forEach((b) => {
-      b.rows.forEach((row) => {
-        const o = row.order;
-        lines.push([
-          o.id,
-          o.packageNo || '',
-          o.tags.join(' / '),
-          o.storeName,
-          o.buyer.name,
-          o.salesUsd.toFixed(2),
-          o.incomeUsd.toFixed(2),
-          o.logistics.provider,
-          o.logistics.deliveryNos.join(' / '),
-        ]);
-      });
-    });
-    const csv = '\ufeff' + lines.map((line) => line.map(escapeCsv).join(',')).join('\r\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = '我的订单.csv';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-    notify('success', `已导出 ${filteredBlocks.length} 条订单`);
   };
 
   const commitJump = () => {
@@ -874,10 +881,6 @@ export default function MyOrderSplitMergePage() {
     notify('success', '删除成功');
   };
 
-  const handleViewSource = (product: Product) => {
-    notify('info', `已打开货源页面：${product.itemName.slice(0, 26)}${product.itemName.length > 26 ? '…' : ''}`);
-  };
-
   const handleViewPurchase = (orderId: number, productIndex: number) => {
     setPurchaseTarget({ orderId, productIndex });
   };
@@ -1166,9 +1169,13 @@ export default function MyOrderSplitMergePage() {
             {syncLoading ? <Loader2 size={14} className="mo-spin" /> : <RefreshCw size={14} />}
             <span>{syncLoading ? '同步中…' : '同步店铺订单'}</span>
           </button>
-          <button type="button" className="mo-btn filter-action" onClick={handleExport}>
+          <button type="button" className="mo-btn filter-action" onClick={() => setImportSourceOpen(true)}>
+            <Upload size={14} />
+            <span>导入货源</span>
+          </button>
+          <button type="button" className="mo-btn filter-action" onClick={() => setExportOpen(true)}>
             <Download size={14} />
-            <span>导入/导出</span>
+            <span>导出</span>
           </button>
           <button
             type="button"
@@ -1204,7 +1211,6 @@ export default function MyOrderSplitMergePage() {
             onRouteAudit={handleRouteAudit}
             onEditChannel={handleEditChannel}
             onToggleMark={handleToggleMark}
-            onViewSource={handleViewSource}
             onViewPurchase={handleViewPurchase}
             showPurchaseWarning={orderConfig.purchaseWarning}
             showShipWarning={orderConfig.shipWarning}
@@ -1523,6 +1529,24 @@ export default function MyOrderSplitMergePage() {
           }}
         />
       ) : null}
+      <ImportSourceDialog
+        open={importSourceOpen}
+        onClose={() => setImportSourceOpen(false)}
+        onImported={() => setImportSourceOpen(false)}
+        notify={notify}
+      />
+      <UnifiedExportDialog
+        open={exportOpen}
+        sourcePage={exportSourcePage}
+        annotationId="export-dialog-mapped"
+        onClose={() => setExportOpen(false)}
+        onExported={() => {
+          setExportOpen(false);
+          setExportCreatedOpen(true);
+        }}
+        onNotify={notify}
+      />
+      {exportCreatedOpen ? <ExportCreatedDialog onClose={() => setExportCreatedOpen(false)} /> : null}
       <AnnotationViewer
         source={annotationSourceDocument as unknown as AnnotationSourceDocument}
         options={{

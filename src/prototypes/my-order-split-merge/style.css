@@ -1623,6 +1623,111 @@ input {
   background: #ffefe3;
 }
 
+.prod-source-count {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--mo-primary);
+  color: #fff;
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.source-pop {
+  position: fixed;
+  z-index: 1300;
+  width: 380px;
+  max-width: calc(100vw - 24px);
+  padding: 10px;
+  border: 1px solid #e5e6eb;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(31, 35, 41, 0.14);
+}
+
+.source-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px 8px;
+}
+
+.source-pop-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mo-text-1);
+}
+
+.source-pop-count {
+  font-size: 12px;
+  color: var(--mo-text-3);
+}
+
+.source-pop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.source-pop-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.source-pop-item:hover {
+  background: #fff7f0;
+}
+
+.source-pop-platform {
+  flex-shrink: 0;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 4px;
+  background: #fff1e6;
+  color: var(--mo-primary);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.source-pop-platform.is-other {
+  background: #eef3ff;
+  color: #2c7bfc;
+}
+
+.source-pop-link {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--mo-text-2);
+  font-size: 12px;
+  line-height: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.source-pop-go {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--mo-primary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 .prod-purchase {
   height: 24px;
   padding: 0 10px;
@@ -2222,6 +2327,56 @@ input {
 .mo-dialog .mo-btn {
   height: 32px;
   padding: 0 16px;
+}
+
+.mo-import-dialog {
+  width: 420px;
+}
+
+.mo-import-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 26px 16px 20px;
+  border-radius: 8px;
+  background: #f5f7fa;
+}
+
+.mo-import-excel-icon {
+  display: flex;
+  justify-content: center;
+}
+
+.mo-import-upload {
+  display: flex;
+  justify-content: center;
+}
+
+.mo-import-select-btn {
+  padding: 0 22px;
+}
+
+.mo-import-filename {
+  font-size: 12px;
+  color: #606266;
+  word-break: break-all;
+  text-align: center;
+}
+
+.mo-btn-template {
+  font-size: 13px;
+  color: #409eff;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.mo-btn-template:hover {
+  text-decoration: underline;
+}
+
+.mo-hidden-file {
+  display: none;
 }
 
 .split-summary {

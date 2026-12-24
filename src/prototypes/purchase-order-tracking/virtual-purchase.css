@@ -1,15 +1,68 @@
-/* ===== 虚拟采购单 ===== */
+/* ===== 补录采购单 ===== */
+.vp-purpose-bar {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  flex-shrink: 0;
+  margin: 12px 20px 0;
+  padding: 10px 14px;
+  border: 1px solid #ffd8b5;
+  border-left: 3px solid #ff781f;
+  border-radius: 6px;
+  background: #fff7f0;
+  color: #8a4b16;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.vp-purpose-bar__icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: #ff781f;
+}
+
+.vp-purpose-bar__text strong {
+  margin-right: 6px;
+  color: #d95f00;
+  font-weight: 600;
+}
+
 .vp-table-wrapper {
   padding: 0 20px;
 }
 
 .pt-table.vp-table {
   width: 100%;
-  min-width: 1700px;
+  min-width: 2132px;
 }
 
 .vp-table .is-right {
   text-align: right;
+}
+
+.vp-sort-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.vp-sort-trigger:hover,
+.vp-sort-trigger.is-active {
+  color: #ff7d29;
+}
+
+.vp-sort-idle {
+  color: #c0c4cc;
+}
+
+.vp-sort-trigger:hover .vp-sort-idle {
+  color: #ff7d29;
 }
 
 .vp-table .vp-goods-line {
@@ -406,6 +459,94 @@
 .vp-dt-confirm:disabled {
   background: #ffc9a3;
   cursor: not-allowed;
+}
+
+/* ===== 供应商可输入下拉框 ===== */
+.vp-combobox {
+  position: relative;
+  width: 100%;
+}
+
+.vp-combobox-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.vp-combobox-field .pt-input {
+  padding-right: 28px;
+}
+
+.vp-combobox-arrow {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: #909399;
+  cursor: pointer;
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.vp-combobox-arrow:hover {
+  color: #606266;
+}
+
+.vp-combobox-arrow.is-open {
+  transform: translateY(-50%) rotate(180deg);
+}
+
+.vp-combobox-panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 40;
+  max-height: 180px;
+  padding: 4px 0;
+  overflow-y: auto;
+  border: 1px solid #e4e7ed;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+}
+
+.vp-combobox-option {
+  display: block;
+  width: 100%;
+  padding: 7px 12px;
+  border: none;
+  background: transparent;
+  color: #303133;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.vp-combobox-option:hover {
+  background: #f5f7fa;
+}
+
+.vp-combobox-option.is-selected {
+  color: #ff7d29;
+  font-weight: 500;
+}
+
+.vp-combobox-empty {
+  padding: 7px 12px;
+  color: #909399;
+  font-size: 12px;
+  line-height: 20px;
 }
 
 /* ===== 导入校验弹窗 ===== */

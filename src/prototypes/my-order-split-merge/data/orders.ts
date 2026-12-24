@@ -168,10 +168,16 @@ export function appendProductPurchase(
   return updateList(orders);
 }
 
+export interface ProductSource {
+  platform: string;
+  url: string;
+}
+
 export interface Product {
   id: string;
   itemName: string;
   img: string;
+  sources: ProductSource[];
   purchases?: PurchaseRecord[];
   attrs: ProductAttr[];
   price: number;
@@ -461,6 +467,10 @@ export function pBrush(qty = 1, purchases?: PurchaseRecord[]): Product {
     id: 'p-brush',
     itemName: "Men's White Graphic Print Crew Neck T-Shirt with Short Sleeves",
     img: brushImg,
+    sources: [
+      { platform: '1688', url: 'https://detail.1688.com/offer/838582300239.html' },
+      { platform: '1688', url: 'https://detail.1688.com/offer/839104512766.html' },
+    ],
     purchases,
     attrs: [
       { label: '颜色', value: '白色' },
@@ -483,6 +493,7 @@ export function pTote(qty = 1, purchases?: PurchaseRecord[]): Product {
     id: 'p-tote',
     itemName: "Women's Black Large-Capacity Tote Bag with Long Shoulder Strap",
     img: toteImg,
+    sources: [{ platform: '1688', url: 'https://detail.1688.com/offer/789012345678.html' }],
     purchases,
     attrs: [
       { label: '颜色', value: '黑色' },
@@ -505,6 +516,10 @@ export function pChain(qty = 1, purchases?: PurchaseRecord[]): Product {
     id: 'p-chain',
     itemName: 'Ivory Soft Leather Underarm Bag with Circular Clasp',
     img: chainImg,
+    sources: [
+      { platform: '1688', url: 'https://detail.1688.com/offer/679012345678.html' },
+      { platform: '其他平台', url: 'https://item.taobao.com/item.htm?id=684120579321' },
+    ],
     purchases,
     attrs: [
       { label: '颜色', value: '象牙白' },
@@ -527,6 +542,7 @@ export function pClogs(qty = 1, purchases?: PurchaseRecord[]): Product {
     id: 'p-clogs',
     itemName: 'Khaki Closed-Toe Clogs with Buckle Strap and Non-Slip Sole',
     img: clogsImg,
+    sources: [{ platform: '1688', url: 'https://detail.1688.com/offer/821556703341.html' }],
     purchases,
     attrs: [
       { label: '颜色', value: '卡其' },
@@ -549,6 +565,10 @@ export function pBurgundy(qty = 1, purchases?: PurchaseRecord[]): Product {
     id: 'p-burgundy',
     itemName: "Women's Grey Two-Piece Set with Zip Front Top and Wide-Leg Pants",
     img: burgundyImg,
+    sources: [
+      { platform: '1688', url: 'https://detail.1688.com/offer/831204567890.html' },
+      { platform: '其他平台', url: 'https://item.taobao.com/item.htm?id=691205478866' },
+    ],
     purchases,
     attrs: [
       { label: '颜色', value: '灰色' },
@@ -571,6 +591,7 @@ function cloneProduct(p: Product, qty?: number, overrides?: Partial<Product>): P
   return {
     ...p,
     attrs: p.attrs.map((a) => ({ ...a })),
+    sources: p.sources.map((s) => ({ ...s })),
     quantity: nextQty,
     localPair: p.localPair.replace(/×\s*\d+$/, `× ${nextQty}`),
     ...overrides,

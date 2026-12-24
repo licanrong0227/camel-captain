@@ -1,12 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import '../virtual-purchase.css';
-import { Copy, Upload } from 'lucide-react';
+import { ChevronDown, ChevronUp, Copy, Info, Plus, Upload } from 'lucide-react';
 import { TopBar } from './TopBar';
 import { Select, type SelectOption } from './Select';
-import { Modal, Btn } from './Dialogs';
-import { VirtualEditDialog } from './VirtualPurchaseEditDialog';
+import { BatchSearchDialog, Modal, Btn } from './Dialogs';
+import { DateRange } from './DateRange';
+import { VirtualCreateDialog, VirtualEditDialog } from './VirtualPurchaseEditDialog';
 import { VirtualImportDialog } from './VirtualImportDialog';
-import { VIRTUAL_ORDERS, type VirtualPurchaseRow } from '../data/virtualOrders';
+import {
+  VIRTUAL_ORDERS,
+  nextVirtualCreatedAt,
+  sortVirtualRowsByCreatedAt,
+  type VirtualPurchaseRow,
+} from '../data/virtualOrders';
 
 type ToastType = 'success' | 'warning' | 'error' | 'info';
 
@@ -21,6 +27,55 @@ const PAGE_SIZE_OPTIONS: SelectOption[] = [
   { label: '20 条/页', value: 20 },
   { label: '50 条/页', value: 50 },
 ];
+
+const VIRTUAL_SEARCH_OPTIONS: SelectOption[] = [
+  { label: '采购单号', value: 'purchaseOrderNo' },
+  { label: '平台订单号', value: 'platformOrderNo' },
+  { label: '采购产品规格', value: 'productSpec' },
+  { label: '国内运单号', value: 'domesticTrackingNo' },
+];
+
+function parseSearchTerms(value: string): string[] {
+  return String(value || '')
+    .split(/[\r\n,]+/)
+    .map((item) => item.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+type SortField = 'purchaseTime' | 'createdAt';
+type SortOrder = 'desc' | 'asc';
+
+function inDateRange(value: string, range: string[]): boolean {
+  if (!range || (!range[0] && !range[1])) return true;
+  if (!value) return false;
+  const day = String(value).slice(0, 10);
+  const start = range[0] || '';
+  const end = range[1] || '';
+  if (start && day < start) return false;
+  if (end && day > end) return false;
+  return true;
+}
+
+function compareByTime(a: VirtualPurchaseRow, b: VirtualPurchaseRow, field: SortField, order: SortOrder): number {
+  const av = String(field === 'createdAt' ? a.createdAt : a.purchaseTime || '').trim();
+  const bv = String(field === 'createdAt' ? b.createdAt : b.purchaseTime || '').trim();
+  if (!av && !bv) return 0;
+  if (!av) return 1;
+  if (!bv) return -1;
+  const diff = av.localeCompare(bv);
+  return order === 'asc' ? diff : -diff;
+}
+
+function SortIcon({ active, order }: { active: boolean; order: SortOrder }) {
+  if (!active) {
+    return (
+      <svg className="vp-sort-idle" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+        <path d="M3.8 4.6L6 2.4l2.2 2.2M3.8 7.4L6 9.6l2.2-2.2" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  return order === 'desc' ? <ChevronDown size={12} /> : <ChevronUp size={12} />;
+}
 
 function Checkbox({
   checked,
@@ -94,14 +149,24 @@ function buildPagerItems(totalPages: number, currentPage: number): (number | str
 }
 
 export default function VirtualPurchasePage({ onNavigate }: { onNavigate: (title: string) => void }) {
-  const [rows, setRows] = useState<VirtualPurchaseRow[]>(() => VIRTUAL_ORDERS.map((row) => ({ ...row })));
+  const [rows, setRows] = useState<VirtualPurchaseRow[]>(() =>
+    sortVirtualRowsByCreatedAt(VIRTUAL_ORDERS.map((row) => ({ ...row }))),
+  );
   const [keyword, setKeyword] = useState('');
+  const [searchType, setSearchType] = useState('purchaseOrderNo');
+  const [batchOpen, setBatchOpen] = useState(false);
+  const [batchKey, setBatchKey] = useState(0);
+  const [purchaseTimeRange, setPurchaseTimeRange] = useState<string[]>([]);
+  const [createdTimeRange, setCreatedTimeRange] = useState<string[]>([]);
+  const [sortField, setSortField] = useState<SortField>('createdAt');
+  const [sortOrder, setSortOrder] = useState<SortOrder>('desc');
   const [pageIndex, setPageIndex] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [jumpText, setJumpText] = useState('');
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
 
   const [editingRow, setEditingRow] = useState<VirtualPurchaseRow | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [deleteState, setDeleteState] = useState<{ ids: number[]; label: string } | null>(null);
 
@@ -158,14 +223,17 @@ export default function VirtualPurchasePage({ onNavigate }: { onNavigate: (title
   );
 
   const filteredRows = useMemo(() => {
-    const term = keyword.trim().toLowerCase();
-    return rows.filter((row) => {
-      if (!term) return true;
-      return [row.purchaseOrderNo, row.platformOrderNo, row.productSpec].some((field) =>
-        String(field || '').toLowerCase().includes(term),
-      );
+    const terms = parseSearchTerms(keyword);
+    const matched = rows.filter((row) => {
+      if (!inDateRange(row.purchaseTime, purchaseTimeRange)) return false;
+      if (!inDateRange(row.createdAt, createdTimeRange)) return false;
+      if (!terms.length) return true;
+      const field = String((row as unknown as Record<string, unknown>)[searchType] || '').toLowerCase();
+      const fuzzy = terms.length === 1;
+      return terms.some((term) => (fuzzy ? field.includes(term) : field === term));
     });
-  }, [rows, keyword]);
+    return [...matched].sort((a, b) => compareByTime(a, b, sortField, sortOrder));
+  }, [rows, keyword, searchType, purchaseTimeRange, createdTimeRange, sortField, sortOrder]);
 
   const total = filteredRows.length;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -199,8 +267,23 @@ export default function VirtualPurchasePage({ onNavigate }: { onNavigate: (title
 
   const resetFilters = () => {
     setKeyword('');
+    setSearchType('purchaseOrderNo');
+    setPurchaseTimeRange([]);
+    setCreatedTimeRange([]);
+    setSortField('createdAt');
+    setSortOrder('desc');
     setPageIndex(1);
     setSelectedIds([]);
+  };
+
+  const toggleSort = (field: SortField) => {
+    if (field === sortField) {
+      setSortOrder((prev) => (prev === 'desc' ? 'asc' : 'desc'));
+    } else {
+      setSortField(field);
+      setSortOrder('desc');
+    }
+    setPageIndex(1);
   };
 
   const goPage = (page: number) => {
@@ -218,14 +301,31 @@ export default function VirtualPurchasePage({ onNavigate }: { onNavigate: (title
   const pagerItems = useMemo(() => buildPagerItems(totalPages, currentPage), [totalPages, currentPage]);
 
   const replaceRows = (nextRows: VirtualPurchaseRow[]) => {
-    setRows(nextRows);
+    setRows(sortVirtualRowsByCreatedAt(nextRows));
+    setSortField('createdAt');
+    setSortOrder('desc');
     setSelectedIds([]);
+    setPageIndex(1);
   };
 
   const submitEdit = (next: VirtualPurchaseRow) => {
     setRows((prev) => prev.map((row) => (row.id === next.id ? next : row)));
     setEditingRow(null);
     notify('success', '保存成功');
+  };
+
+  const submitCreate = (next: VirtualPurchaseRow) => {
+    setRows((prev) => {
+      const id = prev.reduce((max, row) => Math.max(max, row.id), 0) + 1;
+      const created = { ...next, id, createdAt: nextVirtualCreatedAt(prev) };
+      return sortVirtualRowsByCreatedAt([...prev, created]);
+    });
+    setCreateOpen(false);
+    setSortField('createdAt');
+    setSortOrder('desc');
+    setSelectedIds([]);
+    setPageIndex(1);
+    notify('success', '创建成功');
   };
 
   const confirmDelete = () => {
@@ -238,6 +338,7 @@ export default function VirtualPurchasePage({ onNavigate }: { onNavigate: (title
   };
 
   const selectedCount = selectedIds.length;
+  const searchPlaceholder = `请输入${VIRTUAL_SEARCH_OPTIONS.find((item) => item.value === searchType)?.label || '关键字'}`;
 
   return (
     <div className="hd-page pt-page">
@@ -248,46 +349,110 @@ export default function VirtualPurchasePage({ onNavigate }: { onNavigate: (title
           <span className="crumb-sep">/</span>
           <span className="crumb-link" onClick={() => onNavigate('采购单跟踪')}>采购管理</span>
           <span className="crumb-sep">/</span>
-          <span className="crumb-current">虚拟采购单</span>
+          <span className="crumb-current">补录采购单</span>
         </div>
 
         <div className="commodity-page logistics-page vp-page">
           <div className="products-card">
             <div className="logistics-body">
+              <div className="vp-purpose-bar" role="note">
+                <Info size={16} className="vp-purpose-bar__icon" aria-hidden="true" />
+                <span className="vp-purpose-bar__text">
+                  <strong>补录采购单</strong>
+                  用于记录客户通过其他平台或线下采购的采购信息；维护好后，可与系统采购单一起汇总采购成本，方便统一核算。
+                </span>
+              </div>
               <div className="page-query-form vp-query-form">
                 <div className="page-query-form__primary">
                   <div className="page-query-form__fields">
                     <div className="pt-query-item">
-                      <div className="pt-input-wrap" style={{ width: 400 }}>
-                        <input
-                          className="pt-input"
-                          placeholder="搜索采购单号 / 平台订单号 / 采购产品规格"
-                          aria-label="关键字搜索"
-                          value={keyword}
-                          onChange={(event) => {
-                            setKeyword(event.target.value);
+                      <div className="pt-search-group">
+                        <Select
+                          value={searchType}
+                          options={VIRTUAL_SEARCH_OPTIONS}
+                          width={130}
+                          onChange={(v) => {
+                            setSearchType(String(v));
                             setPageIndex(1);
                             setSelectedIds([]);
                           }}
                         />
-                        {keyword ? (
-                          <span
-                            className="pt-input-clear"
-                            role="button"
-                            title="清空"
-                            onClick={() => {
-                              setKeyword('');
+                        <div className="pt-input-wrap pt-search-input" style={{ width: 270 }}>
+                          <input
+                            className="pt-input"
+                            placeholder={searchPlaceholder}
+                            aria-label="关键字搜索"
+                            value={keyword}
+                            onChange={(event) => {
+                              setKeyword(event.target.value);
                               setPageIndex(1);
                               setSelectedIds([]);
                             }}
+                            onDoubleClick={() => {
+                              setBatchKey((k) => k + 1);
+                              setBatchOpen(true);
+                            }}
+                          />
+                          {keyword ? (
+                            <span
+                              className="pt-input-clear"
+                              role="button"
+                              title="清空"
+                              onClick={() => {
+                                setKeyword('');
+                                setPageIndex(1);
+                                setSelectedIds([]);
+                              }}
+                            >
+                              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+                                <circle cx="6" cy="6" r="6" fill="#c0c4cc" />
+                                <path d="M4 4l4 4M8 4l-4 4" stroke="#fff" strokeWidth="1.2" strokeLinecap="round" />
+                              </svg>
+                            </span>
+                          ) : null}
+                          <button
+                            type="button"
+                            className="pt-search-zoom"
+                            title="批量查找"
+                            aria-label="批量查找"
+                            onClick={() => {
+                              setBatchKey((k) => k + 1);
+                              setBatchOpen(true);
+                            }}
                           >
-                            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-                              <circle cx="6" cy="6" r="6" fill="#c0c4cc" />
-                              <path d="M4 4l4 4M8 4l-4 4" stroke="#fff" strokeWidth="1.2" strokeLinecap="round" />
+                            <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+                              <path d="M9.5 2.5H13.5V6.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+                              <path d="M13.5 2.5L9.2 6.8" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+                              <path d="M6.5 13.5H2.5V9.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+                              <path d="M2.5 13.5L6.8 9.2" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
                             </svg>
-                          </span>
-                        ) : null}
+                          </button>
+                        </div>
                       </div>
+                    </div>
+                    <div className="pt-query-item">
+                      <span className="pt-query-label">采购时间</span>
+                      <DateRange
+                        value={purchaseTimeRange}
+                        width={280}
+                        onChange={(range) => {
+                          setPurchaseTimeRange(range);
+                          setPageIndex(1);
+                          setSelectedIds([]);
+                        }}
+                      />
+                    </div>
+                    <div className="pt-query-item">
+                      <span className="pt-query-label">创建时间</span>
+                      <DateRange
+                        value={createdTimeRange}
+                        width={280}
+                        onChange={(range) => {
+                          setCreatedTimeRange(range);
+                          setPageIndex(1);
+                          setSelectedIds([]);
+                        }}
+                      />
                     </div>
                     <div className="pt-query-item">
                       <button type="button" className="pt-btn" onClick={resetFilters}>
@@ -300,9 +465,13 @@ export default function VirtualPurchasePage({ onNavigate }: { onNavigate: (title
                     </div>
                   </div>
                   <div className="page-query-form__actions">
+                    <button type="button" className="pt-btn" onClick={() => setCreateOpen(true)}>
+                      <Plus size={14} aria-hidden="true" />
+                      <span>手动创建</span>
+                    </button>
                     <button type="button" className="pt-btn pt-btn--primary" onClick={() => setImportOpen(true)}>
                       <Upload size={14} aria-hidden="true" />
-                      <span>导入虚拟采购单</span>
+                      <span>导入补录采购单</span>
                     </button>
                   </div>
                 </div>
@@ -313,17 +482,21 @@ export default function VirtualPurchasePage({ onNavigate }: { onNavigate: (title
                   <table className="pt-table vp-table">
                     <colgroup>
                       <col style={{ width: 46 }} />
-                      <col style={{ width: 170 }} />
-                      <col style={{ width: 165 }} />
-                      <col style={{ width: 200 }} />
+                      <col style={{ width: 150 }} />
+                      <col style={{ width: 145 }} />
+                      <col style={{ width: 140 }} />
+                      <col style={{ width: 130 }} />
                       <col style={{ width: 86 }} />
-                      <col style={{ width: 225 }} />
+                      <col style={{ width: 190 }} />
                       <col style={{ width: 76 }} />
                       <col style={{ width: 108 }} />
                       <col style={{ width: 108 }} />
+                      <col style={{ width: 108 }} />
+                      <col style={{ width: 166 }} />
+                      <col style={{ width: 135 }} />
                       <col style={{ width: 140 }} />
+                      <col style={{ width: 180 }} />
                       <col style={{ width: 150 }} />
-                      <col />
                       <col style={{ width: 92 }} />
                     </colgroup>
                     <thead>
@@ -337,15 +510,39 @@ export default function VirtualPurchasePage({ onNavigate }: { onNavigate: (title
                         </th>
                         <th>采购单号</th>
                         <th>平台订单号</th>
-                        <th>平台产品信息</th>
+                        <th>线上产品编码</th>
+                        <th>SKU规格型号</th>
                         <th>采购渠道</th>
                         <th>采购货品信息</th>
                         <th className="is-right">采购数量</th>
                         <th className="is-right">采购总额（RMB）</th>
+                        <th className="is-right">商品成本（RMB）</th>
                         <th className="is-right">采购运费（RMB）</th>
+                        <th>国内运单号</th>
                         <th>供应商名称</th>
-                        <th>采购时间</th>
+                        <th>
+                          <button
+                            type="button"
+                            className={`vp-sort-trigger${sortField === 'purchaseTime' ? ' is-active' : ''}`}
+                            onClick={() => toggleSort('purchaseTime')}
+                            aria-label="按采购时间排序"
+                          >
+                            <span>采购时间</span>
+                            <SortIcon active={sortField === 'purchaseTime'} order={sortOrder} />
+                          </button>
+                        </th>
                         <th>备注</th>
+                        <th>
+                          <button
+                            type="button"
+                            className={`vp-sort-trigger${sortField === 'createdAt' ? ' is-active' : ''}`}
+                            onClick={() => toggleSort('createdAt')}
+                            aria-label="按创建时间排序"
+                          >
+                            <span>创建时间</span>
+                            <SortIcon active={sortField === 'createdAt'} order={sortOrder} />
+                          </button>
+                        </th>
                         <th className="vp-op-cell is-center">操作</th>
                       </tr>
                     </thead>
@@ -402,8 +599,29 @@ export default function VirtualPurchasePage({ onNavigate }: { onNavigate: (title
                               </span>
                             </td>
                             <td>
-                              <div className="vp-goods-line">在线产品编码：<b>{row.productCode || '-'}</b></div>
-                              <div className="vp-goods-line">SKU规格型号：<b>{row.skuCode || '-'}</b></div>
+                              <span
+                                className={`pt-copy-pill${row.productCode ? '' : ' is-empty'}`}
+                                role="button"
+                                tabIndex={row.productCode ? 0 : -1}
+                                title={row.productCode ? '点击复制' : undefined}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  copyValue(row.productCode);
+                                }}
+                                onKeyDown={(event) => {
+                                  if (row.productCode && (event.key === 'Enter' || event.key === ' ')) {
+                                    event.preventDefault();
+                                    event.stopPropagation();
+                                    copyValue(row.productCode);
+                                  }
+                                }}
+                              >
+                                <span className="pt-copy-pill__text">{row.productCode || '-'}</span>
+                                {row.productCode ? <Copy size={11} className="pt-copy-pill__icon" aria-hidden="true" /> : null}
+                              </span>
+                            </td>
+                            <td>
+                              <div className="vp-goods-line">{row.skuCode || '-'}</div>
                             </td>
                             <td>{row.platformName || '-'}</td>
                             <td>
@@ -413,10 +631,34 @@ export default function VirtualPurchasePage({ onNavigate }: { onNavigate: (title
                             </td>
                             <td className="is-right">{row.purchaseQty || '-'}</td>
                             <td className="is-right">{row.totalAmount || '-'}</td>
+                            <td className="is-right">{row.goodsCost || '-'}</td>
                             <td className="is-right">{row.shippingFee || '-'}</td>
+                            <td>
+                              <span
+                                className={`pt-copy-pill${row.domesticTrackingNo ? '' : ' is-empty'}`}
+                                role="button"
+                                tabIndex={row.domesticTrackingNo ? 0 : -1}
+                                title={row.domesticTrackingNo ? '点击复制' : undefined}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  copyValue(row.domesticTrackingNo);
+                                }}
+                                onKeyDown={(event) => {
+                                  if (row.domesticTrackingNo && (event.key === 'Enter' || event.key === ' ')) {
+                                    event.preventDefault();
+                                    event.stopPropagation();
+                                    copyValue(row.domesticTrackingNo);
+                                  }
+                                }}
+                              >
+                                <span className="pt-copy-pill__text">{row.domesticTrackingNo || '-'}</span>
+                                {row.domesticTrackingNo ? <Copy size={11} className="pt-copy-pill__icon" aria-hidden="true" /> : null}
+                              </span>
+                            </td>
                             <td>{row.supplierName || '-'}</td>
                             <td>{row.purchaseTime || '-'}</td>
                             <td>{row.remark || '-'}</td>
+                            <td>{row.createdAt || '-'}</td>
                             <td className="vp-op-cell is-center" onClick={(event) => event.stopPropagation()}>
                               <button type="button" className="vp-link-btn" onClick={() => setEditingRow(row)}>
                                 编辑
@@ -435,8 +677,8 @@ export default function VirtualPurchasePage({ onNavigate }: { onNavigate: (title
                       })}
                       {pageRows.length === 0 ? (
                         <tr className="pt-empty-row">
-                          <td colSpan={13}>
-                            <div className="pt-empty">暂无虚拟采购单</div>
+                          <td colSpan={17}>
+                            <div className="pt-empty">暂无补录采购单</div>
                           </td>
                         </tr>
                       ) : null}
@@ -542,6 +784,14 @@ export default function VirtualPurchasePage({ onNavigate }: { onNavigate: (title
         />
       ) : null}
 
+      {createOpen ? (
+        <VirtualCreateDialog
+          allRows={rows}
+          onClose={() => setCreateOpen(false)}
+          onSubmit={submitCreate}
+        />
+      ) : null}
+
       {importOpen ? (
         <VirtualImportDialog
           existingRows={rows}
@@ -553,7 +803,7 @@ export default function VirtualPurchasePage({ onNavigate }: { onNavigate: (title
 
       {deleteState ? (
         <Modal
-          title={deleteState.ids.length > 1 ? '批量删除虚拟采购单' : '删除虚拟采购单'}
+          title={deleteState.ids.length > 1 ? '批量删除补录采购单' : '删除补录采购单'}
           width={440}
           top="24vh"
           className="pt-row-delete-modal"
@@ -567,10 +817,32 @@ export default function VirtualPurchasePage({ onNavigate }: { onNavigate: (title
         >
           <div className="pt-row-delete-tip">
             {deleteState.ids.length > 1
-              ? `确定要删除已选的 ${deleteState.ids.length} 条虚拟采购单吗？删除后不可恢复。`
-              : `确定要删除虚拟采购单「${deleteState.label}」吗？删除后不可恢复。`}
+              ? `确定要删除已选的 ${deleteState.ids.length} 条补录采购单吗？删除后不可恢复。`
+              : `确定要删除补录采购单「${deleteState.label}」吗？删除后不可恢复。`}
           </div>
         </Modal>
+      ) : null}
+
+      {batchOpen ? (
+        <BatchSearchDialog
+          key={batchKey}
+          searchTypeOptions={VIRTUAL_SEARCH_OPTIONS}
+          initialType={searchType}
+          onCancel={() => setBatchOpen(false)}
+          onConfirm={(payload) => {
+            setBatchOpen(false);
+            const normalized = String(payload.searchValue || '')
+              .split(/[\r\n,]+/)
+              .map((item) => item.trim())
+              .filter(Boolean)
+              .join(',');
+            if (!normalized) return;
+            setSearchType(payload.searchType || 'purchaseOrderNo');
+            setKeyword(normalized);
+            setPageIndex(1);
+            setSelectedIds([]);
+          }}
+        />
       ) : null}
 
       {toast ? (

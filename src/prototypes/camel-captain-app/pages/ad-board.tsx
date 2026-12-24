@@ -78,8 +78,8 @@ const SORT_OPTIONS: Record<AdViewKey, Array<{ key: string; label: string }>> = {
   ],
   item: [
     { key: 'cost', label: '广告消耗' },
-    { key: 'gmv', label: '广告 GMV' },
-    { key: 'productGmv', label: '商品 GMV' },
+    { key: 'gmv', label: '广告归因整单 GMV' },
+    { key: 'storeGmv', label: '整店 GMV' },
     { key: 'adRatio', label: '广告 GMV 占比' },
     { key: 'roas', label: '投产比' },
   ],
@@ -416,7 +416,10 @@ export function AdBoardPage({
     }
   }, [dialogRequest]);
 
-  const itemRows = useMemo(() => buildItemRows(adsOf(viewFilters.item.adType)), [adRows, viewFilters.item.adType]);
+  const itemRows = useMemo(() => {
+    const gmvByStore = new Map(storeRows.map((row) => [row.storeId, row.storeGmv]));
+    return buildItemRows(adsOf(viewFilters.item.adType), gmvByStore);
+  }, [adRows, viewFilters.item.adType, storeRows]);
   const planRows = useMemo(() => buildPlanRows(adsOf(viewFilters.plan.adType)), [adRows, viewFilters.plan.adType]);
   const wordRows = useMemo(() => buildWordRows(ordersOf(viewFilters.word.adType)), [orderRows, viewFilters.word.adType]);
 

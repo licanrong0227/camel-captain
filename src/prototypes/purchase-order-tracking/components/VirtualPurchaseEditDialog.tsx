@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal, Btn, filterAmountInput } from './Dialogs';
+import { SYSTEM_SUPPLIERS } from './purchasePlatforms';
 import { validateAmountText, validateQtyText } from './virtualPurchaseTemplate';
 import { virtualRowKey, type VirtualPurchaseRow } from '../data/virtualOrders';
 
@@ -199,16 +200,116 @@ function VirtualDateTimePicker({
   );
 }
 
+function SupplierCombobox({
+  value,
+  onChange,
+  ariaLabel,
+  error,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  ariaLabel: string;
+  error?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [typing, setTyping] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const handleDown = (event: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', handleDown);
+    return () => document.removeEventListener('mousedown', handleDown);
+  }, [open]);
+
+  const term = value.trim().toLowerCase();
+  const options = typing && term
+    ? SYSTEM_SUPPLIERS.filter((supplier) => supplier.toLowerCase().includes(term))
+    : SYSTEM_SUPPLIERS;
+
+  return (
+    <div className="vp-combobox" ref={rootRef}>
+      <div className="vp-combobox-field">
+        <input
+          className={`pt-input${error ? ' is-error' : ''}`}
+          placeholder="请选择或输入供应商名称"
+          aria-label={ariaLabel}
+          role="combobox"
+          aria-expanded={open}
+          aria-autocomplete="list"
+          value={value}
+          onFocus={() => {
+            setTyping(false);
+            setOpen(true);
+          }}
+          onChange={(event) => {
+            setTyping(true);
+            setOpen(true);
+            onChange(event.target.value);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') setOpen(false);
+          }}
+        />
+        <button
+          type="button"
+          className={`vp-combobox-arrow${open ? ' is-open' : ''}`}
+          aria-label="展开供应商列表"
+          tabIndex={-1}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            setTyping(false);
+            setOpen((prev) => !prev);
+          }}
+        >
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+            <path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+      </div>
+      {open ? (
+        <div className="vp-combobox-panel" role="listbox" aria-label="系统供应商">
+          {options.length > 0 ? (
+            options.map((supplier) => (
+              <button
+                type="button"
+                key={supplier}
+                role="option"
+                aria-selected={supplier === value}
+                className={`vp-combobox-option${supplier === value ? ' is-selected' : ''}`}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  onChange(supplier);
+                  setTyping(false);
+                  setOpen(false);
+                }}
+              >
+                {supplier}
+              </button>
+            ))
+          ) : (
+            <div className="vp-combobox-empty">无匹配供应商，可直接输入</div>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 type FieldKey =
   | 'purchaseOrderNo'
   | 'platformOrderNo'
-  | 'platformName'
   | 'productCode'
   | 'skuCode'
+  | 'platformName'
   | 'productSpec'
   | 'purchaseQty'
   | 'totalAmount'
+  | 'goodsCost'
   | 'shippingFee'
+  | 'domesticTrackingNo'
   | 'supplierName'
   | 'purchaseAccount'
   | 'purchaseTime'
@@ -216,18 +317,42 @@ type FieldKey =
 
 type FormErrors = Partial<Record<FieldKey, string>>;
 
-export function VirtualEditDialog({
-  row,
+const EMPTY_VIRTUAL_ROW: VirtualPurchaseRow = {
+  id: 0,
+  purchaseOrderNo: '',
+  platformOrderNo: '',
+  platformName: '',
+  productCode: '',
+  skuCode: '',
+  productSpec: '',
+  purchaseQty: '',
+  totalAmount: '',
+  goodsCost: '',
+  shippingFee: '',
+  supplierName: '',
+  purchaseAccount: '',
+  domesticTrackingNo: '',
+  purchaseTime: '',
+  createdAt: '',
+  remark: '',
+};
+
+function VirtualFormDialog({
+  title,
+  initialRow,
+  editingId,
   allRows,
   onClose,
   onSubmit,
 }: {
-  row: VirtualPurchaseRow;
+  title: string;
+  initialRow: VirtualPurchaseRow;
+  editingId: number | null;
   allRows: VirtualPurchaseRow[];
   onClose: () => void;
   onSubmit: (next: VirtualPurchaseRow) => void;
 }) {
-  const [form, setForm] = useState<VirtualPurchaseRow>({ ...row });
+  const [form, setForm] = useState<VirtualPurchaseRow>({ ...initialRow });
   const [errors, setErrors] = useState<FormErrors>({});
 
   const patch = (key: FieldKey, value: string) => {
@@ -243,20 +368,26 @@ export function VirtualEditDialog({
   const save = () => {
     const nextErrors: FormErrors = {};
     if (!form.purchaseOrderNo.trim()) nextErrors.purchaseOrderNo = '请输入采购单号';
-    if (!form.platformOrderNo.trim()) nextErrors.platformOrderNo = '请输入平台订单号';
     if (!form.platformName.trim()) nextErrors.platformName = '请输入采购渠道';
     if (!form.productSpec.trim()) nextErrors.productSpec = '请输入采购产品规格';
     const qtyError = validateQtyText(form.purchaseQty, true);
     if (qtyError) nextErrors.purchaseQty = qtyError === '必填项，不能为空' ? '请输入采购数量' : qtyError;
     const totalError = validateAmountText(form.totalAmount, true);
     if (totalError) nextErrors.totalAmount = totalError === '必填项，不能为空' ? '请输入采购总额' : totalError;
+    const goodsCostError = validateAmountText(form.goodsCost, false);
+    if (goodsCostError) nextErrors.goodsCost = goodsCostError;
     const shippingError = validateAmountText(form.shippingFee, false);
     if (shippingError) nextErrors.shippingFee = shippingError;
 
-    if (!nextErrors.purchaseOrderNo) {
+    if (!nextErrors.purchaseOrderNo && !nextErrors.productSpec) {
       const key = virtualRowKey(form);
-      const duplicated = allRows.some((item) => item.id !== row.id && virtualRowKey(item) === key);
-      if (duplicated) nextErrors.purchaseOrderNo = '采购单号已存在';
+      const duplicated = allRows.some((item) => item.id !== editingId && virtualRowKey(item) === key);
+      if (duplicated) {
+        const hasPlatformInfo = Boolean(
+          form.platformOrderNo.trim() || form.productCode.trim() || form.skuCode.trim(),
+        );
+        nextErrors[hasPlatformInfo ? 'purchaseOrderNo' : 'productSpec'] = '与已有补录采购单数据重复';
+      }
     }
 
     setErrors(nextErrors);
@@ -272,7 +403,9 @@ export function VirtualEditDialog({
       productSpec: form.productSpec.trim(),
       purchaseQty: form.purchaseQty.trim(),
       totalAmount: form.totalAmount.trim(),
+      goodsCost: form.goodsCost.trim(),
       shippingFee: form.shippingFee.trim(),
+      domesticTrackingNo: (form.domesticTrackingNo || '').trim(),
       supplierName: form.supplierName.trim(),
       purchaseAccount: form.purchaseAccount.trim(),
       purchaseTime: form.purchaseTime.trim(),
@@ -283,7 +416,7 @@ export function VirtualEditDialog({
   const renderInput = (
     key: FieldKey,
     label: string,
-    options?: { required?: boolean; placeholder?: string; amount?: boolean; qty?: boolean; wide?: boolean; textarea?: boolean; datetime?: boolean },
+    options?: { required?: boolean; placeholder?: string; amount?: boolean; qty?: boolean; wide?: boolean; textarea?: boolean; datetime?: boolean; supplier?: boolean },
   ) => {
     const required = Boolean(options?.required);
     const placeholder = options?.placeholder || '请输入';
@@ -306,6 +439,13 @@ export function VirtualEditDialog({
             />
           ) : options?.datetime ? (
             <VirtualDateTimePicker
+              value={form[key]}
+              ariaLabel={label}
+              error={Boolean(errors[key])}
+              onChange={(next) => patch(key, next)}
+            />
+          ) : options?.supplier ? (
+            <SupplierCombobox
               value={form[key]}
               ariaLabel={label}
               error={Boolean(errors[key])}
@@ -345,7 +485,7 @@ export function VirtualEditDialog({
 
   return (
     <Modal
-      title="编辑虚拟采购单"
+      title={title}
       width={820}
       top="10vh"
       className="vp-edit-modal"
@@ -359,16 +499,64 @@ export function VirtualEditDialog({
     >
       <div className="vp-form-grid">
         {renderInput('purchaseOrderNo', '采购单号', { required: true })}
-        {renderInput('platformOrderNo', '平台订单号', { required: true })}
+        {renderInput('platformOrderNo', '平台订单号')}
+        {renderInput('productCode', '线上产品编码')}
+        {renderInput('skuCode', 'SKU规格型号')}
         {renderInput('platformName', '采购渠道', { required: true })}
         {renderInput('productSpec', '采购产品规格', { required: true })}
         {renderInput('purchaseQty', '采购数量', { required: true, qty: true })}
         {renderInput('totalAmount', '采购总额', { required: true, amount: true })}
+        {renderInput('goodsCost', '商品成本', { amount: true })}
         {renderInput('shippingFee', '采购运费', { amount: true })}
-        {renderInput('supplierName', '供应商名称')}
+        {renderInput('domesticTrackingNo', '国内运单号')}
+        {renderInput('supplierName', '供应商名称', { supplier: true })}
         {renderInput('purchaseTime', '采购时间', { datetime: true })}
         {renderInput('remark', '备注', { textarea: true })}
       </div>
     </Modal>
+  );
+}
+
+export function VirtualEditDialog({
+  row,
+  allRows,
+  onClose,
+  onSubmit,
+}: {
+  row: VirtualPurchaseRow;
+  allRows: VirtualPurchaseRow[];
+  onClose: () => void;
+  onSubmit: (next: VirtualPurchaseRow) => void;
+}) {
+  return (
+    <VirtualFormDialog
+      title="编辑补录采购单"
+      initialRow={row}
+      editingId={row.id}
+      allRows={allRows}
+      onClose={onClose}
+      onSubmit={onSubmit}
+    />
+  );
+}
+
+export function VirtualCreateDialog({
+  allRows,
+  onClose,
+  onSubmit,
+}: {
+  allRows: VirtualPurchaseRow[];
+  onClose: () => void;
+  onSubmit: (next: VirtualPurchaseRow) => void;
+}) {
+  return (
+    <VirtualFormDialog
+      title="手动创建补录采购单"
+      initialRow={EMPTY_VIRTUAL_ROW}
+      editingId={null}
+      allRows={allRows}
+      onClose={onClose}
+      onSubmit={onSubmit}
+    />
   );
 }

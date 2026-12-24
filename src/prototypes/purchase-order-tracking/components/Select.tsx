@@ -36,6 +36,7 @@ export function Select({
   onChange,
 }: SelectProps) {
   const [open, setOpen] = useState(false);
+  const [dropUp, setDropUp] = useState(false);
   const [keyword, setKeyword] = useState('');
   const rootRef = useRef<HTMLDivElement | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
@@ -87,11 +88,21 @@ export function Select({
     onChange(multiple ? [] : '');
   };
 
+  const toggleOpen = () => {
+    if (disabled) return;
+    if (!open && rootRef.current) {
+      const rect = rootRef.current.getBoundingClientRect();
+      const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
+      setDropUp(rect.top + rect.height / 2 > viewportHeight / 2);
+    }
+    setOpen((v) => !v);
+  };
+
   return (
     <div className="pt-select" ref={rootRef} style={{ width }}>
       <div
         className={`pt-select-box${open ? ' is-open' : ''}${disabled ? ' is-disabled' : ''}`}
-        onClick={() => !disabled && setOpen((v) => !v)}
+        onClick={toggleOpen}
         role="combobox"
         aria-expanded={open}
       >
@@ -141,7 +152,7 @@ export function Select({
         </span>
       </div>
       {open ? (
-        <div className="pt-select-dropdown">
+        <div className={`pt-select-dropdown${dropUp ? ' is-up' : ''}`}>
           {filterable ? (
             <div className="pt-select-search">
               <input

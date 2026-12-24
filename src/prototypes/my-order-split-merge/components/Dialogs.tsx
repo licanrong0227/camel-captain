@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link2, MapPin, PackageOpen, Truck, X } from 'lucide-react';
 import type { Order, OrderRowRef, Product, PurchaseRecord } from '../data/orders';
 import { cny, money, DEFAULT_PROVIDER, createPurchaseRecord, isCountedPurchase, summarizePurchase } from '../data/orders';
@@ -928,5 +928,128 @@ export function PurchaseInfoDialog({
         </div>
       ) : null}
     </>
+  );
+}
+
+/* ---------- 导入货源 ---------- */
+const SOURCE_TEMPLATE_URL = new URL('../assets/source_import.xlsx', import.meta.url).href;
+
+
+export function ImportSourceDialog({
+  open,
+  onClose,
+  onImported,
+  notify,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onImported: () => void;
+  notify: (type: 'warning' | 'error' | 'success', text: string) => void;
+}) {
+  const [file, setFile] = useState<File | null>(null);
+  const [loading, setLoading] = useState(false);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setFile(null);
+      setLoading(false);
+    }
+  }, [open]);
+
+  useEffect(
+    () => () => {
+      if (timerRef.current) window.clearTimeout(timerRef.current);
+    },
+    [],
+  );
+
+  if (!open) return null;
+
+  const submit = () => {
+    if (loading) return;
+    if (!file) {
+      notify('warning', '请选择Excel文件');
+      return;
+    }
+    setLoading(true);
+    timerRef.current = window.setTimeout(() => {
+      setLoading(false);
+      notify('success', '导入成功');
+      onImported();
+    }, 700);
+  };
+
+  return (
+    <div className="mo-overlay" onMouseDown={loading ? undefined : onClose}>
+      <div
+        className="mo-dialog mo-import-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label="导入货源"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <div className="mo-dialog-head">
+          <span className="mo-dialog-title">导入货源</span>
+          <button type="button" className="mo-dialog-close" aria-label="关闭" onClick={onClose} disabled={loading}>
+            <X size={18} />
+          </button>
+        </div>
+        <div className="mo-dialog-body">
+          <div className="mo-import-panel">
+            <div className="mo-import-excel-icon" aria-hidden="true">
+              <svg width="58" height="68" viewBox="0 0 58 68" fill="none">
+                <path d="M8 4h28l14 14v42a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4z" fill="#fff" stroke="#e4e7ed" strokeWidth="1.5" />
+                <path d="M36 4v10a4 4 0 0 0 4 4h10" fill="#f5f7fa" stroke="#e4e7ed" strokeWidth="1.5" />
+                <rect x="10" y="28" width="28" height="22" rx="5" fill="#fff" stroke="#d9f0dd" strokeWidth="1.5" />
+                <line x1="18" y1="44" x2="30" y2="44" stroke="#e4e7ed" strokeWidth="1.5" strokeLinecap="round" />
+                <line x1="18" y1="39" x2="30" y2="39" stroke="#e4e7ed" strokeWidth="1.5" strokeLinecap="round" />
+                <rect x="4" y="24" width="24" height="24" rx="5" fill="#3fbf5f" />
+                <path d="M10 30l12 12M22 30L10 42" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" />
+              </svg>
+            </div>
+            <div className="mo-import-upload">
+              <button
+                type="button"
+                className="mo-btn mo-btn--primary mo-import-select-btn"
+                onClick={() => inputRef.current && inputRef.current.click()}
+              >
+                选择Excel文件
+              </button>
+              <input
+                ref={inputRef}
+                type="file"
+                accept=".xls,.xlsx"
+                className="mo-hidden-file"
+                onChange={(event) => {
+                  const picked = event.target.files && event.target.files[0];
+                  if (picked) setFile(picked);
+                  event.target.value = '';
+                }}
+              />
+            </div>
+            {file ? <span className="mo-import-filename">{file.name}</span> : null}
+            <a
+              className="mo-btn-template"
+              href={SOURCE_TEMPLATE_URL}
+              download="source_import.xlsx"
+            >
+              下载模板
+            </a>
+          </div>
+        </div>
+        <div className="mo-dialog-foot">
+          <div className="mo-dialog-actions mo-dialog-actions--right">
+            <button type="button" className="mo-btn" onClick={onClose} disabled={loading}>
+              取消
+            </button>
+            <button type="button" className="mo-btn mo-btn--primary" onClick={submit} disabled={loading}>
+              {loading ? '导入中…' : '确定'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }

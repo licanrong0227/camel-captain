@@ -4,11 +4,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, CircleAlert, Copy, ImageOff, Pencil, X } from 'lucide-react';
 import './style.css';
-import { AnnotationViewer, type AnnotationSourceDocument } from '@axhub/annotation';
+import { AnnotationViewer, useProtoDevState, type AnnotationSourceDocument } from '@axhub/annotation';
 import annotationSourceDocument from './annotation-source.json';
 import { TopBar } from './components/TopBar';
 import AddressPage from './components/AddressPage';
 import VirtualPurchasePage from './components/VirtualPurchasePage';
+import ReportPage from './components/ReportPage';
 import { Select, type SelectOption } from './components/Select';
 import { DateRange } from './components/DateRange';
 import {
@@ -16,13 +17,15 @@ import {
   ImportDialog,
   TraceDialog,
   BatchSearchDialog,
-  ExportDialog,
   VoidDialog,
   type EditDialogData,
   type EditLog,
   type EditSubmitPayload,
   type TraceStep,
 } from './components/Dialogs';
+import UnifiedExportDialog from '../common/UnifiedExportDialog';
+import { EXPORT_PAGE_KEYS, type ExportSourcePage } from '../common/unified-export-data';
+import ExportCreatedDialog from '../common/ExportCreatedDialog';
 import { downloadCostTemplate } from './components/costTemplate';
 import { PURCHASE_ACCOUNTS, PURCHASE_PLATFORMS } from './components/purchasePlatforms';
 import { defineHashPageRoute, useHashPage } from '../../common/useHashPage';
@@ -31,8 +34,9 @@ import ordersJson from './data/orders.json';
 const ROUTE = defineHashPageRoute(
   [
     { id: 'purchase-order-tracking', title: '采购单跟踪' },
-    { id: 'virtual-purchase-orders', title: '虚拟采购单' },
+    { id: 'virtual-purchase-orders', title: '补录采购单' },
     { id: 'shipping-address-management', title: '收货地址管理' },
+    { id: 'purchase-report', title: '采购报表' },
   ],
   { defaultPageId: 'purchase-order-tracking' },
 );
@@ -46,6 +50,12 @@ interface ToastState {
 }
 
 const PRODUCT_SOURCES = PURCHASE_PLATFORMS;
+
+function resolveExportSourcePage(value: unknown): ExportSourcePage {
+  return typeof value === 'string' && (EXPORT_PAGE_KEYS as string[]).includes(value)
+    ? (value as ExportSourcePage)
+    : 'procurement-logistics';
+}
 
 
 const ORDER_STATUS_LIST: { label: string; value: number; statusClass: string }[] = [
@@ -162,8 +172,36 @@ function createDefaultParams(): QueryParams {
   return params;
 }
 
+const PURCHASE_STATUS_BY_TEXT: Record<string, number[]> = {
+  待确认: [1],
+  待发货: [2, 3],
+  运输中: [4, 5],
+  已签收待入库: [5, 6],
+  已入库: [7],
+  已出库: [8],
+  已驳回: [11, 12, 13],
+  已作废: [9, 10],
+};
+
 function cloneRows(): Row[] {
-  return JSON.parse(JSON.stringify((ordersJson as any).rows || []));
+  const rows: Row[] = JSON.parse(JSON.stringify((ordersJson as any).rows || []));
+  const counters: Record<string, number> = {};
+  rows.forEach((row: Row) => {
+    const po = row.purchaseOrder || {};
+    if (po.platformCode === 'offline' || po.platformName === '线下采购') {
+      row.purchaseStatus = undefined;
+      row.purchaseStatusText = '';
+      return;
+    }
+    const text = String(row.statusText || '').trim();
+    const candidates = PURCHASE_STATUS_BY_TEXT[text] || [8];
+    const index = counters[text] || 0;
+    counters[text] = index + 1;
+    const status = candidates[index % candidates.length];
+    row.purchaseStatus = status;
+    row.purchaseStatusText = PURCHASE_STATUS_LIST.find((item) => item.value === status)?.label || '';
+  });
+  return rows;
 }
 
 /* ---------- 时间与字段辅助 ---------- */
@@ -291,6 +329,28 @@ function purchaseStatusTagTone(statusText: string): string {
     已作废: 'gray',
   };
   return map[statusText] || 'gray';
+}
+
+const PURCHASE_STATUS_TONE: Record<number, string> = {
+  1: 'warn',
+  2: 'orange',
+  3: 'orange',
+  4: 'blue',
+  5: 'blue',
+  6: 'success',
+  7: 'success',
+  8: 'success',
+  9: 'gray',
+  10: 'gray',
+  11: 'warn',
+  12: 'danger',
+  13: 'gray',
+};
+
+function purchaseOrderStatusInfo(row: Row): { label: string; tone: string } {
+  const found = PURCHASE_STATUS_LIST.find((item) => String(item.value) === String(row.purchaseStatus));
+  if (!found) return { label: '-', tone: 'gray' };
+  return { label: found.label, tone: PURCHASE_STATUS_TONE[found.value] || 'gray' };
 }
 
 function platformStatusTagTone(cls: string): string {
@@ -447,9 +507,39 @@ const TAB_PATH_OTHER_STROKE =
 export default function PurchaseOrderTrackingPage() {
   const { page, setPage } = useHashPage(ROUTE);
 
+  // 标注运行时 1.0.19 的 :host 重置会把标注层压到弹窗遮罩下方，这里在宿主 shadowRoot 内补规则把标注层抬高
+  useEffect(() => {
+    const ensureAnnotationLayer = () => {
+      const host = document.getElementById('__axhub_annotation_host__');
+      const root = host?.shadowRoot;
+      if (!root || root.getElementById('annotation-host-layer-fix')) return false;
+      const style = document.createElement('style');
+      style.id = 'annotation-host-layer-fix';
+      style.textContent =
+        ':host { all: initial !important; display: block !important; position: fixed !important; inset: 0 !important; z-index: 2147483647 !important; pointer-events: none !important; }';
+      root.appendChild(style);
+      return true;
+    };
+    if (!ensureAnnotationLayer()) {
+      const timer = window.setInterval(() => {
+        if (ensureAnnotationLayer()) window.clearInterval(timer);
+      }, 200);
+      const observer = new MutationObserver(() => {
+        ensureAnnotationLayer();
+      });
+      observer.observe(document.documentElement, { childList: true });
+      return () => {
+        window.clearInterval(timer);
+        observer.disconnect();
+      };
+    }
+    return undefined;
+  }, []);
+
   const handleNavigate = (title: string) => {
     if (title === '收货地址管理') setPage('shipping-address-management');
-    else if (title === '虚拟采购单') setPage('virtual-purchase-orders');
+    else if (title === '补录采购单') setPage('virtual-purchase-orders');
+    else if (title === '采购报表') setPage('purchase-report');
     else if (title === '采购单跟踪') setPage('purchase-order-tracking');
   };
 
@@ -459,6 +549,8 @@ export default function PurchaseOrderTrackingPage() {
         <AddressPage onNavigate={handleNavigate} />
       ) : page === 'virtual-purchase-orders' ? (
         <VirtualPurchasePage onNavigate={handleNavigate} />
+      ) : page === 'purchase-report' ? (
+        <ReportPage onNavigate={handleNavigate} />
       ) : (
         <TrackingPage onNavigate={handleNavigate} />
       )}
@@ -513,8 +605,10 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
   const [traceState, setTraceState] = useState<{ title: string; steps: TraceStep[]; loading: boolean } | null>(null);
   const [batchSearchOpen, setBatchSearchOpen] = useState(false);
   const [batchSearchKey, setBatchSearchKey] = useState(0);
+  const protoState = useProtoDevState<Record<string, unknown>>();
+  const exportSourcePage = resolveExportSourcePage(protoState.export_source_page);
   const [exportOpen, setExportOpen] = useState(false);
-  const [exportKey, setExportKey] = useState(0);
+  const [exportCreatedOpen, setExportCreatedOpen] = useState(false);
   const [voidState, setVoidState] = useState<{ key: number; ids: number[]; orderNo: string } | null>(null);
   const [previewSrc, setPreviewSrc] = useState<string | null>(null);
 
@@ -567,35 +661,6 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
     },
     [notify],
   );
-
-  // 标注运行时 1.0.19 的 :host 重置会把标注层压到弹窗遮罩下方，这里在宿主 shadowRoot 内补规则把标注层抬高
-  useEffect(() => {
-    const ensureAnnotationLayer = () => {
-      const host = document.getElementById('__axhub_annotation_host__');
-      const root = host?.shadowRoot;
-      if (!root || root.getElementById('annotation-host-layer-fix')) return false;
-      const style = document.createElement('style');
-      style.id = 'annotation-host-layer-fix';
-      style.textContent =
-        ':host { all: initial !important; display: block !important; position: fixed !important; inset: 0 !important; z-index: 2147483647 !important; pointer-events: none !important; }';
-      root.appendChild(style);
-      return true;
-    };
-    if (!ensureAnnotationLayer()) {
-      const timer = window.setInterval(() => {
-        if (ensureAnnotationLayer()) window.clearInterval(timer);
-      }, 200);
-      const observer = new MutationObserver(() => {
-        ensureAnnotationLayer();
-      });
-      observer.observe(document.documentElement, { childList: true });
-      return () => {
-        window.clearInterval(timer);
-        observer.disconnect();
-      };
-    }
-    return undefined;
-  }, []);
 
   /* ---------- 过滤 ---------- */
   const matchesNonStatus = useCallback(
@@ -987,6 +1052,9 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
       orderAmount: po.orderAmount === null || po.orderAmount === undefined ? '' : po.orderAmount,
       goodsCost: po.goodsCost === null || po.goodsCost === undefined ? '' : po.goodsCost,
       shippingFee: po.shippingFee === null || po.shippingFee === undefined ? '' : po.shippingFee,
+      refundAmount: po.refundAmount === null || po.refundAmount === undefined ? '' : po.refundAmount,
+      shippingRefund: po.shippingRefund === null || po.shippingRefund === undefined ? '' : po.shippingRefund,
+      adjustments: Array.isArray(po.adjustments) ? po.adjustments : undefined,
       shippingNo: po.shippingNo || '',
       remark: row.purchaseRemark || '',
       purchaseQty: row.purchaseQty === null || row.purchaseQty === undefined ? '' : row.purchaseQty,
@@ -1038,6 +1106,16 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
           content: `采购单出库 ${row.deliveryQty || row.purchaseQty || 0} 件`,
         });
       }
+      if (Array.isArray(po.adjustments) && po.adjustments.length) {
+        logs.push({
+          createdAt: po.updatedAt || new Date().toISOString(),
+          actionText: '修正金额',
+          operateName: operator,
+          content: po.adjustments
+            .map((item: any) => `${item.name || '未命名修正项'} ${item.mode === 'minus' ? '减' : '加'} ${item.value}`)
+            .join('；'),
+        });
+      }
       return logs.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     },
     [editRow, rows],
@@ -1065,6 +1143,10 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
             nextPo.orderAmount = payload.orderAmount;
             nextPo.goodsCost = payload.goodsCost;
             nextPo.shippingFee = payload.shippingFee;
+            nextPo.refundAmount = payload.refundAmount;
+            nextPo.shippingRefund = payload.shippingRefund;
+            nextPo.adjustments = payload.adjustments;
+            nextPo.updatedAt = new Date().toISOString();
             nextPo.shippingNo = payload.shippingNo;
           }
           const nextRow: Row = { ...row, purchaseOrder: nextPo, purchaseRemark: payload.remark };
@@ -1142,7 +1224,6 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
 
   /* ---------- 导出 ---------- */
   const handleExport = useCallback(() => {
-    setExportKey((k) => k + 1);
     setExportOpen(true);
   }, []);
 
@@ -1195,7 +1276,6 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
   const platformSelectOptions: SelectOption[] = PRODUCT_SOURCES.map((s) => ({ label: s.name, value: s.code }));
   const orderStatusSelectOptions: SelectOption[] = ORDER_STATUS_LIST.map((s) => ({ label: s.label, value: s.value }));
   const purchaseStatusSelectOptions: SelectOption[] = PURCHASE_STATUS_LIST.map((s) => ({ label: s.label, value: s.value }));
-  const shippingStatusOptions: SelectOption[] = BASE_STATUS_OPTIONS.map((s) => ({ label: s.label, value: s.status as number }));
   const accountSelectOptions: SelectOption[] = PURCHASE_ACCOUNTS.map((a) => ({ label: a.name, value: a.id }));
   const purchaseAccountSelectOptions: SelectOption[] = PURCHASE_ACCOUNTS.map((a) => ({ label: a.platformUserName, value: a.id }));
   const payStatusOptions: SelectOption[] = [
@@ -1312,13 +1392,12 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
                         />
                       </div>
                       <div className="pt-query-item">
-                        <div className="pt-input-wrap" style={{ width: 180 }}>
+                        <div className="pt-input-wrap pt-search-input" style={{ width: 180 }}>
                           <input
                             className="pt-input"
-                            placeholder="双击可批量搜索"
+                            placeholder={`请输入${SEARCH_TYPE_OPTIONS.find((item) => item.value === params.searchType)?.label || '关键字'}`}
                             value={params.searchValue}
                             onChange={(event) => updateParam('searchValue', event.target.value)}
-                            onDoubleClick={openBatchSearchDialog}
                             onKeyDown={(event) => {
                               if (event.key === 'Enter') handleQuery();
                             }}
@@ -1336,6 +1415,20 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
                               </svg>
                             </span>
                           ) : null}
+                          <button
+                            type="button"
+                            className="pt-search-zoom"
+                            title="批量查找"
+                            aria-label="批量查找"
+                            onClick={openBatchSearchDialog}
+                          >
+                            <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+                              <path d="M9.5 2.5H13.5V6.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+                              <path d="M13.5 2.5L9.2 6.8" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+                              <path d="M6.5 13.5H2.5V9.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+                              <path d="M2.5 13.5L6.8 9.2" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+                            </svg>
+                          </button>
                         </div>
                       </div>
                       <div className="pt-query-item">
@@ -1350,7 +1443,7 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
                         />
                       </div>
                       <div className="pt-query-item">
-                        <span className="pt-query-label">采购订单状态</span>
+                        <span className="pt-query-label">采购渠道订单状态</span>
                         <Select
                           value={params.purchaseStatus}
                           options={purchaseStatusSelectOptions}
@@ -1360,22 +1453,6 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
                           onChange={(v) => updateParam('purchaseStatus', v === '' ? '' : v)}
                         />
                       </div>
-                      {params.status === '' ? (
-                        <div className="pt-query-item">
-                          <span className="pt-query-label">国内包裹状态</span>
-                          <Select
-                            value={params.shippingStatus}
-                            options={shippingStatusOptions}
-                            placeholder="请选择"
-                            width={160}
-                            clearable
-                            multiple
-                            collapseTags
-                            filterable
-                            onChange={(v) => updateParam('shippingStatus', Array.isArray(v) ? v : [])}
-                          />
-                        </div>
-                      ) : null}
                       <button
                         type="button"
                         className="query-expand-btn"
@@ -1530,7 +1607,9 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
                       <col style={{ width: 50 }} />
                       <col style={{ width: 200 }} />
                       <col style={{ width: 200 }} />
+                      <col style={{ width: 200 }} />
                       <col style={{ width: 180 }} />
+                      <col style={{ width: 200 }} />
                       <col style={{ width: 200 }} />
                       <col style={{ width: 180 }} />
                       <col style={{ width: 120 }} />
@@ -1567,8 +1646,10 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
                         </th>
                         <th>采购单号</th>
                         <th>平台订单号</th>
+                        <th>线上产品编码</th>
                         <th>平台产品信息</th>
                         <th>采购渠道</th>
+                        <th>采购渠道订单号</th>
                         <th>采购货品信息</th>
                         <th>
                           <div>采购成本</div>
@@ -1591,6 +1672,7 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
                       {pageRows.map((row) => {
                         const po = row.purchaseOrder || {};
                         const pStatus = platformStatusInfo(row);
+                        const channelStatus = purchaseOrderStatusInfo(row);
                         const intl = getEarliestIntlLogistics(row);
                         const wh = getEarliestWarehouseInfo(row);
                         const expanded = expandedId === row.id;
@@ -1694,6 +1776,29 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
                                 ) : null}
                               </td>
                               <td>
+                                <span
+                                  className={`pt-copy-pill${row.saleItemCode ? '' : ' is-empty'}`}
+                                  role="button"
+                                  tabIndex={row.saleItemCode ? 0 : -1}
+                                  title={row.saleItemCode ? '点击复制' : undefined}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    copyValue(row.saleItemCode);
+                                  }}
+                                  onKeyDown={(event) => {
+                                    if (row.saleItemCode && (event.key === 'Enter' || event.key === ' ')) {
+                                      event.preventDefault();
+                                      event.stopPropagation();
+                                      copyValue(row.saleItemCode);
+                                    }
+                                  }}
+                                >
+                                  <span className="pt-copy-pill__text">{row.saleItemCode || '-'}</span>
+                                  {row.saleItemCode ? <Copy size={11} className="pt-copy-pill__icon" aria-hidden="true" /> : null}
+                                </span>
+                                {row.statusText || pStatus.label !== '-' ? <span className="pt-code-align-spacer" aria-hidden="true" /> : null}
+                              </td>
+                              <td>
                                 {row.image ? (
                                   <img
                                     className="pt-thumb"
@@ -1723,6 +1828,10 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
                               <td>
                                 <div className="pt-platform-cell">
                                   <span className="pt-platform-name">{(po.platformName || '-') as any}</span>
+                                </div>
+                              </td>
+                              <td>
+                                <div className="pt-platform-cell">
                                   {po.platformCode === '1688' || po.platformName === '1688' ? (
                                     platformOrderEdit && platformOrderEdit.rowId === row.id ? (
                                       <div
@@ -1825,6 +1934,11 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
                                         </span>
                                       </div>
                                     )
+                                  ) : (
+                                    <span className="pt-platform-name">-</span>
+                                  )}
+                                  {channelStatus.label !== '-' ? (
+                                    <div className={`pt-status-tag pt-status-tag--${channelStatus.tone}`}>{channelStatus.label}</div>
                                   ) : null}
                                 </div>
                               </td>
@@ -1993,7 +2107,7 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
                             </tr>
                             {expanded ? (
                               <tr className="pt-expanded-row">
-                                <td colSpan={19}>
+                                <td colSpan={21}>
                                   <div className="row-action-bar cm-row-actions">
                                     <button
                                       type="button"
@@ -2083,7 +2197,7 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
                       })}
                       {pageRows.length === 0 ? (
                         <tr className="pt-empty-row">
-                          <td colSpan={19}>
+                          <td colSpan={21}>
                             <div className="pt-empty">
                               <svg width="54" height="40" viewBox="0 0 54 40" aria-hidden="true">
                                 <rect x="6" y="10" width="42" height="26" rx="4" fill="#f5f7fa" stroke="#dcdfe6" />
@@ -2250,7 +2364,19 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
         />
       ) : null}
 
-      {exportOpen ? <ExportDialog key={exportKey} onClose={() => setExportOpen(false)} notify={notify} /> : null}
+      <UnifiedExportDialog
+        open={exportOpen}
+        sourcePage={exportSourcePage}
+        annotationId="export-dialog-mapped"
+        onClose={() => setExportOpen(false)}
+        onExported={() => {
+          setExportOpen(false);
+          setExportCreatedOpen(true);
+        }}
+        onNotify={notify}
+      />
+
+      {exportCreatedOpen ? <ExportCreatedDialog onClose={() => setExportCreatedOpen(false)} /> : null}
 
       {voidState ? (
         <VoidDialog

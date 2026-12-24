@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-23T06:34:42.851Z",
+  "updatedAt": "2026-12-24T06:11:41.184Z",
   "prototypes": [
     {
       "id": "item:prototypes:my-order-split-merge",
@@ -337,6 +337,12 @@
               "kind": "item",
               "title": "AI 图像编辑（新版）弹窗",
               "itemKey": "prototypes/template-image-editor"
+            },
+            {
+              "id": "item:prototypes:super-export-dialog",
+              "kind": "item",
+              "title": "超级导出弹窗",
+              "itemKey": "prototypes/super-export-dialog"
             }
           ]
         },

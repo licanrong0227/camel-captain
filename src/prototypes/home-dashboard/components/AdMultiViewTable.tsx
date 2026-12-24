@@ -139,7 +139,6 @@ export function AdMultiViewTable({
     () => (view !== 'store' && viewFilter.adType ? orderRows.filter((row) => row.adType === viewFilter.adType) : orderRows),
     [orderRows, view, viewFilter.adType],
   );
-  const itemRows = useMemo(() => buildItemRows(activeAdRows), [activeAdRows]);
   const planRows = useMemo(() => buildPlanRows(activeAdRows), [activeAdRows]);
   const wordRows = useMemo(() => buildWordRows(activeOrderRows), [activeOrderRows]);
 
@@ -163,6 +162,11 @@ export function AdMultiViewTable({
       };
     });
   }, [storeIds, adRows, from, to, exclusionEnabled, configs]);
+
+  const itemRows = useMemo(() => {
+    const gmvByStore = new Map(storeRows.map((row) => [row.storeId, row.storeGmv]));
+    return buildItemRows(activeAdRows, gmvByStore);
+  }, [activeAdRows, storeRows]);
 
   const keyword = viewFilter.keyword.trim().toLowerCase();
   const rows = useMemo(() => {
@@ -242,13 +246,22 @@ export function AdMultiViewTable({
     });
     (pageRows as ItemRow[]).forEach((row) => {
       const trend = buildAdTrend(byItem.get(row.key) ?? [], from, to);
+      if (trendMetric === 'storeGmv' || trendMetric === 'share') {
+        const series = buildStoreSnapshot([row.storeId], 'TOTAL', from, to, exclusionEnabled, configs).series.confirmGmv;
+        map.set(row.key, trend.map((point, index) => {
+          const dayStoreGmv = series[index] ?? 0;
+          if (trendMetric === 'storeGmv') return dayStoreGmv;
+          return dayStoreGmv > 0 ? point.gmv / dayStoreGmv : NaN;
+        }));
+        return;
+      }
       map.set(row.key, trend.map((point) => {
-        const value = trendMetric === 'share' || trendMetric === 'storeGmv' ? point.gmv : point[trendMetric];
+        const value = point[trendMetric];
         return typeof value === 'number' ? value : NaN;
       }));
     });
     return map;
-  }, [view, pageRows, activeAdRows, from, to, trendMetric]);
+  }, [view, pageRows, activeAdRows, from, to, trendMetric, exclusionEnabled, configs]);
 
   const planTrends = useMemo(() => {
     const map = new Map<string, number[]>();
@@ -460,9 +473,9 @@ export function AdMultiViewTable({
                 <th>商品</th>
                 <th>趋势</th>
                 <th className="is-num" onClick={() => toggleSort('cost')}>广告消耗 <MetricHelp tip={METRIC_TIPS.cost} /> {sortMark(sortKey === 'cost', sortDir)}</th>
-                <th className="is-num" onClick={() => toggleSort('gmv')}>广告 GMV <MetricHelp tip={METRIC_TIPS.gmv} /> {sortMark(sortKey === 'gmv', sortDir)}</th>
-                <th className="is-num" onClick={() => toggleSort('productGmv')}>商品 GMV <MetricHelp tip={METRIC_TIPS.productGmv} /> {sortMark(sortKey === 'productGmv', sortDir)}</th>
-                <th className="is-num" onClick={() => toggleSort('adRatio')}>广告 GMV 占比 <MetricHelp tip={METRIC_TIPS.ratio} /> {sortMark(sortKey === 'adRatio', sortDir)}</th>
+                <th className="is-num" onClick={() => toggleSort('gmv')}>广告归因整单 GMV <MetricHelp tip={METRIC_TIPS.itemGmv} /> {sortMark(sortKey === 'gmv', sortDir)}</th>
+                <th className="is-num" onClick={() => toggleSort('storeGmv')}>整店 GMV <MetricHelp tip={METRIC_TIPS.itemStoreGmv} /> {sortMark(sortKey === 'storeGmv', sortDir)}</th>
+                <th className="is-num" onClick={() => toggleSort('adRatio')}>广告 GMV 占比 <MetricHelp tip={METRIC_TIPS.itemRatio} /> {sortMark(sortKey === 'adRatio', sortDir)}</th>
                 <th className="is-num" onClick={() => toggleSort('roas')}>投产比 <MetricHelp tip={METRIC_TIPS.roas} /> {sortMark(sortKey === 'roas', sortDir)}</th>
                 <th className="is-end">详情</th>
               </tr>
@@ -488,7 +501,7 @@ export function AdMultiViewTable({
                   </td>
                   <td className="is-num">{fmtMoney(row.cost)}</td>
                   <td className="is-num">{fmtMoney(row.gmv)}</td>
-                  <td className="is-num">{fmtMoney(row.productGmv)}</td>
+                  <td className="is-num">{fmtMoney(row.storeGmv)}</td>
                   <td className="is-num">{fmtPct(row.adRatio, 1)}</td>
                   <td className={`is-num${row.lowRoas ? ' is-danger' : ''}`}>{fmtRoas(row.roas)}</td>
                   <td className="is-end">

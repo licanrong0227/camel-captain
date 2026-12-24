@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertCircle,
@@ -9,6 +9,7 @@ import {
   ChevronUp,
   CircleSlash,
   Eye,
+  ExternalLink,
   FileText,
   Flag,
   Package,
@@ -63,8 +64,118 @@ interface RowProps {
   onRouteAudit: (row: OrderRowRef) => void;
   onEditChannel: (row: OrderRowRef) => void;
   onToggleMark: (row: OrderRowRef, tag: string) => void;
-  onViewSource: (product: Product) => void;
   onViewPurchase: (orderId: number, productIndex: number) => void;
+}
+
+function SourceButton({ product }: { product: Product }) {
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const sources = product.sources || [];
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDown = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (buttonRef.current?.contains(target) || popRef.current?.contains(target)) return;
+      setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    const close = () => setOpen(false);
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('resize', close);
+    window.addEventListener('scroll', close, true);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', close);
+      window.removeEventListener('scroll', close, true);
+    };
+  }, [open]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const trigger = buttonRef.current;
+    const pop = popRef.current;
+    if (!trigger || !pop) return;
+    const rect = trigger.getBoundingClientRect();
+    const popRect = pop.getBoundingClientRect();
+    const gap = 8;
+    let left = rect.left;
+    if (left + popRect.width > window.innerWidth - 12) left = window.innerWidth - 12 - popRect.width;
+    if (left < 12) left = 12;
+    let top = rect.bottom + gap;
+    if (top + popRect.height > window.innerHeight - 12) top = rect.top - gap - popRect.height;
+    if (top < 12) top = 12;
+    setPos({ top, left });
+  }, [open]);
+
+  const jump = (url: string) => {
+    setOpen(false);
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    if (sources.length === 0) return;
+    if (sources.length === 1) {
+      jump(sources[0].url);
+      return;
+    }
+    setPos(null);
+    setOpen((v) => !v);
+  };
+
+  return (
+    <>
+      <button ref={buttonRef} type="button" className="prod-source" onClick={handleClick}>
+        <PackageSearch size={13} />
+        <span>查看货源</span>
+        {sources.length > 1 ? <span className="prod-source-count">{sources.length}</span> : null}
+        <ChevronRight size={12} />
+      </button>
+      {open
+        ? createPortal(
+            <div
+              ref={popRef}
+              className="source-pop"
+              style={{ top: pos ? pos.top : -9999, left: pos ? pos.left : -9999, visibility: pos ? 'visible' : 'hidden' }}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="source-pop-head">
+                <span className="source-pop-title">货源列表</span>
+                <span className="source-pop-count">共 {sources.length} 个货源</span>
+              </div>
+              <div className="source-pop-list">
+                {sources.map((source, index) => (
+                  <button
+                    key={`${source.platform}-${source.url}-${index}`}
+                    type="button"
+                    className="source-pop-item"
+                    title={source.url}
+                    onClick={() => jump(source.url)}
+                  >
+                    <span className={`source-pop-platform${source.platform === '1688' ? '' : ' is-other'}`}>
+                      {source.platform}
+                    </span>
+                    <span className="source-pop-link">{source.url}</span>
+                    <span className="source-pop-go">
+                      跳转
+                      <ExternalLink size={12} />
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
+    </>
+  );
 }
 
 function OrderRowItem({
@@ -87,7 +198,6 @@ function OrderRowItem({
   onRouteAudit,
   onEditChannel,
   onToggleMark,
-  onViewSource,
   onViewPurchase,
 }: RowProps) {
   const [menu, setMenu] = useState<null | 'mark' | 'route'>(null);
@@ -297,18 +407,7 @@ function OrderRowItem({
                   </span>
                 </div>
                 <div className="prod-actions">
-                  <button
-                    type="button"
-                    className="prod-source"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onViewSource(product);
-                    }}
-                  >
-                    <PackageSearch size={13} />
-                    <span>查看货源</span>
-                    <ChevronRight size={12} />
-                  </button>
+                  <SourceButton product={product} />
                   {(() => {
                     const purchase = summarizePurchase(product);
                     if (purchase.state === '未采购') {
@@ -571,7 +670,6 @@ export function OrderTable({
   onRouteAudit,
   onEditChannel,
   onToggleMark,
-  onViewSource,
   onViewPurchase,
   showPurchaseWarning,
   showShipWarning,
@@ -595,7 +693,6 @@ export function OrderTable({
   onRouteAudit: (row: OrderRowRef) => void;
   onEditChannel: (row: OrderRowRef) => void;
   onToggleMark: (row: OrderRowRef, tag: string) => void;
-  onViewSource: (product: Product) => void;
   onViewPurchase: (orderId: number, productIndex: number) => void;
   showPurchaseWarning: boolean;
   showShipWarning: boolean;
@@ -698,7 +795,6 @@ export function OrderTable({
                         onRouteAudit={onRouteAudit}
                         onEditChannel={onEditChannel}
                         onToggleMark={onToggleMark}
-                        onViewSource={onViewSource}
                         onViewPurchase={onViewPurchase}
                       />
                     );

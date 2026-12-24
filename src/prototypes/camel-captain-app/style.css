@@ -3575,6 +3575,10 @@ body {
   text-overflow: ellipsis;
 }
 
+.cc-ad-metrics.is-item .cc-ad-metric:nth-child(2) {
+  grid-column: span 2;
+}
+
 .cc-ad-metric strong {
   overflow: hidden;
   color: var(--cc-text);

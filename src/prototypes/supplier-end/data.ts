@@ -80,7 +80,7 @@ export const EXPRESS_COMPANIES = [
 export const SEARCH_TYPE_OPTIONS = [
   { label: '采购单号', value: 'orderNo' },
   { label: '平台订单号', value: 'platformOrderNo' },
-  { label: '在线产品编码', value: 'onlineItemCode' },
+  { label: '线上产品编码', value: 'onlineItemCode' },
 ];
 
 export type TabValue = 0 | 1 | 2 | 3;

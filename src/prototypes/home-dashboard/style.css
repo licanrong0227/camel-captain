@@ -3774,9 +3774,10 @@ input {
 }
 
 .hd-drawer-metrics.is-five .hd-drawer-kpi > span {
-  display: flex;
-  align-items: center;
-  white-space: nowrap;
+  display: block;
+  min-height: 30px;
+  line-height: 15px;
+  white-space: normal;
 }
 
 .hd-drawer-metric-group {

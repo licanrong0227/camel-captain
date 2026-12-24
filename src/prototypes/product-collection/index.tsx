@@ -687,8 +687,6 @@ interface CollectSettings {
   detailFallback: string;
   realtime: string;
   skuPrice: string;
-  freight: string;
-  filterTemplate: string;
 }
 
 interface GeneralSettings {
@@ -739,8 +737,6 @@ const SETTINGS_ROWS: SettingsRowDef[] = [
   { key: 'video', label: '采集视频', type: 'switch' },
   { key: 'skuPrice', label: '采集每个sku价格', type: 'switch', tip: SKU_PRICE_TIP },
   { key: 'detailFallback', label: '当无详情时自动附加标题和第2-第4张主图作为详情', type: 'switch' },
-  { key: 'freight', label: '采集运费', type: 'switch', tip: '目前仅针对敦煌网生效，默认只采集美国本土地区的运费' },
-  { key: 'filterTemplate', label: '采集时自动过滤产品模板', type: 'switch', tip: '目前仅针对敦煌网生效' },
 ];
 
 const DEFAULT_COLLECT_SETTINGS: CollectSettings = {
@@ -751,8 +747,6 @@ const DEFAULT_COLLECT_SETTINGS: CollectSettings = {
   detailFallback: 'yes',
   realtime: 'no',
   skuPrice: 'no',
-  freight: 'yes',
-  filterTemplate: 'yes',
 };
 
 const CLAIM_SETTINGS_ROWS: SettingsRowDef[] = [

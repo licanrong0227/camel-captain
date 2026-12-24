@@ -4,9 +4,10 @@ import {
   VIRTUAL_TEMPLATE_HEADERS,
   downloadVirtualTemplate,
   validateAmountText,
+  validateDateTimeText,
   validateQtyText,
 } from './virtualPurchaseTemplate';
-import { virtualRowKey, type VirtualPurchaseRow } from '../data/virtualOrders';
+import { nextVirtualCreatedAt, virtualRowKey, type VirtualPurchaseRow } from '../data/virtualOrders';
 
 interface ImportRow {
   rowNo: number;
@@ -14,26 +15,58 @@ interface ImportRow {
 }
 
 const VIRTUAL_IMPORT_INITIAL: string[][] = [
-  ['', '3246902230001', 'SKU-T0001', '黑-大号', '120', '8', '2', 'SF1234567890', '颜色: 黑色 / 尺寸: 大号', '1688', '测试供应商', ''],
-  ['VP202612230001', '3246902230002', '', '白-小号', '100', '-5', '0', '', '颜色: 白色 / 尺寸: 小号', '线下采购', '测试供应商', ''],
-  ['VP202612230002', '3246902230003', 'SKU-T0003', '', '88.888', '', '3', '', '颜色: 粉色 / 尺寸: 中号', '线下采购', '测试供应商', ''],
-  ['VP202612230003', '3246902230004', 'SKU-T0004', '蓝-均码', '59.9', '6', '1', '', '颜色: 蓝色 / 尺寸: 均码', '1688', '深圳供应商', '加急'],
+  ['', '3246902230001', 'SKU-T0001', '黑-大号', '120', '112', '8', '2', 'SF1234567890', '颜色: 黑色 / 尺寸: 大号', '1688', '测试供应商', '2026-12-23 09:30:00', ''],
+  ['VP202612230001', '3246902230002', '', '白-小号', '100', '90', '-5', '0', '', '颜色: 白色 / 尺寸: 小号', '线下采购', '测试供应商', '', ''],
+  ['VP202612230002', '3246902230003', 'SKU-T0003', '', '88.888', '80', '', '3', '', '颜色: 粉色 / 尺寸: 中号', '线下采购', '测试供应商', '2026-12-23 14:20:00', ''],
+  ['VP202612230003', '', '', '', '59.9', '54', '6', '1', '', '颜色: 蓝色 / 尺寸: 均码', '线下采购', '深圳供应商', '2026-12-22 18:10:00', '加急'],
 ];
 
 function validateVirtualImportRows(rows: ImportRow[]): string[][][] {
-  const orderNos = rows.map((row) => String(row.cells[0] ?? '').trim());
+  const rowValues = rows.map((row) => row.cells.map((cell) => String(cell ?? '').trim()));
+  const duplicateByRow = new Map<number, { col: number; message: string }>();
+
+  rowValues.forEach((values, rowIndex) => {
+    const purchaseOrderNo = values[0] || '';
+    if (!purchaseOrderNo) return;
+    const hasPlatformInfo = Boolean(values[1] || values[2] || values[3]);
+    const productSpec = values[9] || '';
+    if (!hasPlatformInfo && !productSpec) return;
+    const key = virtualRowKey({
+      purchaseOrderNo,
+      platformOrderNo: values[1] || '',
+      productCode: values[2] || '',
+      skuCode: values[3] || '',
+      productSpec,
+    });
+    const firstIndex = rowValues.findIndex((other, index) => {
+      if (index >= rowIndex) return false;
+      const otherPurchaseOrderNo = other[0] || '';
+      if (!otherPurchaseOrderNo) return false;
+      const otherHasPlatformInfo = Boolean(other[1] || other[2] || other[3]);
+      if (!otherHasPlatformInfo && !(other[9] || '')) return false;
+      return (
+        virtualRowKey({
+          purchaseOrderNo: otherPurchaseOrderNo,
+          platformOrderNo: other[1] || '',
+          productCode: other[2] || '',
+          skuCode: other[3] || '',
+          productSpec: other[9] || '',
+        }) === key
+      );
+    });
+    if (firstIndex !== -1) {
+      duplicateByRow.set(rowIndex, {
+        col: hasPlatformInfo ? 3 : 9,
+        message: `与第 ${rows[firstIndex].rowNo} 行数据重复`,
+      });
+    }
+  });
+
   return rows.map((row, rowIndex) =>
     row.cells.map((raw, colIndex) => {
       const value = String(raw ?? '').trim();
       const errors: string[] = [];
       if (colIndex === 0) {
-        if (!value) {
-          errors.push('必填项，不能为空');
-        } else {
-          const firstIndex = orderNos.findIndex((other, index) => index < rowIndex && other === value);
-          if (firstIndex !== -1) errors.push(`与第 ${rows[firstIndex].rowNo} 行数据重复`);
-        }
-      } else if (colIndex >= 1 && colIndex <= 3) {
         if (!value) errors.push('必填项，不能为空');
       } else if (colIndex === 4) {
         const err = validateAmountText(value, true);
@@ -42,15 +75,25 @@ function validateVirtualImportRows(rows: ImportRow[]): string[][][] {
         const err = validateAmountText(value, false);
         if (err) errors.push(err);
       } else if (colIndex === 6) {
-        const err = validateQtyText(value, false);
+        const err = validateAmountText(value, false);
+        if (err) errors.push(err);
+      } else if (colIndex === 7) {
+        const err = validateQtyText(value, true);
+        if (err) errors.push(err);
+      } else if (colIndex === 9) {
+        if (!value) errors.push('必填项，不能为空');
+      } else if (colIndex === 12) {
+        const err = validateDateTimeText(value, false);
         if (err) errors.push(err);
       }
+      const duplicate = duplicateByRow.get(rowIndex);
+      if (duplicate && duplicate.col === colIndex) errors.push(duplicate.message);
       return errors;
     }),
   );
 }
 
-function cellsToVirtualRow(cells: string[]): Omit<VirtualPurchaseRow, 'id'> {
+function cellsToVirtualRow(cells: string[]): Omit<VirtualPurchaseRow, 'id' | 'createdAt'> {
   const values = cells.map((cell) => String(cell ?? '').trim());
   return {
     purchaseOrderNo: values[0] || '',
@@ -58,15 +101,16 @@ function cellsToVirtualRow(cells: string[]): Omit<VirtualPurchaseRow, 'id'> {
     productCode: values[2] || '',
     skuCode: values[3] || '',
     totalAmount: values[4] || '',
-    shippingFee: values[5] || '',
-    purchaseQty: values[6] || '',
-    domesticTrackingNo: values[7] || '',
-    productSpec: values[8] || '',
-    platformName: values[9] || '',
-    supplierName: values[10] || '',
+    goodsCost: values[5] || '',
+    shippingFee: values[6] || '',
+    purchaseQty: values[7] || '',
+    domesticTrackingNo: values[8] || '',
+    productSpec: values[9] || '',
+    platformName: values[10] || '',
+    supplierName: values[11] || '',
     purchaseAccount: '',
-    purchaseTime: '',
-    remark: values[11] || '',
+    purchaseTime: (values[12] || '').replace('T', ' '),
+    remark: values[13] || '',
   };
 }
 
@@ -77,21 +121,25 @@ function mergeImportedRows(
 ): VirtualPurchaseRow[] {
   const merged = existingRows.map((row) => ({ ...row }));
   let nextId = existingRows.reduce((max, row) => Math.max(max, row.id), 0) + 1;
+  const createdAt = nextVirtualCreatedAt(existingRows);
   cellsRows.forEach((cells) => {
     const candidate = cellsToVirtualRow(cells);
     const key = virtualRowKey(candidate);
     const existingIndex = merged.findIndex((row) => virtualRowKey(row) === key);
     if (existingIndex !== -1) {
-      if (existingAction === 'overwrite') {
+      const zeroAmount =
+        Number(candidate.totalAmount || 0) === 0 && Number(candidate.shippingFee || 0) === 0;
+      if (existingAction === 'overwrite' || zeroAmount) {
         merged[existingIndex] = {
           ...candidate,
-          purchaseTime: merged[existingIndex].purchaseTime,
+          createdAt: merged[existingIndex].createdAt,
+          purchaseTime: candidate.purchaseTime || merged[existingIndex].purchaseTime,
           id: merged[existingIndex].id,
         };
       }
       return;
     }
-    merged.push({ ...candidate, id: nextId });
+    merged.push({ ...candidate, id: nextId, createdAt });
     nextId += 1;
   });
   return merged;
@@ -148,7 +196,7 @@ function VirtualImportErrorDialog({
   return (
     <>
       <Modal
-        title={rows.length === 0 ? '导入虚拟采购单' : errorCount > 0 ? '导入校验未通过' : '导入校验通过'}
+        title={rows.length === 0 ? '导入补录采购单' : errorCount > 0 ? '导入校验未通过' : '导入校验通过'}
         width={1320}
         top="6vh"
         className="pt-import-error-modal vp-import-error-modal"
@@ -160,7 +208,10 @@ function VirtualImportErrorDialog({
           </div>
         }
       >
-        <div className={`import-error-summary${rows.length > 0 && errorCount === 0 ? ' is-success' : ''}`}>
+        <div
+          className={`import-error-summary${rows.length > 0 && errorCount === 0 ? ' is-success' : ''}`}
+          data-annotation-id="virtual-import-validation-rules"
+        >
           {rows.length === 0
             ? '数据行已全部删除，请关闭弹窗后重新选择文件导入。'
             : errorCount > 0
@@ -171,18 +222,20 @@ function VirtualImportErrorDialog({
           <table className="import-error-table vp-import-error-table">
             <colgroup>
               <col style={{ width: 46 }} />
-              <col style={{ width: 36 }} />
-              <col style={{ width: 118 }} />
-              <col style={{ width: 118 }} />
-              <col style={{ width: 98 }} />
-              <col style={{ width: 98 }} />
-              <col style={{ width: 78 }} />
-              <col style={{ width: 66 }} />
-              <col style={{ width: 66 }} />
-              <col style={{ width: 96 }} />
-              <col style={{ width: 126 }} />
-              <col style={{ width: 70 }} />
+              <col style={{ width: 32 }} />
+              <col style={{ width: 112 }} />
+              <col style={{ width: 106 }} />
               <col style={{ width: 88 }} />
+              <col style={{ width: 88 }} />
+              <col style={{ width: 78 }} />
+              <col style={{ width: 74 }} />
+              <col style={{ width: 58 }} />
+              <col style={{ width: 54 }} />
+              <col style={{ width: 84 }} />
+              <col style={{ width: 104 }} />
+              <col style={{ width: 60 }} />
+              <col style={{ width: 76 }} />
+              <col style={{ width: 124 }} />
               <col />
             </colgroup>
             <thead>
@@ -296,7 +349,7 @@ export function VirtualImportDialog({
   return (
     <>
       <Modal
-        title="导入虚拟采购单"
+        title="导入补录采购单"
         width={420}
         top="6vh"
         className="pt-import-modal"
@@ -311,7 +364,13 @@ export function VirtualImportDialog({
         <div className="cm-import-dialog__body">
           <div className="cm-import-notice" role="note">
             <span className="cm-import-notice-icon" aria-hidden="true">!</span>
-            <span>请先下载模板并按表头填写采购信息后再导入，带（必填）的字段不能为空。</span>
+            <span>
+              系统订单的采购可前往「
+              <a className="cm-import-notice-link" href="/prototypes/my-order-split-merge/">
+                我的订单
+              </a>
+              」页面，通过「导出」选择系统模板「补录采购单导入模板」，按订单维度导出模板，在导出的模板基础上编辑后再导入。
+            </span>
           </div>
           <div className="cm-import-panel">
             <div className="cm-import-excel-icon" aria-hidden="true">
@@ -349,10 +408,10 @@ export function VirtualImportDialog({
             <a
               className="cm-btn-template"
               href="javascript:void(0)"
-              download="虚拟采购单导入模板.xls"
+              download="补录采购单导入模板.xls"
               onClick={(event) => {
                 event.preventDefault();
-                downloadVirtualTemplate('虚拟采购单导入模板.xls');
+                downloadVirtualTemplate('补录采购单导入模板.xls');
               }}
             >
               下载模板
@@ -383,6 +442,9 @@ export function VirtualImportDialog({
               })}
             </div>
           </div>
+          {existingAction === 'skip' ? (
+            <div className="cm-import-existing-hint">采购总额和采购运费为 0 时视为无数据，选择「跳过」也会直接覆盖已有数据。</div>
+          ) : null}
         </div>
       </Modal>
       {errorOpen ? (

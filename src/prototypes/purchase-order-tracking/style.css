@@ -690,6 +690,17 @@ input {
   border-color: #ff781f;
 }
 
+.pt-input:disabled {
+  background: #f5f7fa;
+  border-color: #e4e7ed;
+  color: #909399;
+  cursor: not-allowed;
+}
+
+.pt-input:disabled::placeholder {
+  color: #a8abb2;
+}
+
 .pt-input-wrap .pt-input {
   padding-right: 28px;
 }
@@ -813,6 +824,11 @@ input {
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
   z-index: 80;
   overflow: hidden;
+}
+
+.pt-select-dropdown.is-up {
+  top: auto;
+  bottom: calc(100% + 4px);
 }
 
 .pt-select-search {
@@ -1071,7 +1087,7 @@ input {
 }
 
 .pt-table {
-  width: 2501px;
+  width: 2701px;
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
@@ -1654,6 +1670,99 @@ input {
 
 .pt-form-item--span2 {
   grid-column: span 2;
+}
+
+.amount-adjust-section {
+  align-items: flex-start;
+}
+
+.amount-adjust-section > label {
+  padding-top: 5px;
+}
+
+.amount-adjust-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.amount-adjust-desc {
+  font-size: 12px;
+  color: #909399;
+}
+
+.amount-adjust-add {
+  flex-shrink: 0;
+  height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+  color: #ff781f;
+  background: #fff7f0;
+  border: 1px dashed #ffb27a;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.amount-adjust-add:hover {
+  border-color: #ff781f;
+  background: #ffefe3;
+}
+
+.amount-adjust-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.amount-adjust-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.amount-adjust-name {
+  flex: 1 1 220px;
+  min-width: 0;
+  max-width: 240px;
+}
+
+.amount-adjust-mode {
+  flex-shrink: 0;
+  width: 72px;
+}
+
+.amount-adjust-value {
+  flex-shrink: 0;
+  width: 200px;
+}
+
+.amount-adjust-remove {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 32px;
+  color: #909399;
+  background: #fff;
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.amount-adjust-remove:hover {
+  color: #f56c6c;
+  border-color: #fbc4c4;
+  background: #fef0f0;
+}
+
+.amount-adjust-hint {
+  margin: 8px 0 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #909399;
 }
 
 .edit-log-wrap {
@@ -2654,6 +2763,13 @@ input {
   color: #b35a1f;
 }
 
+.cm-import-online-hint {
+  margin-top: 10px;
+  font-size: 12px;
+  line-height: 18px;
+  color: #909399;
+}
+
 .cm-import-notice {
   display: flex;
   align-items: flex-start;
@@ -2680,6 +2796,13 @@ input {
   font-weight: 600;
   line-height: 16px;
   text-align: center;
+}
+
+.cm-import-notice-link {
+  color: #ff7d29;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 /* ===== 导入校验报错弹窗 ===== */
@@ -2968,6 +3091,12 @@ input {
   justify-content: space-between;
 }
 
+.pt-code-align-spacer {
+  display: block;
+  height: 22px;
+  margin-top: 6px;
+}
+
 .pt-inline-copy {
   display: inline-flex;
   align-items: center;
@@ -3017,10 +3146,15 @@ input {
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
+  min-height: 60px;
 }
 
 .pt-platform-name {
   line-height: 1.55;
+}
+
+.pt-platform-cell .pt-status-tag {
+  margin-top: 0;
 }
 
 .pt-platform-order {
@@ -3038,13 +3172,13 @@ input {
   min-width: 140px;
   width: 100%;
   max-width: 100%;
-  height: 26px;
+  height: 32px;
   padding: 0 3px 0 8px;
   border: 1px solid #e5e6eb;
   border-radius: 4px;
   background: #f7f8fa;
   color: #303133;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1;
   box-sizing: border-box;
   transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
@@ -3150,16 +3284,16 @@ input {
 .pt-platform-order-input {
   flex: 1;
   min-width: 0;
-  height: 26px;
-  padding: 0 6px;
+  height: 32px;
+  padding: 0 8px;
   border: 1px solid #ff781f;
   border-radius: 4px;
   outline: none;
   background: #fff;
   color: #303133;
   font-family: inherit;
-  font-size: 12px;
-  line-height: 24px;
+  font-size: 13px;
+  line-height: 30px;
 }
 
 .pt-inline-icon-btn {
@@ -3270,4 +3404,38 @@ input {
 .pt-status-tag--gray {
   background: #f2f3f5;
   color: #86909c;
+}
+
+/* ===== 查询条件下拉 + 搜索框 ===== */
+.pt-search-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.pt-input-wrap.pt-search-input .pt-input {
+  padding-right: 54px;
+}
+.pt-search-input .pt-input-clear {
+  right: 30px;
+}
+.pt-search-zoom {
+  position: absolute;
+  right: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #909399;
+  cursor: pointer;
+}
+.pt-search-zoom:hover {
+  color: #ff781f;
+  background: #fff3e8;
 }

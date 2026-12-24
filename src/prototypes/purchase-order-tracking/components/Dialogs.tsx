@@ -152,6 +152,12 @@ export function Btn({
 }
 
 /* ---------- 编辑采购信息 ---------- */
+export interface AmountAdjustment {
+  name: string;
+  mode: 'add' | 'minus';
+  value: number;
+}
+
 export interface EditSubmitPayload {
   id: number;
   platformCode: string;
@@ -164,8 +170,11 @@ export interface EditSubmitPayload {
   orderAmount: number;
   goodsCost: number;
   shippingFee: number;
+  refundAmount: number;
+  shippingRefund: number;
   shippingNo: string;
   remark: string;
+  adjustments: AmountAdjustment[];
 }
 
 export interface EditProductSource {
@@ -199,6 +208,9 @@ export interface EditDialogData {
   orderAmount: number | string;
   goodsCost: number | string;
   shippingFee: number | string;
+  refundAmount: number | string;
+  shippingRefund: number | string;
+  adjustments?: AmountAdjustment[];
   shippingNo: string;
   remark: string;
   purchaseQty: number | string;
@@ -207,6 +219,11 @@ export interface EditDialogData {
   saleItemSku: string;
   saleOrderNo: string;
 }
+
+const ADJUST_MODE_OPTIONS: SelectOption[] = [
+  { label: '加', value: 'add' },
+  { label: '减', value: 'minus' },
+];
 
 export function filterAmountInput(raw: any): string {
   let text = String(raw === null || raw === undefined ? '' : raw).replace(/[^\d.]/g, '');
@@ -260,6 +277,14 @@ export function EditDialog({
   const [purchaseQty, setPurchaseQty] = useState(String(data.purchaseQty === null || data.purchaseQty === undefined ? '' : data.purchaseQty));
   const [orderAmount, setOrderAmount] = useState(String(data.orderAmount === null || data.orderAmount === undefined ? '' : data.orderAmount));
   const [shippingFee, setShippingFee] = useState(String(data.shippingFee === null || data.shippingFee === undefined ? '' : data.shippingFee));
+  const [goodsCost, setGoodsCost] = useState(String(data.goodsCost === null || data.goodsCost === undefined ? '' : data.goodsCost));
+  const [refundAmount, setRefundAmount] = useState(String(data.refundAmount === null || data.refundAmount === undefined ? '' : data.refundAmount));
+  const [shippingRefund, setShippingRefund] = useState(String(data.shippingRefund === null || data.shippingRefund === undefined ? '' : data.shippingRefund));
+  const [adjustments, setAdjustments] = useState<Array<{ name: string; mode: 'add' | 'minus'; value: string }>>(() =>
+    data.adjustments && data.adjustments.length
+      ? data.adjustments.map((item) => ({ name: item.name || '', mode: item.mode === 'minus' ? 'minus' : 'add', value: String(item.value === null || item.value === undefined ? '' : item.value) }))
+      : [{ name: '', mode: 'add', value: '' }],
+  );
   const [shippingNo, setShippingNo] = useState(data.shippingNo || '');
   const [remark, setRemark] = useState(data.remark || '');
   const [logs, setLogs] = useState<EditLog[] | null>(null);
@@ -270,10 +295,21 @@ export function EditDialog({
 
   const platformOptions: SelectOption[] = productSources.map((s) => ({ label: s.name, value: s.code }));
   const accountOptions: SelectOption[] = purchaseAccountList.map((a) => ({ label: a.platformUserName, value: a.id }));
+  const selectedSource = productSources.find((s) => s.code === platformCode);
+  const platformName = selectedSource ? selectedSource.name : data.platformName;
+  const isOffline = platformCode === 'offline' || platformName === '线下采购';
+  const amountPlaceholder = isOffline ? '请输入' : '自动生成';
 
   const submit = () => {
     const source = productSources.find((s) => s.code === platformCode);
     const account = purchaseAccountList.find((a) => String(a.id) === String(purchaseAccountId));
+    const cleanedAdjustments: AmountAdjustment[] = adjustments
+      .map((item) => ({
+        name: item.name.trim(),
+        mode: item.mode,
+        value: Number(item.value) || 0,
+      }))
+      .filter((item) => item.name || item.value);
     onSubmit({
       id: data.id,
       platformCode,
@@ -284,10 +320,13 @@ export function EditDialog({
       purchaseAccountName: account ? account.platformUserName : '',
       purchaseQty: Number(purchaseQty) || 0,
       orderAmount: Number(orderAmount) || 0,
-      goodsCost: Number(data.goodsCost) || 0,
+      goodsCost: Number(goodsCost) || 0,
       shippingFee: Number(shippingFee) || 0,
+      refundAmount: Number(refundAmount) || 0,
+      shippingRefund: isOffline ? Number(shippingRefund) || 0 : Number(data.shippingRefund) || 0,
       shippingNo: String(shippingNo || '').trim(),
       remark: String(remark || '').trim(),
+      adjustments: cleanedAdjustments,
     });
   };
 
@@ -440,11 +479,30 @@ export function EditDialog({
                       <div className="pt-input-group">
                         <input
                           className="pt-input"
-                          placeholder="请输入"
+                          placeholder={amountPlaceholder}
                           value={orderAmount}
+                          disabled={!isOffline}
                           onChange={(event) => setOrderAmount(filterAmountInput(event.target.value))}
                           onBlur={(event) => {
                             if (event.target.value.endsWith('.')) setOrderAmount(event.target.value.slice(0, -1));
+                          }}
+                        />
+                        <span className="pt-input-group__suffix">RMB</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="pt-form-item">
+                    <label>商品成本</label>
+                    <div className="pt-form-control">
+                      <div className="pt-input-group">
+                        <input
+                          className="pt-input"
+                          placeholder={amountPlaceholder}
+                          value={goodsCost}
+                          disabled={!isOffline}
+                          onChange={(event) => setGoodsCost(filterAmountInput(event.target.value))}
+                          onBlur={(event) => {
+                            if (event.target.value.endsWith('.')) setGoodsCost(event.target.value.slice(0, -1));
                           }}
                         />
                         <span className="pt-input-group__suffix">RMB</span>
@@ -457,11 +515,48 @@ export function EditDialog({
                       <div className="pt-input-group">
                         <input
                           className="pt-input"
-                          placeholder="请输入"
+                          placeholder={amountPlaceholder}
                           value={shippingFee}
+                          disabled={!isOffline}
                           onChange={(event) => setShippingFee(filterAmountInput(event.target.value))}
                           onBlur={(event) => {
                             if (event.target.value.endsWith('.')) setShippingFee(event.target.value.slice(0, -1));
+                          }}
+                        />
+                        <span className="pt-input-group__suffix">RMB</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="pt-form-item">
+                    <label>退款金额</label>
+                    <div className="pt-form-control">
+                      <div className="pt-input-group">
+                        <input
+                          className="pt-input"
+                          placeholder={amountPlaceholder}
+                          value={refundAmount}
+                          disabled={!isOffline}
+                          onChange={(event) => setRefundAmount(filterAmountInput(event.target.value))}
+                          onBlur={(event) => {
+                            if (event.target.value.endsWith('.')) setRefundAmount(event.target.value.slice(0, -1));
+                          }}
+                        />
+                        <span className="pt-input-group__suffix">RMB</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="pt-form-item">
+                    <label>运费退费</label>
+                    <div className="pt-form-control">
+                      <div className="pt-input-group">
+                        <input
+                          className="pt-input"
+                          placeholder={amountPlaceholder}
+                          value={isOffline ? shippingRefund : ''}
+                          disabled={!isOffline}
+                          onChange={(event) => setShippingRefund(filterAmountInput(event.target.value))}
+                          onBlur={(event) => {
+                            if (event.target.value.endsWith('.')) setShippingRefund(event.target.value.slice(0, -1));
                           }}
                         />
                         <span className="pt-input-group__suffix">RMB</span>
@@ -479,6 +574,87 @@ export function EditDialog({
                       />
                     </div>
                   </div>
+                </div>
+                <div className="pt-form-item amount-adjust-section">
+                  <label>修正金额</label>
+                  <div className="pt-form-control">
+                    <div className="amount-adjust-head">
+                      <span className="amount-adjust-desc">自定义修正项 · 加 / 减 + 金额，可添加多项</span>
+                      <button
+                        type="button"
+                        className="amount-adjust-add"
+                        onClick={() => setAdjustments((prev) => [...prev, { name: '', mode: 'add', value: '' }])}
+                      >
+                        + 添加一项
+                      </button>
+                    </div>
+                    <div className="amount-adjust-list">
+                      {adjustments.map((item, index) => (
+                        <div className="amount-adjust-row" key={index}>
+                          <input
+                            className="pt-input amount-adjust-name"
+                            placeholder="请输入修正项名称"
+                            value={item.name}
+                            onChange={(event) =>
+                              setAdjustments((prev) =>
+                                prev.map((row, i) => (i === index ? { ...row, name: event.target.value } : row)),
+                              )
+                            }
+                          />
+                          <div className="amount-adjust-mode">
+                            <Select
+                              value={item.mode}
+                              options={ADJUST_MODE_OPTIONS}
+                              width="100%"
+                              onChange={(v) =>
+                                setAdjustments((prev) =>
+                                  prev.map((row, i) => (i === index ? { ...row, mode: v === 'minus' ? 'minus' : 'add' } : row)),
+                                )
+                              }
+                            />
+                          </div>
+                          <div className="amount-adjust-value">
+                            <div className="pt-input-group">
+                              <input
+                                className="pt-input"
+                                placeholder="金额"
+                                value={item.value}
+                                onChange={(event) =>
+                                  setAdjustments((prev) =>
+                                    prev.map((row, i) =>
+                                      i === index ? { ...row, value: filterAmountInput(event.target.value) } : row,
+                                    ),
+                                  )
+                                }
+                                onBlur={(event) => {
+                                  if (event.target.value.endsWith('.')) {
+                                    const trimmed = event.target.value.slice(0, -1);
+                                    setAdjustments((prev) =>
+                                      prev.map((row, i) => (i === index ? { ...row, value: trimmed } : row)),
+                                    );
+                                  }
+                                }}
+                              />
+                              <span className="pt-input-group__suffix">RMB</span>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            className="amount-adjust-remove"
+                            aria-label="删除修正项"
+                            onClick={() => setAdjustments((prev) => prev.filter((_, i) => i !== index))}
+                          >
+                            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+                              <path d="M2 2l10 10M12 2L2 12" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+                            </svg>
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="amount-adjust-hint">修正项名称自定义填写；确定时按「加 / 减」汇总，逐项留痕（原型演示）</div>
+                  </div>
+                </div>
+                <div className="pt-form-grid">
                   <div className="pt-form-item pt-form-item--span2">
                     <label>备注</label>
                     <div className="pt-form-control">
@@ -532,7 +708,10 @@ const IMPORT_ERROR_INITIAL: string[][] = [
     '1123231016',
     '667cf71',
     'abc',
+    '',
     '-5',
+    '',
+    '',
     '0',
     '',
     'Packaging Box',
@@ -549,7 +728,10 @@ const IMPORT_ERROR_INITIAL: string[][] = [
     '1123231018',
     '667cf71',
     '120.567',
+    '100',
     '5.678',
+    '',
+    '',
     '1.5',
     'SF1234567890',
     '单肩包',
@@ -565,6 +747,9 @@ const IMPORT_ERROR_INITIAL: string[][] = [
     '324000056391',
     '1123231018',
     '667cf75',
+    '',
+    '',
+    '',
     '',
     '',
     '3',
@@ -583,7 +768,10 @@ const IMPORT_ERROR_INITIAL: string[][] = [
     '1123231020',
     '667cf80',
     '88',
+    '',
     '6',
+    '',
+    '',
     '3',
     'SF1234567892',
     '单肩包',
@@ -600,7 +788,10 @@ const IMPORT_ERROR_INITIAL: string[][] = [
     '1123231020',
     '667cf80',
     '88',
+    '',
     '6',
+    '',
+    '',
     '3',
     'SF1234567893',
     '单肩包',
@@ -665,31 +856,31 @@ function validateImportRows(rows: ImportRow[], checkSystem = false): string[][][
         else if (!amountPattern.test(value)) errors.push('金额格式不正确，请输入数字');
         else if (Number(value) < 0) errors.push('金额不能为负数');
         else if (!maxTwoDecimalsPattern.test(value)) errors.push('金额最多保留 2 位小数');
-      } else if (colIndex === 5) {
+      } else if (colIndex === 5 || colIndex === 6 || colIndex === 7 || colIndex === 8) {
         if (value) {
           if (!amountPattern.test(value)) errors.push('金额格式不正确，请输入数字');
           else if (Number(value) < 0) errors.push('金额不能为负数');
           else if (!maxTwoDecimalsPattern.test(value)) errors.push('金额最多保留 2 位小数');
         }
-      } else if (colIndex === 6) {
+      } else if (colIndex === 9) {
         if (value) {
           if (!amountPattern.test(value)) errors.push('采购数量必须为正整数');
           else if (Number(value) <= 0) errors.push('采购数量必须大于 0');
           else if (!/^\d+$/.test(value)) errors.push('采购数量必须为正整数');
         }
-      } else if (colIndex === 9) {
+      } else if (colIndex === 12) {
         if (value && !platformNames.includes(value)) {
           errors.push(`采购渠道不存在，可选：${platformNames.join('、')}`);
         }
-      } else if (colIndex === 10) {
+      } else if (colIndex === 13) {
         if (value && !isValidLink(value)) {
-          errors.push('采购源需为有效链接，请以 http:// 或 https:// 开头');
+          errors.push('采购源链接需为有效链接，请以 http:// 或 https:// 开头');
         }
-      } else if (colIndex === 11) {
+      } else if (colIndex === 14) {
         if (value && !SYSTEM_SUPPLIERS.includes(value)) {
           errors.push('供应商不存在，请核对系统中的供应商名称');
         }
-      } else if (colIndex === 13) {
+      } else if (colIndex === 16) {
         if (value && !accountNames.includes(value)) {
           errors.push('采购账号不存在，请核对系统中的采购账号');
         }
@@ -782,7 +973,7 @@ function ImportErrorDialog({
       </div>
       <div className="import-error-table-wrap">
         <table className="import-error-table">
-          <colgroup><col style={{ width: '64px' }} /><col style={{ width: '48px' }} /><col style={{ width: '130px' }} /><col style={{ width: '140px' }} /><col style={{ width: '150px' }} /><col style={{ width: '150px' }} /><col style={{ width: '130px' }} /><col style={{ width: '95px' }} /><col style={{ width: '95px' }} /><col style={{ width: '115px' }} /><col style={{ width: '115px' }} /><col style={{ width: '90px' }} /><col style={{ width: '75px' }} /><col style={{ width: '100px' }} /><col style={{ width: '75px' }} /><col style={{ width: '90px' }} /><col style={{ width: '75px' }} /></colgroup>
+          <colgroup><col style={{ width: '64px' }} /><col style={{ width: '48px' }} /><col style={{ width: '130px' }} /><col style={{ width: '140px' }} /><col style={{ width: '150px' }} /><col style={{ width: '150px' }} /><col style={{ width: '130px' }} /><col style={{ width: '95px' }} /><col style={{ width: '95px' }} /><col style={{ width: '95px' }} /><col style={{ width: '95px' }} /><col style={{ width: '95px' }} /><col style={{ width: '115px' }} /><col style={{ width: '115px' }} /><col style={{ width: '90px' }} /><col style={{ width: '75px' }} /><col style={{ width: '100px' }} /><col style={{ width: '75px' }} /><col style={{ width: '90px' }} /><col style={{ width: '75px' }} /></colgroup>
           <thead>
             <tr>
               <th className="import-error-op">操作</th>
@@ -928,7 +1119,7 @@ export function ImportDialog({
       <div className="cm-import-dialog__body">
         <div className="cm-import-notice" role="note">
           <span className="cm-import-notice-icon" aria-hidden="true">!</span>
-          <span>您可在采购单列表勾选采购单后，在底部批量操作区点击「导出采购数据模板」导出模板，在导出的模板基础上编辑后再导入。</span>
+          <span>您可通过「导出」选择系统模板「采购单数据导入模板」导出，在导出的模板基础上编辑后再导入。</span>
         </div>
         <div className="cm-import-panel">
           <div className="cm-import-excel-icon" aria-hidden="true">
@@ -1003,6 +1194,9 @@ export function ImportDialog({
         {existingAction === 'skip' ? (
           <div className="cm-import-existing-hint">采购总额和采购运费为 0 时视为无数据，选择「跳过」也会直接覆盖已有数据。</div>
         ) : null}
+        <div className="cm-import-online-hint">
+          线上采购的采购单：采购总额、商品成本、采购运费、退款金额、运费退费通过采购渠道自动获取，导入时不会更改，也不参与校验。
+        </div>
       </div>
       </Modal>
       {errorOpen ? (
@@ -1188,463 +1382,6 @@ export function VoidDialog({
               }}
             />
             {error ? <div className="pt-void-error">{error}</div> : null}
-          </div>
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
-/* ---------- 统一导出 ---------- */
-interface ExportField {
-  key: string;
-  source: string;
-  group: string;
-  name: string;
-  primary?: boolean;
-}
-
-const PURCHASE_GROUPS: { title: string; fields: string[] }[] = [
-  { title: '基础信息', fields: ['采购渠道订单号', '平台订单号', '平台订单状态', '平台订单标记'] },
-  { title: '金额信息', fields: ['采购总额', '采购运费', '付款状态'] },
-  { title: '物流信息', fields: ['国内运单号', '国内包裹状态', '国内跟踪信息', '国际运单号', '国际物流状态', '国际跟踪信息'] },
-  { title: '采购信息', fields: ['采购渠道', '买手号', '采购账号'] },
-  {
-    title: '时间节点',
-    fields: ['平台订单创建时间', '平台订单付款时间', '采购订单创建时间', '采购订单付款时间', '国内物流签收时间', '平台订单提交平台时间', '采购订单出库时间'],
-  },
-  { title: '出入库', fields: ['入库状态', '入库数量', '出库状态', '出库数量', '出库备注'] },
-  { title: '其他', fields: ['平台产品图像'] },
-];
-
-const OTHER_SOURCES: { source: string; groups: { title: string; fields: string[] }[] }[] = [
-  {
-    source: '我的订单',
-    groups: [
-      { title: '订单信息', fields: ['订单号', '平台订单号', '店铺名称', '订单状态', '买家账号'] },
-    ],
-  },
-  {
-    source: '认领中心',
-    groups: [
-      { title: '认领信息', fields: ['货源链接', '采集平台', '认领状态', '认领时间'] },
-    ],
-  },
-  {
-    source: '我的商品',
-    groups: [
-      { title: '商品信息', fields: ['线上产品编号', '产品标题', 'SKU 编码', '库存数量'] },
-    ],
-  },
-  {
-    source: '订单明细报表',
-    groups: [
-      { title: '明细信息', fields: ['订单号', 'SKU 编码', '数量', '单价', '销售额'] },
-    ],
-  },
-  {
-    source: '国际物流轨迹',
-    groups: [
-      { title: '轨迹信息', fields: ['运单号', '物流状态', '轨迹信息', '更新时间'] },
-    ],
-  },
-];
-
-const PURCHASE_FIELDS: ExportField[] = PURCHASE_GROUPS.flatMap((group) =>
-  group.fields.map((name) => ({
-    key: `采购单跟踪|${name}`,
-    source: '采购单跟踪',
-    group: group.title,
-    name,
-    primary: name === '采购渠道订单号',
-  })),
-);
-
-const ALL_FIELDS: ExportField[] = [
-  ...PURCHASE_FIELDS,
-  ...OTHER_SOURCES.flatMap((src) =>
-    src.groups.flatMap((group) =>
-      group.fields.map((name) => ({
-        key: `${src.source}|${name}`,
-        source: src.source,
-        group: group.title,
-        name,
-      })),
-    ),
-  ),
-];
-
-const FIELD_MAP: Record<string, ExportField> = ALL_FIELDS.reduce((acc, field) => {
-  acc[field.key] = field;
-  return acc;
-}, {} as Record<string, ExportField>);
-
-const DEFAULT_SELECTED = ['采购单跟踪|采购渠道订单号'];
-
-interface ExportTemplate {
-  name: string;
-  fields: string[];
-}
-
-const BUILTIN_TEMPLATES: ExportTemplate[] = [
-  { name: '默认模板', fields: ['采购单跟踪|采购渠道订单号'] },
-  {
-    name: '采购成本导出',
-    fields: [
-      '采购单跟踪|采购渠道订单号',
-      '采购单跟踪|平台订单号',
-      '采购单跟踪|采购渠道',
-      '采购单跟踪|采购账号',
-      '采购单跟踪|采购总额',
-      '采购单跟踪|采购运费',
-      '采购单跟踪|付款状态',
-    ],
-  },
-  {
-    name: '物流跟踪导出',
-    fields: [
-      '采购单跟踪|采购渠道订单号',
-      '采购单跟踪|国内运单号',
-      '采购单跟踪|国内包裹状态',
-      '采购单跟踪|国际运单号',
-      '采购单跟踪|国际物流状态',
-      '采购单跟踪|国际跟踪信息',
-    ],
-  },
-];
-
-export function ExportDialog({
-  onClose,
-  notify,
-}: {
-  onClose: () => void;
-  notify: (type: 'success' | 'warning' | 'error' | 'info', text: string) => void;
-}) {
-  const [selected, setSelected] = useState<string[]>(DEFAULT_SELECTED);
-  const [templates, setTemplates] = useState<ExportTemplate[]>(BUILTIN_TEMPLATES);
-  const [templateName, setTemplateName] = useState('');
-  const [manageOpen, setManageOpen] = useState(false);
-  const [purchaseOpen, setPurchaseOpen] = useState(true);
-  const [openSources, setOpenSources] = useState<Record<string, boolean>>({});
-  const [closing, setClosing] = useState(false);
-  const dragIndex = useRef<number | null>(null);
-
-  const startClose = () => {
-    if (closing) return;
-    setClosing(true);
-  };
-
-  const purchaseSelectedCount = useMemo(
-    () => PURCHASE_FIELDS.filter((f) => selected.includes(f.key)).length,
-    [selected],
-  );
-
-  const toggleField = (key: string) => {
-    if (FIELD_MAP[key]?.primary) return;
-    setSelected((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
-  };
-
-  const toggleGroup = (fields: string[]) => {
-    const keys = fields.map((name) => `采购单跟踪|${name}`);
-    const allSelected = keys.every((k) => selected.includes(k));
-    setSelected((prev) => {
-      if (allSelected) return prev.filter((k) => !keys.includes(k) || FIELD_MAP[k]?.primary);
-      const missing = keys.filter((k) => !prev.includes(k));
-      return [...prev, ...missing];
-    });
-  };
-
-  const toggleSource = (fields: ExportField[]) => {
-    const keys = fields.map((f) => f.key);
-    const allSelected = keys.every((k) => selected.includes(k));
-    setSelected((prev) => {
-      if (allSelected) return prev.filter((k) => !keys.includes(k) || FIELD_MAP[k]?.primary);
-      const missing = keys.filter((k) => !prev.includes(k));
-      return [...prev, ...missing];
-    });
-  };
-
-  const templateOptions: SelectOption[] = templates.map((t) => ({ label: t.name, value: t.name }));
-
-  const applyTemplate = (name: any) => {
-    setTemplateName(String(name || ''));
-    const tpl = templates.find((t) => t.name === name);
-    if (tpl) setSelected(tpl.fields.filter((k) => FIELD_MAP[k]));
-  };
-
-  const saveTemplate = () => {
-    if (!selected.length) {
-      notify('warning', '请先选择导出字段');
-      return;
-    }
-    let idx = 1;
-    while (templates.some((t) => t.name === `自定义模板${idx}`)) idx += 1;
-    const name = `自定义模板${idx}`;
-    const next = [...templates, { name, fields: selected.slice() }];
-    setTemplates(next);
-    setTemplateName(name);
-    notify('success', '模板保存成功');
-  };
-
-  const confirmExport = () => {
-    if (!selected.length) {
-      notify('warning', '请至少选择一个导出字段');
-      return;
-    }
-    notify('success', '导出任务已创建，可前往任务管理器查看并下载');
-    startClose();
-  };
-
-  return (
-    <Modal
-      title="统一导出 - 当前来源: 采购单跟踪"
-      width={1050}
-      top="7vh"
-      className="pt-export-modal"
-      animated
-      closing={closing}
-      onClosed={onClose}
-      onClose={startClose}
-      footer={
-        <div className="pt-export-footer">
-          <span className="pt-export-count">已选 {selected.length} / {ALL_FIELDS.length} 字段</span>
-          <div className="pt-export-actions">
-            <Btn type="orange-outline" onClick={startClose}>取消</Btn>
-            <Btn type="orange-outline" onClick={saveTemplate}>保存为模板</Btn>
-            <Btn type="ghost-success" onClick={confirmExport}>确认导出</Btn>
-          </div>
-        </div>
-      }
-    >
-      <div className="ue-wrap">
-        <div className="ue-tip">
-          <span className="ue-tip-icon">!</span>
-          <span>导出将以 采购单跟踪 的当前筛选条件为准</span>
-        </div>
-        <div className="ue-toolbar">
-          <div className="ue-template-select">
-            <Select
-              value={templateName}
-              options={templateOptions}
-              placeholder="- 选择模版快速填充 -"
-              width="100%"
-              clearable
-              onChange={applyTemplate}
-            />
-          </div>
-          <button type="button" className="ue-link" onClick={() => setManageOpen((v) => !v)}>
-            管理模版
-          </button>
-        </div>
-        {manageOpen ? (
-          <div className="ue-manage">
-            {templates.map((tpl) => (
-              <div className="ue-manage-item" key={tpl.name}>
-                <span className="ue-manage-name">{tpl.name}</span>
-                <span className="ue-manage-meta">{tpl.fields.length} 个字段</span>
-                <button
-                  type="button"
-                  className="ue-manage-apply"
-                  onClick={() => {
-                    applyTemplate(tpl.name);
-                    setManageOpen(false);
-                  }}
-                >
-                  使用
-                </button>
-                <button
-                  type="button"
-                  className="ue-manage-del"
-                  onClick={() => {
-                    setTemplates((prev) => prev.filter((t) => t.name !== tpl.name));
-                    if (templateName === tpl.name) setTemplateName('');
-                  }}
-                >
-                  删除
-                </button>
-              </div>
-            ))}
-          </div>
-        ) : null}
-
-        <div className="ue-panels">
-          <div className="ue-panel ue-panel--left">
-            <div className="ue-panel-head">可选字段（按来源分组）</div>
-            <div className="ue-panel-body">
-              <div className="ue-source">
-                <div className="ue-source-head">
-                  <button
-                    type="button"
-                    className="ue-caret"
-                    onClick={() => setPurchaseOpen((v) => !v)}
-                    aria-label="展开或收起"
-                  >
-                    <svg width="10" height="10" viewBox="0 0 10 10" style={{ transform: purchaseOpen ? 'rotate(0deg)' : 'rotate(-90deg)' }} aria-hidden="true">
-                      <path d="M1.5 3l3.5 4 3.5-4" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  </button>
-                  <span className="ue-source-name">采购单跟踪</span>
-                  <span className="ue-source-badge">当前页</span>
-                  <span className="ue-source-count">{PURCHASE_FIELDS.length} 字段</span>
-                  <label className="ue-check" onClick={(event) => event.stopPropagation()}>
-                    <span
-                      className={`ue-checkbox${purchaseSelectedCount === PURCHASE_FIELDS.length ? ' is-checked' : purchaseSelectedCount > 0 ? ' is-indeterminate' : ''}`}
-                      onClick={() => toggleSource(PURCHASE_FIELDS)}
-                    />
-                    <span>全选</span>
-                  </label>
-                </div>
-                {purchaseOpen ? (
-                  <div className="ue-groups">
-                    {PURCHASE_GROUPS.map((group) => {
-                      const keys = group.fields.map((name) => `采购单跟踪|${name}`);
-                      const count = keys.filter((k) => selected.includes(k)).length;
-                      return (
-                        <div className="ue-group" key={group.title}>
-                          <div className="ue-group-head">
-                            <span className="ue-group-title">{group.title}</span>
-                            <span className="ue-group-count">{group.fields.length} 字段</span>
-                            <label className="ue-check" onClick={(event) => event.stopPropagation()}>
-                              <span
-                                className={`ue-checkbox${count === keys.length ? ' is-checked' : count > 0 ? ' is-indeterminate' : ''}`}
-                                onClick={() => toggleGroup(group.fields)}
-                              />
-                              <span>全选</span>
-                            </label>
-                          </div>
-                          <div className="ue-chips">
-                            {group.fields.map((name) => {
-                              const key = `采购单跟踪|${name}`;
-                              const active = selected.includes(key);
-                              return (
-                                <button
-                                  type="button"
-                                  key={key}
-                                  className={`ue-chip${active ? ' is-selected' : ''}`}
-                                  onClick={() => toggleField(key)}
-                                >
-                                  {name}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : null}
-              </div>
-
-              {OTHER_SOURCES.map((src) => {
-                const fields = ALL_FIELDS.filter((f) => f.source === src.source);
-                const count = fields.filter((f) => selected.includes(f.key)).length;
-                const expanded = !!openSources[src.source];
-                return (
-                  <div className="ue-source ue-source--other" key={src.source}>
-                    <div className="ue-source-head">
-                      <button
-                        type="button"
-                        className="ue-caret"
-                        onClick={() => setOpenSources((prev) => ({ ...prev, [src.source]: !prev[src.source] }))}
-                        aria-label="展开或收起"
-                      >
-                        <svg width="10" height="10" viewBox="0 0 10 10" style={{ transform: expanded ? 'rotate(0deg)' : 'rotate(-90deg)' }} aria-hidden="true">
-                          <path d="M1.5 3l3.5 4 3.5-4" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                      </button>
-                      <span className="ue-source-name">{src.source}</span>
-                      <span className="ue-source-count">{fields.length} 字段</span>
-                      <label className="ue-check" onClick={(event) => event.stopPropagation()}>
-                        <span
-                          className={`ue-checkbox${count === fields.length ? ' is-checked' : count > 0 ? ' is-indeterminate' : ''}`}
-                          onClick={() => toggleSource(fields)}
-                        />
-                        <span>全选</span>
-                      </label>
-                    </div>
-                    {expanded ? (
-                      <div className="ue-chips ue-chips--other">
-                        {fields.map((f) => (
-                          <button
-                            type="button"
-                            key={f.key}
-                            className={`ue-chip${selected.includes(f.key) ? ' is-selected' : ''}`}
-                            onClick={() => toggleField(f.key)}
-                          >
-                            {f.name}
-                          </button>
-                        ))}
-                      </div>
-                    ) : null}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="ue-panel ue-panel--right">
-            <div className="ue-panel-head">已选字段（拖拽排序导出顺序）</div>
-            <div className="ue-panel-body">
-              {selected.length === 0 ? (
-                <div className="ue-empty">请从左侧选择需要导出的字段</div>
-              ) : (
-                selected.map((key, index) => {
-                  const field = FIELD_MAP[key];
-                  if (!field) return null;
-                  return (
-                    <div
-                      key={key}
-                      className="ue-selected-item"
-                      draggable
-                      onDragStart={(event) => {
-                        dragIndex.current = index;
-                        event.dataTransfer.effectAllowed = 'move';
-                        try {
-                          event.dataTransfer.setData('text/plain', key);
-                        } catch {
-                          // ignore
-                        }
-                      }}
-                      onDragOver={(event) => event.preventDefault()}
-                      onDrop={(event) => {
-                        event.preventDefault();
-                        const from = dragIndex.current;
-                        dragIndex.current = null;
-                        if (from === null || from === index) return;
-                        setSelected((prev) => {
-                          const next = prev.slice();
-                          const [moved] = next.splice(from, 1);
-                          next.splice(index, 0, moved);
-                          return next;
-                        });
-                      }}
-                    >
-                      <span className="ue-drag" aria-hidden="true">
-                        <svg width="8" height="14" viewBox="0 0 8 14" fill="currentColor">
-                          <circle cx="2" cy="2" r="1.2" /><circle cx="6" cy="2" r="1.2" />
-                          <circle cx="2" cy="7" r="1.2" /><circle cx="6" cy="7" r="1.2" />
-                          <circle cx="2" cy="12" r="1.2" /><circle cx="6" cy="12" r="1.2" />
-                        </svg>
-                      </span>
-                      <span className="ue-index">{index + 1}</span>
-                      <span className="ue-selected-source">{field.source}</span>
-                      <span className="ue-selected-name">{field.name}</span>
-                      {field.primary ? <span className="ue-primary-tag">主键</span> : null}
-                      {field.primary ? null : (
-                        <button
-                          type="button"
-                          className="ue-remove"
-                          title="移除"
-                          onClick={() => toggleField(key)}
-                        >
-                          ×
-                        </button>
-                      )}
-                    </div>
-                  );
-                })
-              )}
-            </div>
           </div>
         </div>
       </div>
