@@ -59,8 +59,11 @@ export function AdListCard({
     );
     metrics = [
       { label: '广告消耗', value: fmtMoney(item.cost) },
-      { label: '广告归因整单 GMV', value: fmtMoney(item.gmv) },
+      { label: '整店广告消耗', value: fmtMoney(item.storeAdCost) },
+      { label: '广告归因订单 GMV', value: fmtMoney(item.gmv) },
+      { label: '商品 GMV', value: fmtMoney(item.productGmv) },
       { label: '整店 GMV', value: fmtMoney(item.storeGmv) },
+      { label: '广告消耗占比', value: fmtPct(item.costRatio) },
       { label: '广告 GMV 占比', value: fmtPct(item.adRatio) },
       { label: '投产比', value: fmtRoas(item.roas) },
     ];
@@ -76,9 +79,10 @@ export function AdListCard({
     );
     metrics = [
       { label: '广告消耗', value: fmtMoney(plan.cost) },
+      { label: '整店广告消耗', value: fmtMoney(plan.storeAdCost) },
       { label: '广告 GMV', value: fmtMoney(plan.gmv) },
-      { label: '广告订单数', value: fmtInt(plan.orders) },
-      { label: '点击量', value: fmtInt(plan.click) },
+      { label: '广告消耗占比', value: fmtPct(plan.costRatio) },
+      { label: '广告 GMV 占比', value: fmtPct(plan.adRatio) },
       { label: '投产比', value: fmtRoas(plan.roas) },
     ];
   } else {

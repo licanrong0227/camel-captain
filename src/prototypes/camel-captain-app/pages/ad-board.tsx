@@ -78,16 +78,20 @@ const SORT_OPTIONS: Record<AdViewKey, Array<{ key: string; label: string }>> = {
   ],
   item: [
     { key: 'cost', label: '广告消耗' },
-    { key: 'gmv', label: '广告归因整单 GMV' },
+    { key: 'storeAdCost', label: '整店广告消耗' },
+    { key: 'gmv', label: '广告归因订单 GMV' },
+    { key: 'productGmv', label: '商品 GMV' },
     { key: 'storeGmv', label: '整店 GMV' },
+    { key: 'costRatio', label: '广告消耗占比' },
     { key: 'adRatio', label: '广告 GMV 占比' },
     { key: 'roas', label: '投产比' },
   ],
   plan: [
     { key: 'cost', label: '广告消耗' },
+    { key: 'storeAdCost', label: '整店广告消耗' },
     { key: 'gmv', label: '广告 GMV' },
-    { key: 'orders', label: '订单数' },
-    { key: 'click', label: '点击量' },
+    { key: 'costRatio', label: '广告消耗占比' },
+    { key: 'adRatio', label: '广告 GMV 占比' },
     { key: 'roas', label: '投产比' },
   ],
   word: [
@@ -418,9 +422,14 @@ export function AdBoardPage({
 
   const itemRows = useMemo(() => {
     const gmvByStore = new Map(storeRows.map((row) => [row.storeId, row.storeGmv]));
-    return buildItemRows(adsOf(viewFilters.item.adType), gmvByStore);
+    const storeAdCostByStore = new Map(storeRows.map((row) => [row.storeId, row.adCost]));
+    return buildItemRows(adsOf(viewFilters.item.adType), gmvByStore, storeAdCostByStore);
   }, [adRows, viewFilters.item.adType, storeRows]);
-  const planRows = useMemo(() => buildPlanRows(adsOf(viewFilters.plan.adType)), [adRows, viewFilters.plan.adType]);
+  const planRows = useMemo(() => {
+    const gmvByStore = new Map(storeRows.map((row) => [row.storeId, row.storeGmv]));
+    const storeAdCostByStore = new Map(storeRows.map((row) => [row.storeId, row.adCost]));
+    return buildPlanRows(adsOf(viewFilters.plan.adType), gmvByStore, storeAdCostByStore);
+  }, [adRows, viewFilters.plan.adType, storeRows]);
   const wordRows = useMemo(() => buildWordRows(ordersOf(viewFilters.word.adType)), [orderRows, viewFilters.word.adType]);
 
   const keyword = view === 'store' ? '' : viewFilter.keyword.trim().toLowerCase();
@@ -1284,6 +1293,7 @@ export function AdBoardPage({
         open={detailTarget !== null}
         target={detailTarget}
         prodRows={activeAdRows}
+        allProdRows={adRows}
         orderRows={activeOrderRows}
         from={from}
         to={to}

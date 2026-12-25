@@ -5,6 +5,7 @@ import './advanced-filter.css';
 import {
   DEFAULT_PROVIDER,
   isHighRiskOrder,
+  isMergedOrder,
   orderLogisticsStage,
   orderPaymentStage,
   sumQty,
@@ -351,7 +352,7 @@ const SYSTEM_STATUS_LABEL: Record<string, string> = {
 
 function mergeStatesOf(order: Order): string[] {
   const states: string[] = [];
-  const merged = order.mergeStatus === 2 || Boolean(order.mergedParentId) || Boolean(order.mergedOrders?.length);
+  const merged = isMergedOrder(order);
   const split = Boolean(order.splitParentId) || Boolean(order.childOrders?.length);
   if (merged) states.push('已合并');
   if (split) states.push('已拆分');

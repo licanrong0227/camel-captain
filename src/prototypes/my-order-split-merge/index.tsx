@@ -33,7 +33,7 @@ import { OrderTable, MARK_TAGS } from './components/OrderTable';
 import { SelectBox } from './components/SelectBox';
 import { SplitDialog } from './components/SplitDialog';
 import { MergeDialog, type MergeTrackChoice } from './components/MergeDialog';
-import { SplitOriginDialog, ChannelDialog, ZipDialog, PurchaseInfoDialog, ImportSourceDialog } from './components/Dialogs';
+import { SplitOriginDialog, PackageDialog, UnmergeDialog, RowPromptDialog, RouteAuditDialog, ApplyWaybillDialog, type UnmergePackageInfo, ChannelDialog, ZipDialog, PurchaseInfoDialog, ImportSourceDialog } from './components/Dialogs';
 import UnifiedExportDialog from '../common/UnifiedExportDialog';
 import { EXPORT_PAGE_KEYS, type ExportSourcePage } from '../common/unified-export-data';
 import ExportCreatedDialog from '../common/ExportCreatedDialog';
@@ -66,6 +66,8 @@ import {
   orderPaymentStage,
   sumQty,
   sumSales,
+  isMergedOrder,
+  getPackageMembers,
   isOrderMergedRow,
   validateMergePackageRows,
   genMergePackageNo,
@@ -186,14 +188,13 @@ function sortTime(order: Order): string {
   return order.times.pay && order.times.pay !== '-' ? order.times.pay : order.times.create === '-' ? '' : order.times.create;
 }
 
+function nowText(): string {
+  const d = new Date();
+  const pad = (v: number) => String(v).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
 function updateRowOrder(orders: Order[], row: OrderRowRef, updater: (o: Order) => Order): Order[] {
-  if (row.kind === 'merge-member') {
-    return orders.map((o) =>
-      o.id === row.groupMainId
-        ? { ...o, mergedOrders: (o.mergedOrders || []).map((m) => (m.id === row.order.id ? updater(m) : m)) }
-        : o,
-    );
-  }
   if (row.kind === 'split-child') {
     return orders.map((o) =>
       o.id === row.groupMainId
@@ -211,10 +212,6 @@ function findOrderEverywhere(orders: Order[], orderId: number): Order | null {
       const hit = findOrderEverywhere(order.childOrders, orderId);
       if (hit) return hit;
     }
-    if (order.mergedOrders) {
-      const hit = findOrderEverywhere(order.mergedOrders, orderId);
-      if (hit) return hit;
-    }
   }
   return null;
 }
@@ -222,34 +219,19 @@ function findOrderEverywhere(orders: Order[], orderId: number): Order | null {
 function patchOrderTree(orders: Order[], orderId: number, updater: (order: Order) => Order): Order[] {
   return orders.map((order) => {
     if (order.id === orderId) return updater(order);
-    let next = order;
     if (order.childOrders?.some((child) => child.id === orderId)) {
-      next = {
-        ...next,
-        childOrders: next.childOrders!.map((child) => (child.id === orderId ? updater(child) : child)),
+      return {
+        ...order,
+        childOrders: order.childOrders!.map((child) => (child.id === orderId ? updater(child) : child)),
       };
     }
-    if (order.mergedOrders?.some((member) => member.id === orderId)) {
-      next = {
-        ...next,
-        mergedOrders: next.mergedOrders!.map((member) => (member.id === orderId ? updater(member) : member)),
-      };
-    }
-    return next;
+    return order;
   });
 }
 
 function removeRow(orders: Order[], row: OrderRowRef): Order[] {
-  if (row.kind === 'merge-main' || row.kind === 'split-original' || row.kind === 'normal') {
+  if (row.kind === 'split-original' || row.kind === 'normal') {
     return orders.filter((o) => o.id !== row.order.id);
-  }
-  if (row.kind === 'merge-member') {
-    return orders.map((o) => {
-      if (o.id !== row.groupMainId) return o;
-      const rest = (o.mergedOrders || []).filter((m) => m.id !== row.order.id);
-      if (rest.length === 0) return { ...o, mergedOrders: undefined, mergeStatus: 0, packageNo: undefined };
-      return { ...o, mergedOrders: rest };
-    });
   }
   return orders.flatMap((o) => {
     if (o.id !== row.groupMainId) return [o];
@@ -318,9 +300,28 @@ export default function MyOrderSplitMergePage() {
   const toastSeq = useRef(0);
 
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
+  const [applyWaybillState, setApplyWaybillState] = useState<{
+    row: OrderRowRef;
+    members: Order[];
+    existing: string;
+    packageNo: string;
+  } | null>(null);
+  const [rowPrompt, setRowPrompt] = useState<{
+    row: OrderRowRef;
+    notice?: React.ReactNode;
+  } | null>(null);
+  const [routeAuditRow, setRouteAuditRow] = useState<OrderRowRef | null>(null);
   const [splitOrder, setSplitOrder] = useState<Order | null>(null);
   const [mergeRows, setMergeRows] = useState<OrderRowRef[]>([]);
   const [detailRow, setDetailRow] = useState<OrderRowRef | null>(null);
+  const [packageDialogNo, setPackageDialogNo] = useState<string | null>(null);
+  const [packageDialogStacked, setPackageDialogStacked] = useState(false);
+  const [unmergeState, setUnmergeState] = useState<{
+    packages: UnmergePackageInfo[];
+    packageNos: string[];
+    totalOrders: number;
+    scope: 'single' | 'batch';
+  } | null>(null);
   const [declareOpen, setDeclareOpen] = useState(false);
   const [originParentId, setOriginParentId] = useState<number | null>(null);
   const [channelTarget, setChannelTarget] = useState<{ rows: OrderRowRef[]; current: string } | null>(null);
@@ -607,6 +608,10 @@ export default function MyOrderSplitMergePage() {
       notify('error', '子单不支持拆包');
       return;
     }
+    if (isOrderMergedRow(row)) {
+      notify('error', '已合包订单不能拆包，请先解除合包');
+      return;
+    }
     if (o.childOrders && o.childOrders.length > 0) {
       notify('error', '该订单已拆包，无法再次拆包');
       return;
@@ -744,6 +749,11 @@ export default function MyOrderSplitMergePage() {
     return fresh ? { ...detailRow, order: fresh } : null;
   }, [detailRow, orders]);
 
+  const liveDetailPackage = useMemo(() => {
+    const order = liveDetailRow?.order;
+    return order && isMergedOrder(order) && order.packageNo ? getPackageMembers(orders, order.packageNo) : [];
+  }, [liveDetailRow, orders]);
+
   const handleUpdateOrder = useCallback((orderId: number, updater: (order: Order) => Order) => {
     setOrders((prev) => patchOrderTree(prev, orderId, updater));
   }, []);
@@ -771,30 +781,62 @@ export default function MyOrderSplitMergePage() {
 
   const handleMergeConfirm = (selectedOrders: Order[], choice: MergeTrackChoice) => {
     if (selectedOrders.length === 0) return;
-    const mainOrder = selectedOrders[0];
-    const memberIds = new Set(selectedOrders.slice(1).map((o) => o.id));
-    const members = selectedOrders.slice(1).map<Order>((o) => ({
-      ...cloneOrderShallow(o),
-      mergeStatus: 2,
-      mergedParentId: mainOrder.id,
-    }));
     const packageNo = genMergePackageNo();
-    const mergedMain: Order = {
-      ...cloneOrderShallow(mainOrder),
-      mergeStatus: 2,
-      packageNo,
-      mergedOrders: members,
-      logistics: {
-        ...mainOrder.logistics,
-        deliveryNos: choice.deliveryNo ? [choice.deliveryNo] : [],
-        trackSubmitted: false,
-      },
-    };
-    setOrders((prev) => prev.filter((o) => !memberIds.has(o.id)).map((o) => (o.id === mainOrder.id ? mergedMain : o)));
+    const ids = new Set(selectedOrders.map((o) => o.id));
+    setOrders((prev) =>
+      prev.map((o) => {
+        if (!ids.has(o.id)) return o;
+        return {
+          ...cloneOrderShallow(o),
+          mergeStatus: 2,
+          packageNo,
+          logistics: {
+            ...o.logistics,
+            deliveryNos: choice.deliveryNo ? [choice.deliveryNo] : [],
+            trackSubmitted: false,
+          },
+        };
+      }),
+    );
     setMergeRows([]);
     setExpandedId(null);
     clearSelection();
     notify('success', '合包成功');
+  };
+
+  const unmergePackages = (packageNos: string[], assignments?: Record<string, number>) => {
+    const pkgSet = new Set(packageNos);
+    setOrders((prev) =>
+      prev.map((o) => {
+        if (!isMergedOrder(o) || !o.packageNo || !pkgSet.has(o.packageNo)) return o;
+        const keepId = assignments?.[o.packageNo];
+        const keepWaybill = keepId === undefined || keepId === o.id;
+        const next: Order = {
+          ...cloneOrderShallow(o),
+          mergeStatus: 0,
+          packageNo: undefined,
+        };
+        if (!keepWaybill) {
+          next.logistics = { ...o.logistics, deliveryNos: [], trackSubmitted: false };
+          if (o.delivery) next.delivery = { ...o.delivery, deliveryNo: '' };
+        }
+        return next;
+      }),
+    );
+  };
+
+  const buildUnmergePackages = (packageNos: string[]): UnmergePackageInfo[] =>
+    packageNos.map((packageNo) => {
+      const members = getPackageMembers(orders, packageNo);
+      const deliveryNo = members.find((m) => m.logistics.deliveryNos[0])?.logistics.deliveryNos[0] || '';
+      return { packageNo, members, deliveryNo };
+    });
+
+  const finishUnmerge = (packageNos: string[], assignments: Record<string, number>) => {
+    unmergePackages(packageNos, assignments);
+    setExpandedId(null);
+    clearSelection();
+    notify('success', '解除合包成功');
   };
 
   const handleBatchUnmerge = () => {
@@ -803,31 +845,36 @@ export default function MyOrderSplitMergePage() {
       notify('warning', '请选择已合包的订单');
       return;
     }
-    const count = mergedSelected.length;
+    const packageNos = Array.from(
+      new Set(mergedSelected.map((r) => r.order.packageNo).filter((no): no is string => Boolean(no))),
+    );
+    const infos = buildUnmergePackages(packageNos);
+    const totalOrders = infos.reduce((sum, info) => sum + info.members.length, 0);
+    if (infos.some((info) => info.deliveryNo)) {
+      setUnmergeState({ packages: infos, packageNos, totalOrders, scope: 'batch' });
+      return;
+    }
     setConfirmState({
       title: '解除合包',
-      content: `确定解除选中的 ${count} 个合包订单吗？`,
+      content: `确定解除选中的 ${packageNos.length} 个包裹吗？包裹内共 ${totalOrders} 个订单将恢复为独立订单。`,
+      onConfirm: () => finishUnmerge(packageNos, {}),
+    });
+  };
+
+  const handleUnmergePackage = (packageNo: string) => {
+    const members = getPackageMembers(orders, packageNo);
+    if (members.length === 0) return;
+    const infos = buildUnmergePackages([packageNo]);
+    if (infos.some((info) => info.deliveryNo)) {
+      setUnmergeState({ packages: infos, packageNos: [packageNo], totalOrders: members.length, scope: 'single' });
+      return;
+    }
+    setConfirmState({
+      title: '解除合包',
+      content: `确定解除包裹 ${packageNo} 的合包吗？包裹内 ${members.length} 个订单将恢复为独立订单。`,
       onConfirm: () => {
-        const mainIds = Array.from(
-          new Set(mergedSelected.map((r) => (r.kind === 'merge-member' ? r.groupMainId : r.order.id))),
-        );
-        setOrders((prev) =>
-          prev.flatMap((o) => {
-            if (!mainIds.includes(o.id) || !o.mergedOrders || o.mergedOrders.length === 0) return [o];
-            const restoredMain: Order = {
-              ...cloneOrderShallow(o),
-              mergeStatus: 0,
-              packageNo: undefined,
-              mergedOrders: undefined,
-            };
-            const members = o.mergedOrders.map<Order>((m) => ({
-              ...cloneOrderShallow(m),
-              mergeStatus: 0,
-              mergedParentId: undefined,
-            }));
-            return [restoredMain, ...members];
-          }),
-        );
+        unmergePackages([packageNo]);
+        setPackageDialogNo(null);
         setExpandedId(null);
         clearSelection();
         notify('success', '解除合包成功');
@@ -835,13 +882,279 @@ export default function MyOrderSplitMergePage() {
     });
   };
 
+  const handleUpdatePackage = useCallback((packageNo: string, updater: (order: Order) => Order) => {
+    setOrders((prev) =>
+      prev.map((o) => (isMergedOrder(o) && o.packageNo === packageNo ? updater(o) : o)),
+    );
+  }, []);
+
   // ----- 行内其他动作 -----
-  const handleRouteAudit = (_row: OrderRowRef) => {
-    notify('success', '已提交线路审核');
+  const affectedRowsForRow = (row: OrderRowRef): OrderRowRef[] => {
+    const order = row.order;
+    if (!isMergedOrder(order) || !order.packageNo) return [row];
+    const packageNo = order.packageNo;
+    const ids = new Set(getPackageMembers(orders, packageNo).map((member) => member.id));
+    const mergedRows = allRows.filter((item) => ids.has(item.order.id));
+    return mergedRows.length > 0 ? mergedRows : [row];
   };
 
-  const handleEditChannel = (row: OrderRowRef) => {
-    setChannelTarget({ rows: [row], current: row.order.logistics.provider });
+  const applyLocalWaybill = (row: OrderRowRef, deliveryNo: string): number => {
+    const order = row.order;
+    if (isMergedOrder(order) && order.packageNo) {
+      const packageNo = order.packageNo;
+      const count = getPackageMembers(orders, packageNo).length;
+      setOrders((prev) =>
+        prev.map((o) => {
+          if (!isMergedOrder(o) || o.packageNo !== packageNo) return o;
+          return {
+            ...o,
+            delivery: { ...(o.delivery || {}), deliveryNo },
+            logistics: {
+              ...o.logistics,
+              deliveryNos:
+                o.logistics.deliveryNos.length > 0
+                  ? [deliveryNo, ...o.logistics.deliveryNos.slice(1)]
+                  : [deliveryNo],
+            },
+          };
+        }),
+      );
+      return count;
+    }
+    setOrders((prev) =>
+      updateRowOrder(prev, row, (o) => ({
+        ...o,
+        delivery: { ...(o.delivery || {}), deliveryNo },
+        logistics: {
+          ...o.logistics,
+          deliveryNos:
+            o.logistics.deliveryNos.length > 0
+              ? [deliveryNo, ...o.logistics.deliveryNos.slice(1)]
+              : [deliveryNo],
+        },
+      })),
+    );
+    return 1;
+  };
+
+  const markTrackingSubmitted = (row: OrderRowRef): number => {
+    const stamp = nowText();
+    const affected = affectedRowsForRow(row);
+    setOrders((prev) => {
+      let next = prev;
+      affected.forEach((item) => {
+        next = updateRowOrder(next, item, (o) => ({
+          ...o,
+          logistics: { ...o.logistics, trackSubmitted: true },
+          times: { ...o.times, tracking: o.times.tracking === '-' ? stamp : o.times.tracking },
+        }));
+      });
+      return next;
+    });
+    return affected.length;
+  };
+
+  const handleRouteAudit = (row: OrderRowRef) => {
+    setRouteAuditRow(row);
+  };
+
+  const openStackedPackage = (packageNo: string) => {
+    if (!packageNo) return;
+    setPackageDialogStacked(true);
+    setPackageDialogNo(packageNo);
+  };
+
+  const applyRouteAudit = (channelLabel: string) => {
+    const row = routeAuditRow;
+    setRouteAuditRow(null);
+    if (!row) return;
+    const stamp = nowText();
+    const affected = affectedRowsForRow(row);
+    setOrders((prev) => {
+      let next = prev;
+      affected.forEach((item) => {
+        next = updateRowOrder(next, item, (o) => ({
+          ...o,
+          statusKey: o.statusKey === 'new' ? 'picking' : o.statusKey,
+          logistics: { ...o.logistics, provider: channelLabel },
+          times: { ...o.times, audit: stamp },
+        }));
+      });
+      return next;
+    });
+    notify('success', affected.length > 1 ? `审核成功，包裹内 ${affected.length} 个订单共用该物流渠道` : '审核成功');
+  };
+
+  const handleApplyWaybill = (row: OrderRowRef) => {
+    const order = row.order;
+    const members =
+      isMergedOrder(order) && order.packageNo
+        ? getPackageMembers(orders, order.packageNo)
+        : [order];
+    const existing = members.map((member) => member.logistics.deliveryNos[0]).find(Boolean) || '';
+    const packageNo = members[0]?.packageNo || '';
+    setApplyWaybillState({ row, members, existing, packageNo });
+  };
+
+  const applyWaybillChoice = (mode: 'reuse' | 'reapply') => {
+    const current = applyWaybillState;
+    if (!current) return;
+    setApplyWaybillState(null);
+    const { row, existing } = current;
+    const reuse = mode === 'reuse' && !!existing;
+    const deliveryNo = reuse ? existing : `LP${String(Date.now()).slice(-9)}CN`;
+    const count = applyLocalWaybill(row, deliveryNo);
+    if (reuse) {
+      notify(
+        'success',
+        count > 1
+          ? `已共用运单号 ${deliveryNo}，包裹内 ${count} 个订单同步生效`
+          : `已使用运单号 ${deliveryNo}`,
+      );
+      return;
+    }
+    notify(
+      'success',
+      count > 1 ? `申请运单号成功，包裹内 ${count} 个订单共用运单号 ${deliveryNo}` : '申请运单号成功',
+    );
+  };
+
+  const handleSpecifyWaybill = (row: OrderRowRef) => {
+    const order = row.order;
+    const members =
+      isMergedOrder(order) && order.packageNo
+        ? getPackageMembers(orders, order.packageNo)
+        : [order];
+    const packageNo = members[0]?.packageNo || '';
+    setRowPrompt({
+      row,
+      notice:
+        members.length > 1 && packageNo ? (
+          <div className="waybill-merge-prompt">
+            <div>
+              本订单已与另外 {members.length - 1} 个订单合包，指定后包裹内全部 {members.length}{' '}
+              个订单将共用同一个运单号。
+            </div>
+            <div className="waybill-merge-orders">
+              <span className="waybill-merge-orders-text">
+                合包订单：{members.map((member) => member.platOrderNo).join('、')}
+              </span>
+              <button
+                type="button"
+                className="waybill-view-package"
+                onClick={() => openStackedPackage(packageNo)}
+              >
+                查看包裹
+              </button>
+            </div>
+          </div>
+        ) : undefined,
+    });
+  };
+
+  const handleDaifaPurchase = (row: OrderRowRef) => {
+    const targetIndex = row.order.products.findIndex((product) => summarizePurchase(product).remaining > 0);
+    setPurchaseTarget({ orderId: row.order.id, productIndex: targetIndex >= 0 ? targetIndex : 0 });
+  };
+
+  const handleMarkCompleted = (row: OrderRowRef) => {
+    const stamp = nowText();
+    setOrders((prev) =>
+      updateRowOrder(prev, row, (o) => ({
+        ...o,
+        statusKey: 'completed',
+        tags: Array.from(
+          new Set([
+            ...o.tags.filter((t) => !['等待发货', '已发货', '等待买家付款', '部分发货'].includes(t)),
+            '已支付',
+            '已签收',
+          ]),
+        ),
+        times: {
+          ...o.times,
+          outbound: o.times.outbound === '-' ? stamp : o.times.outbound,
+          ship: o.times.ship === '-' ? stamp : o.times.ship,
+        },
+      })),
+    );
+    notify('success', '已标记为已妥投');
+  };
+
+  const handleSubmitToPlatform = (row: OrderRowRef) => {
+    const count = markTrackingSubmitted(row);
+    notify('success', count > 1 ? `提交成功，已同步包裹内 ${count} 个订单` : '提交成功');
+  };
+
+  const handleApplyMoney = (row: OrderRowRef) => {
+    setOrders((prev) => updateRowOrder(prev, row, (o) => ({ ...o, applyRequested: true })));
+    notify('success', '请款申请已提交，请前往请款记录查看详细结果');
+  };
+
+  const handleSyncMoney = (_row: OrderRowRef) => {
+    notify('success', '同步请款状态成功');
+  };
+
+  const handleBackOrder = (row: OrderRowRef) => {
+    const prevMap: Partial<Record<Order['statusKey'], Order['statusKey']>> = {
+      completed: 'shipping',
+      shipping: 'warehouse',
+      warehouse: 'picking',
+      picking: 'new',
+    };
+    const nextStatus = prevMap[row.order.statusKey];
+    setConfirmState({
+      title: '退回上一级',
+      content: '确定将该订单退回上一级吗？',
+      confirmText: '确定',
+      onConfirm: () => {
+        if (nextStatus) {
+          setOrders((prev) =>
+            updateRowOrder(prev, row, (o) => {
+              const nextTags = o.tags.filter(
+                (t) => !['已签收', '已发货', '等待发货', '等待买家付款'].includes(t),
+              );
+              if (nextStatus === 'shipping') nextTags.push('已发货');
+              else if (nextStatus === 'new' || nextStatus === 'picking' || nextStatus === 'warehouse') {
+                nextTags.push('等待发货');
+              }
+              return { ...o, statusKey: nextStatus, tags: Array.from(new Set(nextTags)) };
+            }),
+          );
+        }
+        setExpandedId(null);
+        notify('success', '已退回上一级');
+      },
+    });
+  };
+
+  const handlePrintOrder = (row: OrderRowRef) => {
+    const count = affectedRowsForRow(row).length;
+    notify('success', `已生成 ${count} 个订单的面单打印任务`);
+  };
+
+  const handleReissue = (row: OrderRowRef) => {
+    setConfirmState({
+      title: '补发订单',
+      content: `确定为订单 ${row.order.platOrderNo} 创建补发订单吗？`,
+      confirmText: '补发',
+      onConfirm: () => notify('success', '已创建补发订单'),
+    });
+  };
+
+  const handleOutbound = (row: OrderRowRef) => {
+    const stamp = nowText();
+    const affected = affectedRowsForRow(row);
+    setOrders((prev) => {
+      let next = prev;
+      affected.forEach((item) => {
+        next = updateRowOrder(next, item, (o) => ({
+          ...o,
+          times: { ...o.times, outbound: o.times.outbound === '-' ? stamp : o.times.outbound },
+        }));
+      });
+      return next;
+    });
+    notify('success', `已为 ${affected.length} 个订单提交出库`);
   };
 
   const handleToggleMark = (row: OrderRowRef, tag: string) => {
@@ -855,6 +1168,10 @@ export default function MyOrderSplitMergePage() {
   };
 
   const handleVoid = (row: OrderRowRef) => {
+    if (isOrderMergedRow(row)) {
+      notify('warning', '该订单已合包，请先解除合包');
+      return;
+    }
     setConfirmState({
       title: '作废订单',
       content: '确定作废该订单吗？作废后订单将移入已作废列表。',
@@ -869,6 +1186,10 @@ export default function MyOrderSplitMergePage() {
   };
 
   const handleDeleteRow = (row: OrderRowRef) => {
+    if (isOrderMergedRow(row)) {
+      notify('warning', '该订单已合包，请先解除合包');
+      return;
+    }
     setOrders((prev) => removeRow(prev, row));
     setSelectedIds((prev) => {
       if (!prev.has(row.order.id)) return prev;
@@ -946,6 +1267,10 @@ export default function MyOrderSplitMergePage() {
     const count = rows.length;
     setMoreOpen(false);
     if (count === 0) return;
+    if (rows.some(isOrderMergedRow)) {
+      notify('warning', '所选订单中存在已合包订单，请先解除合包');
+      return;
+    }
     setConfirmState({
       title: '删除订单',
       content: `确定删除选中的 ${count} 个订单吗？`,
@@ -968,6 +1293,20 @@ export default function MyOrderSplitMergePage() {
   const batchDisabled = selectedCount === 0;
   const currentSortLabel = SORT_OPTIONS.find((s) => s.key === sortMode)?.label || '默认排序';
   const firstSelectedZip = selectedRows[0]?.order.buyer.zip || '';
+
+  const expandRowsForPackage = (rows: OrderRowRef[]): OrderRowRef[] => {
+    const pkgNos = new Set(
+      rows
+        .filter(isOrderMergedRow)
+        .map((r) => r.order.packageNo)
+        .filter((no): no is string => Boolean(no)),
+    );
+    if (pkgNos.size === 0) return rows;
+    const ids = new Set(rows.map((r) => r.order.id));
+    return allRows.filter(
+      (r) => ids.has(r.order.id) || (isOrderMergedRow(r) && Boolean(r.order.packageNo) && pkgNos.has(r.order.packageNo as string)),
+    );
+  };
 
   return (
     <div className="hd-page mo-page">
@@ -1205,13 +1544,27 @@ export default function MyOrderSplitMergePage() {
             onCancelSplit={(row) => handleCancelSplit(row.parentOrder || row.order)}
             onViewOrder={handleViewOrder}
             onOpenOrigin={handleOpenOrigin}
+            onOpenPackage={(packageNo) => {
+              setPackageDialogStacked(false);
+              setPackageDialogNo(packageNo);
+            }}
             onCopy={handleCopy}
             onVoid={handleVoid}
             onDelete={handleDeleteRow}
             onRouteAudit={handleRouteAudit}
-            onEditChannel={handleEditChannel}
             onToggleMark={handleToggleMark}
             onViewPurchase={handleViewPurchase}
+            onApplyWaybill={handleApplyWaybill}
+            onSpecifyWaybill={handleSpecifyWaybill}
+            onDaifaPurchase={handleDaifaPurchase}
+            onMarkCompleted={handleMarkCompleted}
+            onSubmitToPlatform={handleSubmitToPlatform}
+            onApplyMoney={handleApplyMoney}
+            onSyncMoney={handleSyncMoney}
+            onBackOrder={handleBackOrder}
+            onPrintOrder={handlePrintOrder}
+            onReissue={handleReissue}
+            onOutbound={handleOutbound}
             showPurchaseWarning={orderConfig.purchaseWarning}
             showShipWarning={orderConfig.shipWarning}
             autoCollapseProducts={orderConfig.autoCollapse}
@@ -1243,7 +1596,10 @@ export default function MyOrderSplitMergePage() {
               type="button"
               className="batch-btn"
               disabled={batchDisabled}
-              onClick={() => notify('success', `已为 ${selectedCount} 个订单提交出库`)}
+              onClick={() => {
+                const affected = expandRowsForPackage(selectedRows).length;
+                notify('success', `已为 ${affected} 个订单提交出库`);
+              }}
             >
               <PackageCheck size={13} />
               <span>一键出库</span>
@@ -1273,7 +1629,7 @@ export default function MyOrderSplitMergePage() {
               onClick={() => {
                 if (selectedRows.length === 0) return;
                 setChannelTarget({
-                  rows: selectedRows,
+                  rows: expandRowsForPackage(selectedRows),
                   current: selectedRows[0].order.logistics.provider,
                 });
               }}
@@ -1285,7 +1641,10 @@ export default function MyOrderSplitMergePage() {
               type="button"
               className="batch-btn"
               disabled={batchDisabled}
-              onClick={() => notify('success', `已提交 ${selectedCount} 个订单到平台`)}
+              onClick={() => {
+                const affected = expandRowsForPackage(selectedRows).length;
+                notify('success', `已提交 ${affected} 个订单到平台`);
+              }}
             >
               <Send size={13} />
               <span>提交到平台</span>
@@ -1319,7 +1678,10 @@ export default function MyOrderSplitMergePage() {
               type="button"
               className="batch-btn"
               disabled={batchDisabled}
-              onClick={() => notify('success', `已生成 ${selectedCount} 个订单的面单打印任务`)}
+              onClick={() => {
+                const affected = expandRowsForPackage(selectedRows).length;
+                notify('success', `已生成 ${affected} 个订单的面单打印任务`);
+              }}
             >
               <Printer size={13} />
               <span>打印</span>
@@ -1473,6 +1835,8 @@ export default function MyOrderSplitMergePage() {
         onCopy={handleCopy}
         notify={notify}
         onUpdateOrder={handleUpdateOrder}
+        onUpdatePackage={handleUpdatePackage}
+        packageOrders={liveDetailPackage}
         onOpenPurchase={handleOpenPurchaseFromDetail}
       />
       <SplitOriginDialog
@@ -1481,11 +1845,91 @@ export default function MyOrderSplitMergePage() {
         onCancelSplit={handleCancelSplit}
         onCopy={handleCopy}
       />
+      <PackageDialog
+        packageNo={packageDialogNo}
+        orders={orders}
+        stacked={packageDialogStacked}
+        onClose={() => {
+          setPackageDialogNo(null);
+          setPackageDialogStacked(false);
+        }}
+        onViewOrder={(order) => {
+          setPackageDialogNo(null);
+          setPackageDialogStacked(false);
+          setDetailRow({ key: `order-${order.id}`, order, kind: 'normal' });
+        }}
+        onUnmerge={(packageNo) => {
+          if (packageDialogStacked) {
+            setPackageDialogNo(null);
+            setPackageDialogStacked(false);
+            setRouteAuditRow(null);
+            setConfirmState(null);
+            setApplyWaybillState(null);
+            setRowPrompt(null);
+          }
+          handleUnmergePackage(packageNo);
+        }}
+        onCopy={handleCopy}
+      />
+      <UnmergeDialog
+        open={!!unmergeState}
+        packages={unmergeState?.packages || []}
+        totalOrders={unmergeState?.totalOrders || 0}
+        scope={unmergeState?.scope || 'single'}
+        onClose={() => setUnmergeState(null)}
+        onConfirm={(assignments) => {
+          const current = unmergeState;
+          setUnmergeState(null);
+          if (!current) return;
+          finishUnmerge(current.packageNos, assignments);
+          if (current.scope === 'single') setPackageDialogNo(null);
+        }}
+      />
       <ChannelDialog
         open={!!channelTarget}
         current={channelTarget?.current || ''}
         onClose={() => setChannelTarget(null)}
         onApply={applyChannel}
+      />
+      <RouteAuditDialog
+        open={!!routeAuditRow}
+        mergedOrders={
+          routeAuditRow && isMergedOrder(routeAuditRow.order) && routeAuditRow.order.packageNo
+            ? getPackageMembers(orders, routeAuditRow.order.packageNo)
+            : []
+        }
+        onClose={() => setRouteAuditRow(null)}
+        onConfirm={applyRouteAudit}
+        onError={(text) => notify('error', text)}
+        onViewPackage={openStackedPackage}
+      />
+      <ApplyWaybillDialog
+        open={!!applyWaybillState}
+        members={applyWaybillState?.members || []}
+        packageNo={applyWaybillState?.packageNo || ''}
+        existing={applyWaybillState?.existing || ''}
+        onClose={() => setApplyWaybillState(null)}
+        onConfirm={applyWaybillChoice}
+        onViewPackage={openStackedPackage}
+      />
+      <RowPromptDialog
+        open={!!rowPrompt}
+        title="指定运单号"
+        notice={rowPrompt?.notice}
+        initial=""
+        placeholder="请输入运单号"
+        confirmText="确认指定"
+        onClose={() => setRowPrompt(null)}
+        onConfirm={(value) => {
+          const current = rowPrompt;
+          if (!current) return;
+          setRowPrompt(null);
+          const count = applyLocalWaybill(current.row, value);
+          notify(
+            'success',
+            count > 1 ? `指定运单号成功，包裹内 ${count} 个订单共用运单号 ${value}` : '指定运单号成功',
+          );
+        }}
       />
       <ZipDialog
         open={zipOpen}

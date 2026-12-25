@@ -174,13 +174,13 @@ function createDefaultParams(): QueryParams {
 
 const PURCHASE_STATUS_BY_TEXT: Record<string, number[]> = {
   待确认: [1],
-  待发货: [2, 3],
-  运输中: [4, 5],
+  待发货: [2],
+  运输中: [3, 4, 5],
   已签收待入库: [5, 6],
-  已入库: [7],
-  已出库: [8],
+  已入库: [7, 8],
+  已出库: [],
   已驳回: [11, 12, 13],
-  已作废: [9, 10],
+  已作废: [],
 };
 
 function cloneRows(): Row[] {
@@ -195,6 +195,11 @@ function cloneRows(): Row[] {
     }
     const text = String(row.statusText || '').trim();
     const candidates = PURCHASE_STATUS_BY_TEXT[text] || [8];
+    if (!candidates.length) {
+      row.purchaseStatus = undefined;
+      row.purchaseStatusText = '';
+      return;
+    }
     const index = counters[text] || 0;
     counters[text] = index + 1;
     const status = candidates[index % candidates.length];
@@ -202,6 +207,107 @@ function cloneRows(): Row[] {
     row.purchaseStatusText = PURCHASE_STATUS_LIST.find((item) => item.value === status)?.label || '';
   });
   return rows;
+}
+
+/* ---------- 成本与日志辅助 ---------- */
+const roundMoney = (value: any) => Math.round((Number(value) || 0) * 100) / 100;
+const fmtMoney = (value: number) => `¥${roundMoney(value).toFixed(2)}`;
+const fmtSignedMoney = (value: number) => `${value < 0 ? '− ' : ''}¥${Math.abs(roundMoney(value)).toFixed(2)}`;
+
+function isOfflinePurchaseRow(row: Row): boolean {
+  const po = row.purchaseOrder || {};
+  return po.platformCode === 'offline' || po.platformName === '线下采购';
+}
+
+type NormalizedAdjustment = { name: string; mode: 'add' | 'minus'; value: number };
+
+function normalizeAdjustments(list: any): NormalizedAdjustment[] {
+  if (!Array.isArray(list)) return [];
+  return list
+    .map((item: any) => ({
+      name: String(item && item.name ? item.name : '').trim(),
+      mode: item && item.mode === 'minus' ? 'minus' : 'add',
+      value: roundMoney(item && item.value),
+    }))
+    .filter((item) => item.name || item.value);
+}
+
+function formatAdjustmentItems(items: NormalizedAdjustment[]): string {
+  if (!items.length) return '无';
+  return items
+    .map((item) => `${item.name || '未命名修正项'} ${item.mode === 'minus' ? '减' : '加'} ${fmtMoney(item.value)}`)
+    .join('、');
+}
+
+interface PurchaseBaseline {
+  qty: number;
+  unitPrice: number;
+  goodsCost: number;
+  shippingFee: number;
+  refundAmount: number;
+  shippingRefund: number;
+  adjustments: NormalizedAdjustment[];
+  adjustmentNet: number;
+  total: number;
+  online: boolean;
+  synced: boolean;
+}
+
+function getPurchaseBaseline(row: Row): PurchaseBaseline {
+  const po = row.purchaseOrder || {};
+  const qty = Number(row.purchaseQty) || 0;
+  const rawUnit = po.unitPrice === null || po.unitPrice === undefined || po.unitPrice === '' ? NaN : Number(po.unitPrice);
+  const rawGoods = po.goodsCost === null || po.goodsCost === undefined || po.goodsCost === '' ? NaN : Number(po.goodsCost);
+  const rawAmount = po.orderAmount === null || po.orderAmount === undefined || po.orderAmount === '' ? NaN : Number(po.orderAmount);
+  let unitPrice = Number.isFinite(rawUnit) && rawUnit > 0 ? roundMoney(rawUnit) : NaN;
+  if (!Number.isFinite(unitPrice)) {
+    if (qty > 0 && Number.isFinite(rawGoods) && rawGoods > 0) unitPrice = roundMoney(rawGoods / qty);
+    else if (qty > 0 && Number.isFinite(rawAmount) && rawAmount > 0) unitPrice = roundMoney(rawAmount / qty);
+    else unitPrice = 0;
+  }
+  let goodsCost = Number.isFinite(rawGoods) && rawGoods > 0 ? roundMoney(rawGoods) : NaN;
+  if (!Number.isFinite(goodsCost)) goodsCost = qty > 0 && unitPrice > 0 ? roundMoney(unitPrice * qty) : 0;
+  const shippingFee = roundMoney(po.shippingFee);
+  const refundAmount = roundMoney(po.refundAmount);
+  const shippingRefund = roundMoney(po.shippingRefund);
+  const adjustments = normalizeAdjustments(po.adjustments);
+  const adjustmentNet = roundMoney(
+    adjustments.reduce((sum, item) => sum + (item.mode === 'minus' ? -item.value : item.value), 0),
+  );
+  const total = roundMoney(goodsCost + shippingFee - refundAmount + shippingRefund + adjustmentNet);
+  const online = !isOfflinePurchaseRow(row);
+  return {
+    qty,
+    unitPrice,
+    goodsCost,
+    shippingFee,
+    refundAmount,
+    shippingRefund,
+    adjustments,
+    adjustmentNet,
+    total,
+    online,
+    synced: online ? po.amountSynced === true : false,
+  };
+}
+
+function getRowUnitPrice(row: Row): number | null {
+  const po = row.purchaseOrder || {};
+  const qty = Number(row.purchaseQty) || 0;
+  const rawUnit = Number(po.unitPrice);
+  if (rawUnit > 0) return roundMoney(rawUnit);
+  const rawGoods = Number(po.goodsCost);
+  if (qty > 0 && rawGoods > 0) return roundMoney(rawGoods / qty);
+  const rawAmount = Number(po.orderAmount);
+  if (qty > 0 && rawAmount > 0) return roundMoney(rawAmount / qty);
+  return null;
+}
+
+function getRowPurchaseTime(row: Row): number {
+  const po = row.purchaseOrder || {};
+  const raw = po.orderDate || po.createdAt || po.payTime;
+  const ms = raw ? new Date(raw).getTime() : NaN;
+  return Number.isNaN(ms) ? 0 : ms;
 }
 
 /* ---------- 时间与字段辅助 ---------- */
@@ -601,6 +707,7 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
   const [editTargetId, setEditTargetId] = useState<number | null>(null);
   const [editData, setEditData] = useState<EditDialogData | null>(null);
   const [editKey, setEditKey] = useState(0);
+  const [costLogs, setCostLogs] = useState<Record<string, EditLog[]>>({});
   const [importOpen, setImportOpen] = useState(false);
   const [traceState, setTraceState] = useState<{ title: string; steps: TraceStep[]; loading: boolean } | null>(null);
   const [batchSearchOpen, setBatchSearchOpen] = useState(false);
@@ -1038,11 +1145,52 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
   );
 
   /* ---------- 编辑 ---------- */
+  const findLastPurchasePrice = useCallback(
+    (row: Row): number | null => {
+      const sku = String(row.saleItemSku || row.purchaseItemSku || '').trim();
+      if (!sku) return null;
+      const currentPurchaseId = Number((row.purchaseOrder && row.purchaseOrder.purchaseId) ?? row.purchaseId);
+      const candidates = rows
+        .filter((item) => item.id !== row.id)
+        .filter(
+          (item) => Number((item.purchaseOrder && item.purchaseOrder.purchaseId) ?? item.purchaseId) !== currentPurchaseId,
+        )
+        .filter((item) => String(item.saleItemSku || item.purchaseItemSku || '').trim() === sku)
+        .filter((item) => !['已驳回', '已作废'].includes(String(item.statusText || '')))
+        .map((item) => ({ time: getRowPurchaseTime(item), price: getRowUnitPrice(item) }))
+        .filter((item): item is { time: number; price: number } => item.price !== null && item.price > 0)
+        .sort((a, b) => b.time - a.time);
+      return candidates.length ? candidates[0].price : null;
+    },
+    [rows],
+  );
+
   const buildEditData = useCallback((row: Row): EditDialogData => {
     const po = row.purchaseOrder || {};
+    const isOfflineRow = po.platformCode === 'offline' || po.platformName === '线下采购';
+    const syncQty = Number(row.purchaseQty) || 1;
+    const syncedUnitPrice =
+      Number(po.unitPrice) > 0
+        ? Number(po.unitPrice)
+        : Number(row.price) > 0
+          ? Number(row.price)
+          : Number(po.orderAmount) > 0
+            ? Math.round((Number(po.orderAmount) / syncQty) * 100) / 100
+            : 68;
+    const onlineSyncData = isOfflineRow
+      ? undefined
+      : {
+          unitPrice: syncedUnitPrice,
+          purchaseQty: syncQty,
+          shippingFee: Number(po.shippingFee) > 0 ? Number(po.shippingFee) : 8,
+          refundAmount: Number(po.refundAmount) || 0,
+          shippingRefund: Number(po.shippingRefund) || 0,
+        };
     return {
       id: po.purchaseId ?? row.purchaseId,
       supplierName: po.supplierName || '',
+      statusText: row.statusText || '',
+      supplyStatus: row.supplyStatus,
       platformCode: po.platformCode || '',
       platformName: po.platformName || '',
       platformOrderNo: po.platformOrderNo || po.orderNo || '',
@@ -1051,10 +1199,13 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
       purchaseAccountName: po.purchaseAccountName || '',
       orderAmount: po.orderAmount === null || po.orderAmount === undefined ? '' : po.orderAmount,
       goodsCost: po.goodsCost === null || po.goodsCost === undefined ? '' : po.goodsCost,
+      unitPrice: po.unitPrice === null || po.unitPrice === undefined ? '' : po.unitPrice,
       shippingFee: po.shippingFee === null || po.shippingFee === undefined ? '' : po.shippingFee,
       refundAmount: po.refundAmount === null || po.refundAmount === undefined ? '' : po.refundAmount,
       shippingRefund: po.shippingRefund === null || po.shippingRefund === undefined ? '' : po.shippingRefund,
       adjustments: Array.isArray(po.adjustments) ? po.adjustments : undefined,
+      onlineSynced: po.amountSynced === true,
+      onlineSyncData,
       shippingNo: po.shippingNo || '',
       remark: row.purchaseRemark || '',
       purchaseQty: row.purchaseQty === null || row.purchaseQty === undefined ? '' : row.purchaseQty,
@@ -1062,8 +1213,9 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
       productTitle: row.saleItemName || row.saleItemTitle || '-',
       saleItemSku: row.saleItemSku || row.purchaseItemSku || '',
       saleOrderNo: row.saleOrderNo || '',
+      lastPurchasePrice: findLastPurchasePrice(row),
     };
-  }, []);
+  }, [findLastPurchasePrice]);
 
   const openEditDialog = useCallback(
     (row: Row) => {
@@ -1081,6 +1233,7 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
       const row = editRow || rows.find((r) => (r.purchaseOrder && r.purchaseOrder.purchaseId) === data.id) || null;
       const po = (row && row.purchaseOrder) || {};
       const operator = (row && row.userNickname) || po.userNickname || '李灿荣';
+      const persisted = costLogs[String(data.id)] || [];
       const logs: EditLog[] = [];
       if (po.createdAt) {
         logs.push({
@@ -1106,20 +1259,84 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
           content: `采购单出库 ${row.deliveryQty || row.purchaseQty || 0} 件`,
         });
       }
-      if (Array.isArray(po.adjustments) && po.adjustments.length) {
-        logs.push({
-          createdAt: po.updatedAt || new Date().toISOString(),
-          actionText: '修正金额',
-          operateName: operator,
-          content: po.adjustments
-            .map((item: any) => `${item.name || '未命名修正项'} ${item.mode === 'minus' ? '减' : '加'} ${item.value}`)
-            .join('；'),
-        });
+      const hasAdjustLog = persisted.some((log) => log.actionText === '修正金额');
+      if (row && !hasAdjustLog) {
+        const baseline = getPurchaseBaseline(row);
+        if (baseline.adjustments.length) {
+          const baseTotal = roundMoney(baseline.total - baseline.adjustmentNet);
+          logs.push({
+            createdAt: po.updatedAt || new Date().toISOString(),
+            actionText: '修正金额',
+            operateName: operator,
+            content: `修正项：${formatAdjustmentItems(baseline.adjustments)}（合计 ${fmtSignedMoney(baseline.adjustmentNet)}）；修正金额 ¥ 0.00 → ${fmtSignedMoney(baseline.adjustmentNet)}；采购总额 ${fmtMoney(baseTotal)} → ${fmtMoney(baseline.total)}`,
+          });
+        }
       }
+      logs.push(...persisted);
       return logs.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     },
-    [editRow, rows],
+    [editRow, rows, costLogs],
   );
+
+  const appendCostLogs = useCallback((orderId: number | string, entries: EditLog[]) => {
+    if (!entries.length) return;
+    const key = String(orderId);
+    setCostLogs((prev) => ({ ...prev, [key]: [...(prev[key] || []), ...entries] }));
+  }, []);
+
+  const buildEditCostLogs = useCallback((row: Row, payload: EditSubmitPayload): EditLog[] => {
+    const po = row.purchaseOrder || {};
+    const baseline = getPurchaseBaseline(row);
+    const operator = row.userNickname || po.userNickname || '李灿荣';
+    const afterAdjustments = normalizeAdjustments(payload.adjustments);
+    const afterAdjustmentNet = roundMoney(
+      afterAdjustments.reduce((sum, item) => sum + (item.mode === 'minus' ? -item.value : item.value), 0),
+    );
+    const afterUnitPrice = roundMoney(payload.unitPrice);
+    const afterQty = Number(payload.purchaseQty) || 0;
+    const afterGoodsCost = roundMoney(payload.goodsCost);
+    const afterShippingFee = roundMoney(payload.shippingFee);
+    const afterRefundAmount = roundMoney(payload.refundAmount);
+    const afterShippingRefund = roundMoney(payload.shippingRefund);
+    const afterTotal = roundMoney(payload.orderAmount);
+    const adjustmentChanged = JSON.stringify(baseline.adjustments) !== JSON.stringify(afterAdjustments);
+    const entries: Array<{ actionText: string; content: string }> = [];
+    if (baseline.online) {
+      const syncedNow = baseline.synced === false && payload.onlineSynced === true;
+      if (syncedNow) {
+        const platformName = payload.platformName || po.platformName || po.platformCode || '-';
+        entries.push({
+          actionText: '同步采购成本',
+          content: `从采购渠道「${platformName}」同步：商品单价 待同步 → ${fmtMoney(afterUnitPrice)}；下单数量 待同步 → ${afterQty}；采购运费 待同步 → ${fmtMoney(afterShippingFee)}；退款金额 待同步 → ${fmtMoney(afterRefundAmount)}；运费退费 待同步 → ${fmtMoney(afterShippingRefund)}；商品成本 待计算 → ${fmtMoney(afterGoodsCost)}；采购总额 待计算 → ${fmtMoney(afterTotal)}`,
+        });
+      }
+    } else {
+      const changes: string[] = [];
+      if (afterUnitPrice !== baseline.unitPrice) changes.push(`商品单价 ${fmtMoney(baseline.unitPrice)} → ${fmtMoney(afterUnitPrice)}`);
+      if (afterQty !== baseline.qty) changes.push(`下单数量 ${baseline.qty} → ${afterQty}`);
+      if (afterGoodsCost !== baseline.goodsCost) changes.push(`商品成本 ${fmtMoney(baseline.goodsCost)} → ${fmtMoney(afterGoodsCost)}`);
+      if (afterShippingFee !== baseline.shippingFee) changes.push(`采购运费 ${fmtMoney(baseline.shippingFee)} → ${fmtMoney(afterShippingFee)}`);
+      if (afterRefundAmount !== baseline.refundAmount) changes.push(`退款金额 ${fmtMoney(baseline.refundAmount)} → ${fmtMoney(afterRefundAmount)}`);
+      if (afterShippingRefund !== baseline.shippingRefund) changes.push(`运费退费 ${fmtMoney(baseline.shippingRefund)} → ${fmtMoney(afterShippingRefund)}`);
+      if (changes.length) {
+        if (!adjustmentChanged) changes.push(`采购总额 ${fmtMoney(baseline.total)} → ${fmtMoney(afterTotal)}`);
+        entries.push({ actionText: '修改采购成本', content: changes.join('；') });
+      }
+    }
+    if (adjustmentChanged) {
+      entries.push({
+        actionText: '修正金额',
+        content: `修正项：${formatAdjustmentItems(afterAdjustments)}（合计 ${fmtSignedMoney(afterAdjustmentNet)}）；修正金额 ${fmtSignedMoney(baseline.adjustmentNet)} → ${fmtSignedMoney(afterAdjustmentNet)}；采购总额 ${fmtMoney(baseline.total)} → ${fmtMoney(afterTotal)}`,
+      });
+    }
+    const now = Date.now();
+    return entries.map((entry, index) => ({
+      createdAt: new Date(now + index).toISOString(),
+      actionText: entry.actionText,
+      operateName: operator,
+      content: entry.content,
+    }));
+  }, []);
 
   const submitEditForm = useCallback(
     (payload: EditSubmitPayload) => {
@@ -1128,6 +1345,11 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
         return;
       }
       const targetId = editTargetId;
+      const targetRow =
+        rows.find((row) => Number((row.purchaseOrder && row.purchaseOrder.purchaseId) ?? row.purchaseId) === Number(payload.id)) ||
+        rows.find((row) => row.id === targetId) ||
+        null;
+      const costEntries = targetRow ? buildEditCostLogs(targetRow, payload) : [];
       setRows((prev) =>
         prev.map((row) => {
           const po = row.purchaseOrder || {};
@@ -1142,24 +1364,99 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
             nextPo.purchaseAccountName = payload.purchaseAccountName;
             nextPo.orderAmount = payload.orderAmount;
             nextPo.goodsCost = payload.goodsCost;
+            nextPo.unitPrice = payload.unitPrice;
             nextPo.shippingFee = payload.shippingFee;
             nextPo.refundAmount = payload.refundAmount;
             nextPo.shippingRefund = payload.shippingRefund;
             nextPo.adjustments = payload.adjustments;
             nextPo.updatedAt = new Date().toISOString();
             nextPo.shippingNo = payload.shippingNo;
+            nextPo.amountSynced = payload.onlineSynced;
           }
           const nextRow: Row = { ...row, purchaseOrder: nextPo, purchaseRemark: payload.remark };
           if (row.id === targetId) nextRow.purchaseQty = payload.purchaseQty;
           return nextRow;
         }),
       );
+      if (costEntries.length) appendCostLogs(payload.id, costEntries);
       notify('success', '保存成功');
       setEditData(null);
       setEditTargetId(null);
       reloadList();
     },
-    [editTargetId, notify, reloadList],
+    [editTargetId, rows, buildEditCostLogs, appendCostLogs, notify, reloadList],
+  );
+
+  const handleCostImported = useCallback(
+    (result: { fileName: string; rows: string[][]; existingAction: 'skip' | 'overwrite' }) => {
+      const now = Date.now();
+      const newLogs: Record<string, EditLog[]> = {};
+      let seq = 0;
+      const nextRows = rows.map((row) => {
+        const po = row.purchaseOrder || {};
+        const orderNo = String(po.orderNo || '').trim();
+        if (!orderNo || !isOfflinePurchaseRow(row)) return row;
+        const matched = result.rows.filter((cells) => String(cells[0] || '').trim() === orderNo);
+        if (!matched.length) return row;
+        const cells = matched[0];
+        const total = roundMoney(Number(cells[4]) || 0);
+        const goodsCost = roundMoney(Number(cells[5]) || 0);
+        const shippingFee = roundMoney(Number(cells[6]) || 0);
+        const refundAmount = roundMoney(Number(cells[7]) || 0);
+        const shippingRefund = roundMoney(Number(cells[8]) || 0);
+        const qtyRaw = String(cells[9] || '').trim();
+        const qty = qtyRaw === '' ? Number(row.purchaseQty) || 0 : Number(qtyRaw) || 0;
+        const emptyData = total === 0 && shippingFee === 0;
+        if (result.existingAction === 'skip' && !emptyData) return row;
+        const baseline = getPurchaseBaseline(row);
+        const changes: string[] = [];
+        if (qty !== baseline.qty) changes.push(`下单数量 ${baseline.qty} → ${qty}`);
+        if (goodsCost !== baseline.goodsCost) changes.push(`商品成本 ${fmtMoney(baseline.goodsCost)} → ${fmtMoney(goodsCost)}`);
+        if (shippingFee !== baseline.shippingFee) changes.push(`采购运费 ${fmtMoney(baseline.shippingFee)} → ${fmtMoney(shippingFee)}`);
+        if (refundAmount !== baseline.refundAmount) changes.push(`退款金额 ${fmtMoney(baseline.refundAmount)} → ${fmtMoney(refundAmount)}`);
+        if (shippingRefund !== baseline.shippingRefund) changes.push(`运费退费 ${fmtMoney(baseline.shippingRefund)} → ${fmtMoney(shippingRefund)}`);
+        if (total !== baseline.total) changes.push(`采购总额 ${fmtMoney(baseline.total)} → ${fmtMoney(total)}`);
+        const nextPo = {
+          ...po,
+          orderAmount: total,
+          goodsCost,
+          shippingFee,
+          refundAmount,
+          shippingRefund,
+          updatedAt: new Date().toISOString(),
+        };
+        if (changes.length) {
+          const key = String(po.purchaseId ?? row.purchaseId);
+          const operator = row.userNickname || po.userNickname || '李灿荣';
+          const policyText =
+            result.existingAction === 'overwrite'
+              ? '覆盖已有数据'
+              : '采购总额与采购运费为 0，视为无数据直接覆盖';
+          seq += 1;
+          newLogs[key] = [
+            {
+              createdAt: new Date(now + seq).toISOString(),
+              actionText: '导入采购成本',
+              operateName: operator,
+              content: `通过导入更新（文件：${result.fileName || '-'}，${policyText}）：${changes.join('；')}`,
+            },
+          ];
+        }
+        return { ...row, purchaseOrder: nextPo, purchaseQty: qty };
+      });
+      setRows(nextRows);
+      if (Object.keys(newLogs).length) {
+        setCostLogs((prev) => {
+          const next = { ...prev };
+          Object.keys(newLogs).forEach((key) => {
+            next[key] = [...(next[key] || []), ...newLogs[key]];
+          });
+          return next;
+        });
+      }
+      reloadList();
+    },
+    [rows, reloadList],
   );
 
   /* ---------- 物流轨迹 ---------- */
@@ -1275,7 +1572,7 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
 
   const platformSelectOptions: SelectOption[] = PRODUCT_SOURCES.map((s) => ({ label: s.name, value: s.code }));
   const orderStatusSelectOptions: SelectOption[] = ORDER_STATUS_LIST.map((s) => ({ label: s.label, value: s.value }));
-  const purchaseStatusSelectOptions: SelectOption[] = PURCHASE_STATUS_LIST.map((s) => ({ label: s.label, value: s.value }));
+  const firstRejectRowId = pageRows.find((row) => row.statusText === '已驳回')?.id;
   const accountSelectOptions: SelectOption[] = PURCHASE_ACCOUNTS.map((a) => ({ label: a.name, value: a.id }));
   const purchaseAccountSelectOptions: SelectOption[] = PURCHASE_ACCOUNTS.map((a) => ({ label: a.platformUserName, value: a.id }));
   const payStatusOptions: SelectOption[] = [
@@ -1440,17 +1737,6 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
                           width={140}
                           clearable
                           onChange={(v) => updateParam('saleOrderStatus', v === '' ? '' : v)}
-                        />
-                      </div>
-                      <div className="pt-query-item">
-                        <span className="pt-query-label">采购渠道订单状态</span>
-                        <Select
-                          value={params.purchaseStatus}
-                          options={purchaseStatusSelectOptions}
-                          placeholder="请选择"
-                          width={140}
-                          clearable
-                          onChange={(v) => updateParam('purchaseStatus', v === '' ? '' : v)}
                         />
                       </div>
                       <button
@@ -1727,6 +2013,7 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
                                 {row.statusText ? (
                                   <div
                                     className={`pt-status-tag pt-status-tag--${purchaseStatusTagTone(row.statusText)}${purchaseStatusReason ? ' has-reason' : ''}`}
+                                    data-annotation-id={row.id === firstRejectRowId ? 'purchase-status-mapping' : undefined}
                                     tabIndex={purchaseStatusReason ? 0 : undefined}
                                   >
                                     {row.statusText}
@@ -2323,7 +2610,7 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
 
       {editData ? (
         <EditDialog
-          key={editKey}
+          key={`edit-${editKey}`}
           data={editData}
           productSources={PRODUCT_SOURCES}
           purchaseAccountList={PURCHASE_ACCOUNTS}
@@ -2334,13 +2621,14 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
           }}
           onSubmit={submitEditForm}
           onCopy={copyValue}
+          onNotify={notify}
         />
       ) : null}
 
       {importOpen ? (
         <ImportDialog
           onClose={() => setImportOpen(false)}
-          onImported={() => reloadList()}
+          onImported={handleCostImported}
           notify={notify}
         />
       ) : null}
@@ -2395,7 +2683,7 @@ function TrackingPage({ onNavigate }: { onNavigate: (title: string) => void }) {
       ) : null}
 
       {toast ? (
-        <div className="pt-toast-wrap" key={toast.id}>
+        <div className="pt-toast-wrap" key={`toast-${toast.id}`}>
           <div className={`pt-toast pt-toast--${toast.type}`}>
             {TOAST_ICONS[toast.type]}
             <span>{toast.text}</span>

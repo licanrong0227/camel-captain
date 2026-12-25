@@ -1,8 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link2, MapPin, PackageOpen, Truck, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Link2, MapPin, PackageOpen, Search, Truck, X } from 'lucide-react';
 import type { Order, OrderRowRef, Product, PurchaseRecord } from '../data/orders';
-import { cny, money, DEFAULT_PROVIDER, createPurchaseRecord, isCountedPurchase, summarizePurchase } from '../data/orders';
+import {
+  cny,
+  money,
+  DEFAULT_PROVIDER,
+  createPurchaseRecord,
+  getPackageMembers,
+  isCountedPurchase,
+  sumQty,
+  summarizePurchase,
+} from '../data/orders';
 import { Copyable } from './ui';
+import { WarningFilled } from './icons';
 import { SelectBox } from './SelectBox';
 
 export const CHANNEL_OPTIONS = [
@@ -10,6 +20,235 @@ export const CHANNEL_OPTIONS = [
   'Seller-Defined Expedited Shipping',
   'DHL eCommerce Packet Plus',
 ];
+
+interface ShippingChannelOption {
+  id: number;
+  key: string;
+  name: string;
+}
+
+interface ShippingGroupOption {
+  id: string;
+  name: string;
+  channels: ShippingChannelOption[];
+}
+
+const SHIPPING_GROUPS: ShippingGroupOption[] = [
+  {
+    id: 'dhgate-online',
+    name: 'Dhgate线上物流2.0',
+    channels: [
+      { id: 87, key: 'P1012', name: 'LKA-美国标准专线(普+特)-HP' },
+      { id: 89, key: 'P1027', name: 'LKA-美国服装专线(普+特)-HP' },
+      { id: 92, key: 'P1044', name: '美国服装专线(普+特)-LL' },
+    ],
+  },
+  {
+    id: 'wind-dandelion',
+    name: '风吹蒲公英',
+    channels: [
+      { id: 38, key: '1881', name: '美国小包专线-普货' },
+      { id: 39, key: '1941', name: '美国岛屿专线(普货)' },
+      { id: 40, key: '2001', name: '全球邮政小包' },
+      { id: 41, key: '2061', name: '全球邮政小包-带电' },
+      { id: 42, key: '2201', name: '邮政官方E邮宝-线下' },
+      { id: 43, key: '2281', name: '燕文精品追踪-普货' },
+      { id: 44, key: '1861', name: '测试' },
+    ],
+  },
+];
+
+export function RouteAuditDialog({
+  open,
+  mergedOrders = [],
+  onClose,
+  onConfirm,
+  onError,
+  onViewPackage,
+}: {
+  open: boolean;
+  mergedOrders?: Order[];
+  onClose: () => void;
+  onConfirm: (channelLabel: string) => void;
+  onError: (text: string) => void;
+  onViewPackage?: (packageNo: string) => void;
+}) {
+  const [keyword, setKeyword] = useState('');
+  const [selected, setSelected] = useState<number | null>(null);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (open) {
+      setKeyword('');
+      setSelected(null);
+      setExpanded(SHIPPING_GROUPS.reduce<Record<string, boolean>>((acc, group) => {
+        acc[group.id] = true;
+        return acc;
+      }, {}));
+    }
+  }, [open]);
+
+  if (!open) return null;
+
+  const query = keyword.trim().toLowerCase();
+  const mergedPackageNo = mergedOrders[0]?.packageNo || '';
+  const groups = SHIPPING_GROUPS.map((group) => ({
+    ...group,
+    channels: group.channels.filter((channel) => {
+      if (!query) return true;
+      const label = `${channel.key} ${channel.name}`.toLowerCase();
+      return label.includes(query) || group.name.toLowerCase().includes(query);
+    }),
+  })).filter((group) => group.channels.length > 0);
+
+  const submit = () => {
+    for (const group of SHIPPING_GROUPS) {
+      const found = group.channels.find((channel) => channel.id === selected);
+      if (found) {
+        onConfirm(`${found.key} ${found.name}`);
+        return;
+      }
+    }
+    onError('请选择物流渠道');
+  };
+
+  return (
+    <div className="mo-overlay" onMouseDown={onClose}>
+      <div
+        className="mo-dialog route-audit-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label="线路审核"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <div className="mo-dialog-head">
+          <span className="mo-dialog-title">线路审核</span>
+          <button type="button" className="mo-dialog-close" aria-label="关闭" onClick={onClose}>
+            <X size={18} />
+          </button>
+        </div>
+        <div className="mo-dialog-body route-audit-body">
+          {mergedOrders.length > 1 ? (
+            <div className="waybill-merge-notice route-audit-merge-notice">
+              <div className="waybill-merge-title">
+                <WarningFilled size={15} />
+                <span>合包提醒</span>
+              </div>
+              <div>
+                该订单已与另外 {mergedOrders.length - 1} 个订单合包，审核后包裹内全部 {mergedOrders.length}{' '}
+                个订单将共用所选物流渠道并通过线路审核。
+              </div>
+              <div className="waybill-merge-orders">
+                <span className="waybill-merge-orders-text">
+                  合包订单：{mergedOrders.map((order) => order.platOrderNo).join('、')}
+                </span>
+                {onViewPackage && mergedPackageNo ? (
+                  <button
+                    type="button"
+                    className="waybill-view-package"
+                    onClick={() => onViewPackage(mergedPackageNo)}
+                  >
+                    查看包裹
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+          <div className="route-audit-search">
+            <input
+              ref={searchRef}
+              className="route-audit-search-input"
+              placeholder="快速搜索物流线"
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+            />
+            {keyword ? (
+              <button
+                type="button"
+                className="route-audit-search-clear"
+                aria-label="清空搜索"
+                onClick={() => {
+                  setKeyword('');
+                  searchRef.current?.focus();
+                }}
+              >
+                <X size={14} />
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="route-audit-search-btn"
+              aria-label="搜索"
+              onClick={() => searchRef.current?.focus()}
+            >
+              <Search size={15} />
+            </button>
+          </div>
+          <div className="route-audit-list">
+            {groups.length === 0 ? (
+              <div className="route-audit-empty">暂无匹配的物流线</div>
+            ) : (
+              groups.map((group) => {
+                const isOpen = query ? true : expanded[group.id] !== false;
+                return (
+                  <div className="route-audit-group" key={group.id}>
+                    <button
+                      type="button"
+                      className="route-audit-group-head"
+                      aria-expanded={isOpen}
+                      onClick={() => {
+                        if (query) return;
+                        setExpanded((prev) => ({ ...prev, [group.id]: !isOpen }));
+                      }}
+                    >
+                      {isOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                      <span>{group.name}</span>
+                    </button>
+                    {isOpen ? (
+                      <div className="route-audit-channels">
+                        {group.channels.map((channel) => {
+                          const checked = selected === channel.id;
+                          return (
+                            <label
+                              key={channel.id}
+                              className={`route-audit-channel${checked ? ' is-checked' : ''}`}
+                            >
+                              <input
+                                type="radio"
+                                name="route-audit-channel"
+                                checked={checked}
+                                onChange={() => setSelected(channel.id)}
+                              />
+                              <span className="merge-radio-dot" aria-hidden="true" />
+                              <span className="route-audit-channel-label">
+                                {channel.key} {channel.name}
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+        <div className="mo-dialog-foot">
+          <div className="mo-dialog-actions mo-dialog-actions--right">
+            <button type="button" className="mo-btn" onClick={onClose}>
+              取消
+            </button>
+            <button type="button" className="mo-btn mo-btn--primary" onClick={submit}>
+              审核
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function ChannelDialog({
   open,
@@ -65,6 +304,210 @@ export function ChannelDialog({
             </button>
             <button type="button" className="mo-btn mo-btn--primary" onClick={() => onApply(value)}>
               确定
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function ApplyWaybillDialog({
+  open,
+  members,
+  packageNo,
+  existing,
+  onClose,
+  onConfirm,
+  onViewPackage,
+}: {
+  open: boolean;
+  members: Order[];
+  packageNo: string;
+  existing: string;
+  onClose: () => void;
+  onConfirm: (mode: 'reuse' | 'reapply') => void;
+  onViewPackage?: (packageNo: string) => void;
+}) {
+  const [choice, setChoice] = useState<'reuse' | 'reapply'>('reuse');
+  useEffect(() => {
+    if (open) setChoice('reuse');
+  }, [open, existing]);
+
+  if (!open) return null;
+  const packageCount = members.length;
+  const reuse = !!existing && choice === 'reuse';
+
+  return (
+    <div className="mo-overlay mo-overlay--confirm" onMouseDown={onClose}>
+      <div
+        className="mo-confirm mo-apply-waybill-confirm"
+        role="dialog"
+        aria-modal="true"
+        aria-label="申请运单号"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <div className="mo-confirm-head">
+          <WarningFilled size={20} color="#FF7D29" />
+          <span>申请运单号</span>
+        </div>
+        <div className="mo-confirm-body">
+          {packageCount > 1 ? (
+            <div className="waybill-merge-notice">
+              <div className="waybill-merge-title">
+                <WarningFilled size={15} />
+                <span>合包提醒</span>
+              </div>
+              <div>
+                {existing
+                  ? `该订单已与另外 ${packageCount - 1} 个订单合包，包裹内全部 ${packageCount} 个订单将共用同一个运单号。`
+                  : `该订单已与另外 ${packageCount - 1} 个订单合包，申请后包裹内全部 ${packageCount} 个订单将共用同一个运单号。`}
+              </div>
+              <div className="waybill-merge-orders">
+                <span className="waybill-merge-orders-text">
+                  合包订单：{members.map((member) => member.platOrderNo).join('、')}
+                </span>
+                {onViewPackage && packageNo ? (
+                  <button
+                    type="button"
+                    className="waybill-view-package"
+                    onClick={() => onViewPackage(packageNo)}
+                  >
+                    查看包裹
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+          {existing ? (
+            <>
+              <div className="waybill-confirm-tip">
+                该订单已申请过运单号（{existing}），请选择处理方式：
+              </div>
+              <div className="channel-options waybill-apply-options">
+                <button
+                  type="button"
+                  className={`channel-option${choice === 'reuse' ? ' is-checked' : ''}`}
+                  onClick={() => setChoice('reuse')}
+                >
+                  <span className="merge-radio-dot" />
+                  <span className="waybill-apply-option-label">
+                    {packageCount > 1 ? '直接共用该运单号' : '直接使用该运单号'}
+                  </span>
+                  <span className="waybill-apply-option-sub">{existing}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`channel-option${choice === 'reapply' ? ' is-checked' : ''}`}
+                  onClick={() => setChoice('reapply')}
+                >
+                  <span className="merge-radio-dot" />
+                  <span className="waybill-apply-option-label">重新申请运单号</span>
+                  <span className="waybill-apply-option-sub">由敦煌重新分配</span>
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="waybill-confirm-tip">
+              确定申请运单号吗？申请后将提交至敦煌，为订单分配运单号。
+            </div>
+          )}
+        </div>
+        <div className="mo-confirm-foot">
+          <button type="button" className="mo-btn" onClick={onClose}>
+            取消
+          </button>
+          <button
+            type="button"
+            className="mo-btn mo-btn--primary"
+            onClick={() => onConfirm(existing ? choice : 'reapply')}
+          >
+            {reuse ? (packageCount > 1 ? '确认共用' : '确认使用') : '确认申请'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function RowPromptDialog({
+  open,
+  title,
+  tip,
+  notice,
+  placeholder,
+  initial,
+  confirmText = '确定',
+  onClose,
+  onConfirm,
+}: {
+  open: boolean;
+  title: string;
+  tip?: string;
+  notice?: React.ReactNode;
+  placeholder?: string;
+  initial: string;
+  confirmText?: string;
+  onClose: () => void;
+  onConfirm: (value: string) => void;
+}) {
+  const [value, setValue] = useState(initial);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (open) {
+      setValue(initial);
+      setError('');
+    }
+  }, [open, initial]);
+  if (!open) return null;
+  const submit = () => {
+    const next = value.trim();
+    if (!next) {
+      setError('请输入运单号');
+      return;
+    }
+    onConfirm(next);
+  };
+  return (
+    <div className="mo-overlay" onMouseDown={onClose}>
+      <div
+        className="mo-dialog mo-small-dialog mo-od-prompt"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <div className="mo-dialog-head">
+          <span className="mo-dialog-title">{title}</span>
+          <button type="button" className="mo-dialog-close" aria-label="关闭" onClick={onClose}>
+            <X size={18} />
+          </button>
+        </div>
+        <div className="mo-dialog-body">
+          {notice ? <div className="mo-od-prompt-notice">{notice}</div> : null}
+          {tip ? <div className="mo-od-prompt-tip">{tip}</div> : null}
+          <input
+            className="mo-input"
+            value={value}
+            autoFocus
+            placeholder={placeholder || '请输入'}
+            onChange={(event) => {
+              setValue(event.target.value);
+              if (error) setError('');
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') submit();
+            }}
+          />
+          {error ? <div className="mo-od-field-error">{error}</div> : null}
+        </div>
+        <div className="mo-dialog-foot">
+          <div className="mo-dialog-actions mo-dialog-actions--right">
+            <button type="button" className="mo-btn" onClick={onClose}>
+              取消
+            </button>
+            <button type="button" className="mo-btn mo-btn--primary" onClick={submit}>
+              {confirmText}
             </button>
           </div>
         </div>
@@ -358,6 +801,286 @@ export function SplitOriginDialog({
               关闭
             </button>
           </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function PackageDialog({
+  packageNo,
+  orders,
+  stacked = false,
+  onClose,
+  onViewOrder,
+  onUnmerge,
+  onCopy,
+}: {
+  packageNo: string | null;
+  orders: Order[];
+  stacked?: boolean;
+  onClose: () => void;
+  onViewOrder: (order: Order) => void;
+  onUnmerge: (packageNo: string) => void;
+  onCopy: (value: string) => void;
+}) {
+  if (!packageNo) return null;
+  const members = getPackageMembers(orders, packageNo);
+  if (members.length === 0) return null;
+
+  const first = members[0];
+  const buyer = first.buyer;
+  const totalPieces = members.reduce((acc, order) => acc + sumQty(order.products), 0);
+  const totalSales = members.reduce((acc, order) => acc + order.salesUsd, 0);
+  const sharedDeliveryNo = members.find((order) => order.logistics.deliveryNos[0])?.logistics.deliveryNos[0] || '';
+
+  return (
+    <div className={`mo-overlay${stacked ? ' mo-overlay--package-stacked' : ''}`} onMouseDown={onClose}>
+      <div
+        className="mo-dialog mo-origin-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label="包裹信息"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <div className="mo-dialog-head">
+          <span className="mo-dialog-title">包裹信息</span>
+          <button type="button" className="mo-dialog-close" aria-label="关闭" onClick={onClose}>
+            <X size={18} />
+          </button>
+        </div>
+        <div className="mo-dialog-body">
+          <div className="origin-main-card">
+            <div className="origin-main-head">
+              <div className="origin-main-title-wrap">
+                <div className="o-tags">
+                  <span className="o-tag o-tag--purple">已合包</span>
+                </div>
+                <div className="detail-order-no">
+                  <Copyable value={packageNo} onCopied={onCopy}>
+                    包裹号 {packageNo}
+                  </Copyable>
+                </div>
+                <div className="o-store">
+                  <span className="dh-badge">DH</span>
+                  <span>{first.storeName}</span>
+                </div>
+              </div>
+              <div className="detail-hero-side">
+                <div>订单数量：{members.length} 个</div>
+                <div>商品件数：{totalPieces} 件</div>
+              </div>
+            </div>
+
+            <div className="origin-info-grid">
+              <div className="origin-info-block">
+                <div className="origin-info-title">
+                  <MapPin size={14} />
+                  <span>买家信息</span>
+                </div>
+                <div>
+                  姓名：{buyer.name}　联系电话：{buyer.mobile}
+                </div>
+                <div>
+                  国家/地区：{buyer.countryName}({buyer.countryCode})　省/州：{buyer.state}　城市：{buyer.city}
+                </div>
+                <div>邮编：{buyer.zip}</div>
+                <div>
+                  详细地址：{buyer.addressLine1}
+                  {buyer.addressLine2 ? ` ${buyer.addressLine2}` : ''}
+                </div>
+              </div>
+              <div className="origin-info-block">
+                <div className="origin-info-title">
+                  <Truck size={14} />
+                  <span>物流与金额</span>
+                </div>
+                <div>物流渠道：{first.logistics.provider || DEFAULT_PROVIDER}</div>
+                <div>运单号：{sharedDeliveryNo || '待统一申请'}</div>
+                <div>销售额：USD {money(totalSales)}　CNY {money(cny(totalSales))}</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="origin-children-head">
+            <span className="origin-children-title">包裹内订单（{members.length}）</span>
+          </div>
+
+          <div className="origin-table-wrap">
+            <table className="origin-table origin-table--package">
+              <thead>
+                <tr>
+                  <th className="origin-th-pkg">订单 / 状态</th>
+                  <th className="origin-th-product">商品信息</th>
+                  <th className="origin-th-amount">销售额</th>
+                </tr>
+              </thead>
+              <tbody>
+                {members.map((order) => (
+                  <tr key={order.id} className="is-clickable" onClick={() => onViewOrder(order)}>
+                    <td>
+                      <div className="origin-pkg-id">
+                        <Copyable value={order.platOrderNo} onCopied={onCopy}>
+                          {order.platOrderNo}
+                        </Copyable>
+                      </div>
+                      <div className="origin-order-id">ID: {order.id}</div>
+                      <div className="o-tags origin-child-tags">
+                        {order.tags.map((tag) => (
+                          <span key={tag} className={`o-tag o-tag--${CHILD_TAG_CLASS[tag] || 'gray'}`}>
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+                    <td>
+                      {order.products.map((product, idx) => (
+                        <div className="origin-child-product" key={`${product.id}-${idx}`}>
+                          <img src={product.img} alt="" />
+                          <div className="origin-child-product-meta">
+                            <div className="origin-child-product-title">{product.itemName}</div>
+                            <div className="origin-child-product-sku">
+                              USD {money(product.price)} × {product.quantity}
+                              <span className="origin-spec-sep">|</span>
+                              {product.attrs[0]?.label}：{product.attrs[0]?.value || '-'}
+                              <span className="origin-spec-sep">|</span>
+                              SkuCode: {product.skuCode}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </td>
+                    <td className="origin-td-amount">
+                      <div className="data-usd">USD {money(order.salesUsd)}</div>
+                      <div className="data-cny">CNY {money(cny(order.salesUsd))}</div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div className="mo-dialog-foot origin-dialog-foot">
+          <button type="button" className="origin-cancel-split" onClick={() => onUnmerge(packageNo)}>
+            <PackageOpen size={14} />
+            <span>解除合包</span>
+          </button>
+          <div className="mo-dialog-actions mo-dialog-actions--right">
+            <button type="button" className="mo-btn mo-btn--primary" onClick={onClose}>
+              关闭
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export interface UnmergePackageInfo {
+  packageNo: string;
+  members: Order[];
+  deliveryNo: string;
+}
+
+function mergedOrderNo(order: Order): string {
+  const date = order.times.create.slice(0, 10).replace(/-/g, '');
+  const digits = /^\d{8}$/.test(date) ? date : '00000000';
+  return `${digits}${String(order.id).padStart(10, '0')}`;
+}
+
+export function UnmergeDialog({
+  open,
+  packages,
+  totalOrders,
+  scope,
+  onClose,
+  onConfirm,
+}: {
+  open: boolean;
+  packages: UnmergePackageInfo[];
+  totalOrders: number;
+  scope: 'single' | 'batch';
+  onClose: () => void;
+  onConfirm: (assignments: Record<string, number>) => void;
+}) {
+  const [assignments, setAssignments] = useState<Record<string, number>>({});
+
+  const assignKey = packages.map((p) => `${p.packageNo}:${p.deliveryNo}:${p.members.map((m) => m.id).join(',')}`).join('|');
+  useEffect(() => {
+    if (!open) return;
+    const next: Record<string, number> = {};
+    packages.forEach((p) => {
+      if (p.deliveryNo && p.members.length > 0) next[p.packageNo] = p.members[0].id;
+    });
+    setAssignments(next);
+  }, [open, assignKey]);
+
+  if (!open) return null;
+  const withWaybill = packages.filter((p) => p.deliveryNo);
+  const single = scope === 'single' && packages.length === 1;
+
+  return (
+    <div className="mo-overlay mo-overlay--confirm" onMouseDown={onClose}>
+      <div
+        className="mo-confirm mo-unmerge-confirm"
+        role="dialog"
+        aria-modal="true"
+        aria-label="解除合包"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <div className="mo-confirm-head">
+          <WarningFilled size={20} color="#FF7D29" />
+          <span>解除合包</span>
+        </div>
+        <div className="mo-confirm-body">
+          <div>
+            {single
+              ? `确定解除包裹 ${packages[0].packageNo} 的合包吗？包裹内 ${packages[0].members.length} 个订单将恢复为独立订单。`
+              : `确定解除选中的 ${packages.length} 个包裹吗？包裹内共 ${totalOrders} 个订单将恢复为独立订单。`}
+          </div>
+          {withWaybill.map((pkg) => (
+            <div className="unmerge-track-block" key={pkg.packageNo}>
+              <div className="unmerge-track-tip">
+                {single ? (
+                  <>
+                    该包裹已申请运单号：<b>{pkg.deliveryNo}</b>，请指定该运单号归属的订单：
+                  </>
+                ) : (
+                  <>
+                    包裹 <b>{pkg.packageNo}</b> 已申请运单号：<b>{pkg.deliveryNo}</b>，请指定该运单号归属的订单：
+                  </>
+                )}
+              </div>
+              <div className="channel-options">
+                {pkg.members.map((member) => {
+                  const checked = assignments[pkg.packageNo] === member.id;
+                  return (
+                    <button
+                      type="button"
+                      key={member.id}
+                      className={`channel-option${checked ? ' is-checked' : ''}`}
+                      onClick={() =>
+                        setAssignments((prev) => ({ ...prev, [pkg.packageNo]: member.id }))
+                      }
+                    >
+                      <span className="merge-radio-dot" />
+                      <span>{member.platOrderNo}</span>
+                      <span className="unmerge-order-sub">{mergedOrderNo(member)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="unmerge-track-hint">其余订单的运单号将被清空，解除后可分别重新申请运单号。</div>
+            </div>
+          ))}
+        </div>
+        <div className="mo-confirm-foot">
+          <button type="button" className="mo-btn" onClick={onClose}>
+            取消
+          </button>
+          <button type="button" className="mo-btn mo-btn--primary" onClick={() => onConfirm(assignments)}>
+            确定
+          </button>
         </div>
       </div>
     </div>
@@ -682,7 +1405,7 @@ export function PurchaseInfoDialog({
                       <thead>
                         <tr>
                           <th>采购单号</th>
-                          <th>采购平台</th>
+                          <th>采购渠道</th>
                           <th>供应商</th>
                           <th className="is-right">采购数量</th>
                           <th>状态</th>

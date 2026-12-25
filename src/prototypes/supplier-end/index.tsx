@@ -3,6 +3,9 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { AnnotationViewer } from '@axhub/annotation';
+import type { AnnotationSourceDocument } from '@axhub/annotation';
+import annotationSourceDocument from './annotation-source.json';
 import './style.css';
 import { defineHashPageRoute, useHashPage } from '../../common/useHashPage';
 import { ToastProvider } from './components/ui';
@@ -71,6 +74,28 @@ export default function SupplierEndApp() {
     });
   }, [theme]);
 
+  useEffect(() => {
+    // 弹窗 z-index 高于标注 overlay，且 shadow :host 的 all:initial !important 会压掉宿主内联定位，需在 shadow 内提回最上层
+    const ensureAnnotationHostOnTop = () => {
+      const host = document.getElementById('__axhub_annotation_host__');
+      const root = host?.shadowRoot;
+      if (!root) return false;
+      if (!root.querySelector('style[data-se-annotation-layer]')) {
+        const style = document.createElement('style');
+        style.setAttribute('data-se-annotation-layer', 'true');
+        style.textContent =
+          ':host { position: fixed !important; inset: 0 !important; display: block !important; z-index: 2147483647 !important; pointer-events: none !important; contain: layout style paint !important; isolation: isolate !important; background: transparent !important; }';
+        root.appendChild(style);
+      }
+      return true;
+    };
+    if (ensureAnnotationHostOnTop()) return;
+    const timer = window.setInterval(() => {
+      if (ensureAnnotationHostOnTop()) window.clearInterval(timer);
+    }, 300);
+    return () => window.clearInterval(timer);
+  }, []);
+
   const navigate = (next: PageId, options?: { memberSub?: MemberSub }) => {
     if (next === 'profile-member') {
       setMemberSub(options?.memberSub || 'rights');
@@ -100,6 +125,17 @@ export default function SupplierEndApp() {
           {content}
         </Shell>
       </div>
+      <AnnotationViewer
+        source={annotationSourceDocument as unknown as AnnotationSourceDocument}
+        options={{
+          currentPageId: 'supplier-end',
+          toolbarEdge: 'right',
+          showToolbar: true,
+          showThemeToggle: true,
+          showColorFilter: true,
+          emptyWhenNoData: true,
+        }}
+      />
     </ToastProvider>
   );
 }

@@ -646,7 +646,7 @@ setWaterlineDraft(String(effectiveWaterline));
                                                 裂变价格 = 买家展示价格（采集价格）×（1 − 佣金率）
                                             </div>
                                             <div className="ada-price-formula-label is-second">
-                                                公式 2 · 刊登价格（买家刊登到店铺时生成）
+                                                公式 2 · 刊登价格（卖家刊登到店铺时生成）
                                             </div>
                                             <div className="ada-price-formula-line">
                                                 刊登价格 = 裂变价格 ÷ 折扣率

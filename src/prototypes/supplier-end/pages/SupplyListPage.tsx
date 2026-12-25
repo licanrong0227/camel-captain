@@ -39,6 +39,7 @@ interface ConfirmItem {
   attrs: Array<{ label: string; value: string }>;
   purchaseQty: number;
   price: string;
+  total: string;
   supplyQty: string;
 }
 
@@ -80,6 +81,7 @@ interface EditSupplyState {
   attrs: Array<{ label: string; value: string }>;
   purchaseQty: number;
   price: string;
+  total: string;
   supplyQty: string;
   submitted: boolean;
   saving: boolean;
@@ -121,6 +123,7 @@ const EMPTY_EDIT_SUPPLY_STATE: EditSupplyState = {
   attrs: [],
   purchaseQty: 0,
   price: '',
+  total: '',
   supplyQty: '',
   submitted: false,
   saving: false,
@@ -175,13 +178,41 @@ function sanitizeSupplyQty(raw: string): string {
   return negative ? `-${intPart}` : intPart;
 }
 
-function priceFieldError(item: Pick<ConfirmItem, 'price' | 'supplyQty' | 'purchaseQty'>, requireFilled = false): string | null {
-  const raw = item.price.trim();
-  if (raw === '') return requireFilled ? '请输入单价' : null;
-  if (raw.startsWith('-')) return '单价不能小于 0';
-  if (!/^\d+(\.\d{1,2})?$/.test(raw) && !/^\.\d{1,2}$/.test(raw)) return '请输入正确的单价';
-  if (Number(raw) < 0) return '单价不能小于 0';
+function parseMoneyInput(raw: string): number | null {
+  const value = raw.trim();
+  if (!/^\d+(\.\d{1,2})?$/.test(value) && !/^\.\d{1,2}$/.test(value)) return null;
+  return Number(value);
+}
+
+function roundMoney(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+function calcTotal(price: string, qty: string): string {
+  const priceValue = parseMoneyInput(price);
+  const qtyValue = Number(qty);
+  if (priceValue === null || qty.trim() === '' || !Number.isFinite(qtyValue)) return '';
+  return roundMoney(priceValue * qtyValue).toFixed(2);
+}
+
+function calcPrice(total: string, qty: string): string | null {
+  const totalValue = parseMoneyInput(total);
+  const qtyValue = Number(qty);
+  if (totalValue === null || qty.trim() === '' || !Number.isFinite(qtyValue) || qtyValue <= 0) return null;
+  return roundMoney(totalValue / qtyValue).toFixed(2);
+}
+
+function moneyFieldError(raw: string, label = '单价', requireFilled = false): string | null {
+  const value = raw.trim();
+  if (value === '') return requireFilled ? `请输入${label}` : null;
+  if (value.startsWith('-')) return `${label}不能小于 0`;
+  if (!/^\d+(\.\d{1,2})?$/.test(value) && !/^\.\d{1,2}$/.test(value)) return `请输入正确的${label}`;
+  if (Number(value) < 0) return `${label}不能小于 0`;
   return null;
+}
+
+function priceFieldError(item: Pick<ConfirmItem, 'price'>, requireFilled = false): string | null {
+  return moneyFieldError(item.price, '单价', requireFilled);
 }
 
 function supplyQtyFieldError(
@@ -713,6 +744,7 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
         attrs: row.product.attrs,
         purchaseQty: row.purchaseQty,
         price: '',
+        total: '',
         supplyQty: String(row.purchaseQty),
       })),
     );
@@ -725,13 +757,41 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
     openConfirmDialog(selectedRows, type === 1);
   };
 
-  const updateConfirmItem = (index: number, patch: Partial<ConfirmItem>) => {
-    setConfirmItems((prev) => prev.map((item, idx) => (idx === index ? { ...item, ...patch } : item)));
+  const updateConfirmItem = (index: number, updater: (item: ConfirmItem) => ConfirmItem) => {
+    setConfirmItems((prev) => prev.map((item, idx) => (idx === index ? updater(item) : item)));
+  };
+
+  const updateConfirmPrice = (index: number, next: string) => {
+    const price = sanitizePrice(next);
+    updateConfirmItem(index, (item) => ({ ...item, price, total: calcTotal(price, item.supplyQty) }));
+  };
+
+  const updateConfirmQty = (index: number, next: string) => {
+    const supplyQty = sanitizeSupplyQty(next);
+    updateConfirmItem(index, (item) => {
+      if (parseMoneyInput(item.price) !== null) {
+        return { ...item, supplyQty, total: calcTotal(item.price, supplyQty) };
+      }
+      const derived = calcPrice(item.total, supplyQty);
+      return { ...item, supplyQty, price: derived !== null ? derived : item.price };
+    });
+  };
+
+  const updateConfirmTotal = (index: number, next: string) => {
+    const total = sanitizePrice(next);
+    updateConfirmItem(index, (item) => {
+      if (total.trim() === '') return { ...item, total, price: '' };
+      const derived = calcPrice(total, item.supplyQty);
+      return { ...item, total, price: derived !== null ? derived : item.price };
+    });
   };
 
   const validateConfirmItems = (): boolean => {
     const hasError = confirmItems.some(
-      (item) => priceFieldError(item, false) !== null || supplyQtyFieldError(item, true) !== null,
+      (item) =>
+        priceFieldError(item, false) !== null ||
+        moneyFieldError(item.total, '总价') !== null ||
+        supplyQtyFieldError(item, true) !== null,
     );
     if (hasError) {
       setConfirmSubmitted(true);
@@ -1025,6 +1085,9 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
   /* ===================== 编辑发货数量与单价 ===================== */
 
   const openEditSupplyDialog = (row: PurchaseRow) => {
+    const price = row.price === null || row.price === undefined ? '' : String(row.price);
+    const supplyQty =
+      row.supplyQty === null || row.supplyQty === undefined ? String(row.purchaseQty) : String(row.supplyQty);
     setEditSupplyState({
       open: true,
       rowId: row.id,
@@ -1032,9 +1095,9 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
       image: row.product.image,
       attrs: row.product.attrs,
       purchaseQty: row.purchaseQty,
-      price: row.price === null || row.price === undefined ? '' : String(row.price),
-      supplyQty:
-        row.supplyQty === null || row.supplyQty === undefined ? String(row.purchaseQty) : String(row.supplyQty),
+      price,
+      total: calcTotal(price, supplyQty),
+      supplyQty,
       submitted: false,
       saving: false,
     });
@@ -1048,8 +1111,9 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
   const submitEditSupply = () => {
     if (!editSupplyState.rowId) return;
     const priceError = priceFieldError(editSupplyState, false);
+    const totalError = moneyFieldError(editSupplyState.total, '总价');
     const qtyError = supplyQtyFieldError(editSupplyState, true, '发货数量');
-    if (priceError || qtyError) {
+    if (priceError || totalError || qtyError) {
       setEditSupplyState((prev) => ({ ...prev, submitted: true }));
       window.setTimeout(() => {
         const firstError = document.querySelector('.edit-supply-dialog .se-number-field.is-error');
@@ -1987,19 +2051,11 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
                   <div className="product-attr">采购数量：{item.purchaseQty}</div>
                 </div>
               </div>
-              <div className="confirm-item-form">
+              <div className="confirm-item-form" data-annotation-id="supply-price-fields">
                 {(() => {
                   const priceError = priceFieldError(item, confirmSubmitted);
+                  const totalError = moneyFieldError(item.total, '总价', confirmSubmitted);
                   const qtyError = supplyQtyFieldError(item, confirmSubmitted);
-                  const priceValue = Number(item.price);
-                  const qtyValue = Number(item.supplyQty);
-                  const totalPrice =
-                    item.price.trim() !== '' &&
-                    item.supplyQty.trim() !== '' &&
-                    Number.isFinite(priceValue) &&
-                    Number.isFinite(qtyValue)
-                      ? priceValue * qtyValue
-                      : null;
                   return (
                     <>
                       <div className="se-form-item">
@@ -2012,7 +2068,7 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
                             precision={2}
                             min={0}
                             error={priceError}
-                            onChange={(next) => updateConfirmItem(index, { price: sanitizePrice(next) })}
+                            onChange={(next) => updateConfirmPrice(index, next)}
                           />
                           {priceError ? <div className="se-form-error">{priceError}</div> : null}
                         </div>
@@ -2027,7 +2083,7 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
                             min={1}
                             max={item.purchaseQty}
                             error={qtyError}
-                            onChange={(next) => updateConfirmItem(index, { supplyQty: sanitizeSupplyQty(next) })}
+                            onChange={(next) => updateConfirmQty(index, next)}
                           />
                           {qtyError ? <div className="se-form-error">{qtyError}</div> : null}
                         </div>
@@ -2035,9 +2091,16 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
                       <div className="se-form-item">
                         <label className="se-form-label">总价</label>
                         <div className="se-form-content">
-                          <div className={`confirm-total-value ${totalPrice === null ? 'is-empty' : ''}`}>
-                            {totalPrice === null ? '--' : formatMoney(totalPrice)}
-                          </div>
+                          <NumberField
+                            value={item.total}
+                            placeholder="请输入"
+                            step={0.01}
+                            precision={2}
+                            min={0}
+                            error={totalError}
+                            onChange={(next) => updateConfirmTotal(index, next)}
+                          />
+                          {totalError ? <div className="se-form-error">{totalError}</div> : null}
                         </div>
                       </div>
                     </>
@@ -2420,19 +2483,11 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
               </div>
             </div>
           </div>
-          <div className="se-form se-form--dialog confirm-item-form edit-supply-form">
+          <div className="se-form se-form--dialog confirm-item-form edit-supply-form" data-annotation-id="supply-price-fields">
             {(() => {
               const priceError = priceFieldError(editSupplyState, editSupplyState.submitted);
+              const totalError = moneyFieldError(editSupplyState.total, '总价', editSupplyState.submitted);
               const qtyError = supplyQtyFieldError(editSupplyState, editSupplyState.submitted, '发货数量');
-              const priceValue = Number(editSupplyState.price);
-              const qtyValue = Number(editSupplyState.supplyQty);
-              const totalPrice =
-                editSupplyState.price.trim() !== '' &&
-                editSupplyState.supplyQty.trim() !== '' &&
-                Number.isFinite(priceValue) &&
-                Number.isFinite(qtyValue)
-                  ? priceValue * qtyValue
-                  : null;
               return (
                 <>
                   <div className="se-form-item">
@@ -2446,7 +2501,10 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
                         min={0}
                         error={priceError}
                         onChange={(next) =>
-                          setEditSupplyState((prev) => ({ ...prev, price: sanitizePrice(next) }))
+                          setEditSupplyState((prev) => {
+                            const price = sanitizePrice(next);
+                            return { ...prev, price, total: calcTotal(price, prev.supplyQty) };
+                          })
                         }
                       />
                       {priceError ? <div className="se-form-error">{priceError}</div> : null}
@@ -2463,7 +2521,14 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
                         max={editSupplyState.purchaseQty}
                         error={qtyError}
                         onChange={(next) =>
-                          setEditSupplyState((prev) => ({ ...prev, supplyQty: sanitizeSupplyQty(next) }))
+                          setEditSupplyState((prev) => {
+                            const supplyQty = sanitizeSupplyQty(next);
+                            if (parseMoneyInput(prev.price) !== null) {
+                              return { ...prev, supplyQty, total: calcTotal(prev.price, supplyQty) };
+                            }
+                            const derived = calcPrice(prev.total, supplyQty);
+                            return { ...prev, supplyQty, price: derived !== null ? derived : prev.price };
+                          })
                         }
                       />
                       {qtyError ? <div className="se-form-error">{qtyError}</div> : null}
@@ -2472,9 +2537,23 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
                   <div className="se-form-item">
                     <label className="se-form-label">总价</label>
                     <div className="se-form-content">
-                      <div className={`confirm-total-value ${totalPrice === null ? 'is-empty' : ''}`}>
-                        {totalPrice === null ? '--' : formatMoney(totalPrice)}
-                      </div>
+                      <NumberField
+                        value={editSupplyState.total}
+                        placeholder="请输入"
+                        step={0.01}
+                        precision={2}
+                        min={0}
+                        error={totalError}
+                        onChange={(next) =>
+                          setEditSupplyState((prev) => {
+                            const total = sanitizePrice(next);
+                            if (total.trim() === '') return { ...prev, total, price: '' };
+                            const derived = calcPrice(total, prev.supplyQty);
+                            return { ...prev, total, price: derived !== null ? derived : prev.price };
+                          })
+                        }
+                      />
+                      {totalError ? <div className="se-form-error">{totalError}</div> : null}
                     </div>
                   </div>
                 </>

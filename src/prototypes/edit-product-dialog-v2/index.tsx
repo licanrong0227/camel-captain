@@ -3475,10 +3475,7 @@ export function EditProductDialogV2({
                           {specEnabled.color && (
                           <div className="ep-spec-group">
                             <div className="ep-spec-name">
-                              <span className="ep-field__label">规格名称</span>
-                              <span className="ep-input-wrap ep-input-wrap--spec">
-                                <input className="ep-input ep-input--disabled" defaultValue="Color（颜色）" disabled />
-                              </span>
+                              <span className="ep-spec-title">Color（颜色）</span>
                               <span className="ep-switch-wrap">
                                 <span className="ep-switch is-on" />
                                 图片模式
@@ -3492,9 +3489,10 @@ export function EditProductDialogV2({
                                 删除规格
                               </button>
                             </div>
-                            {renderSpecTags('color')}
-                            <div className="ep-spec-cards">
-                              {renderAddCard('color')}
+                            <div className="ep-spec-body">
+                              {renderSpecTags('color')}
+                              <div className="ep-spec-cards">
+                                {renderAddCard('color')}
                               {specValueList('color').map((color, index) => {
                                 const picked = specPicked.color.includes(color.name);
                                 const image = specImages.color[color.name];
@@ -3562,6 +3560,7 @@ export function EditProductDialogV2({
                                   </div>
                                 );
                               })}
+                              </div>
                             </div>
                           </div>
                           )}
@@ -3569,11 +3568,7 @@ export function EditProductDialogV2({
                           {specEnabled.option && (
                           <div className="ep-spec-group">
                             <div className="ep-spec-name">
-                              <span className="ep-field__label">规格名称</span>
-                              <span className="ep-input-wrap ep-input-wrap--spec">
-                                <input className="ep-input" defaultValue="Options" />
-                                <span className="ep-input__count">7/200</span>
-                              </span>
+                              <span className="ep-spec-title">自定义规格</span>
                               <span className="ep-switch-wrap">
                                 <span className="ep-switch is-on" />
                                 图片模式
@@ -3587,9 +3582,10 @@ export function EditProductDialogV2({
                                 删除规格
                               </button>
                             </div>
-                            {renderSpecTags('option')}
-                            <div className="ep-spec-cards">
-                              {renderAddCard('option')}
+                            <div className="ep-spec-body">
+                              {renderSpecTags('option')}
+                              <div className="ep-spec-cards">
+                                {renderAddCard('option')}
                               {specValueList('option').map((option, index) => {
                                 const picked = specPicked.option.includes(option.name);
                                 const image = specImages.option[option.name];
@@ -3652,6 +3648,7 @@ export function EditProductDialogV2({
                                   </div>
                                 );
                               })}
+                              </div>
                             </div>
                           </div>
                           )}

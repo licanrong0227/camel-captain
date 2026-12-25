@@ -139,7 +139,6 @@ export function AdMultiViewTable({
     () => (view !== 'store' && viewFilter.adType ? orderRows.filter((row) => row.adType === viewFilter.adType) : orderRows),
     [orderRows, view, viewFilter.adType],
   );
-  const planRows = useMemo(() => buildPlanRows(activeAdRows), [activeAdRows]);
   const wordRows = useMemo(() => buildWordRows(activeOrderRows), [activeOrderRows]);
 
   const storeRows = useMemo<AdStoreRow[]>(() => {
@@ -163,10 +162,19 @@ export function AdMultiViewTable({
     });
   }, [storeIds, adRows, from, to, exclusionEnabled, configs]);
 
-  const itemRows = useMemo(() => {
-    const gmvByStore = new Map(storeRows.map((row) => [row.storeId, row.storeGmv]));
-    return buildItemRows(activeAdRows, gmvByStore);
-  }, [activeAdRows, storeRows]);
+  const storeRowMaps = useMemo(() => ({
+    gmv: new Map(storeRows.map((row) => [row.storeId, row.storeGmv])),
+    adCost: new Map(storeRows.map((row) => [row.storeId, row.adCost])),
+  }), [storeRows]);
+
+  const itemRows = useMemo(
+    () => buildItemRows(activeAdRows, storeRowMaps.gmv, storeRowMaps.adCost),
+    [activeAdRows, storeRowMaps],
+  );
+  const planRows = useMemo(
+    () => buildPlanRows(activeAdRows, storeRowMaps.gmv, storeRowMaps.adCost),
+    [activeAdRows, storeRowMaps],
+  );
 
   const keyword = viewFilter.keyword.trim().toLowerCase();
   const rows = useMemo(() => {
@@ -466,6 +474,9 @@ export function AdMultiViewTable({
               <col />
               <col />
               <col />
+              <col />
+              <col />
+              <col />
               <col style={{ width: 96 }} />
             </colgroup>
             <thead>
@@ -473,8 +484,11 @@ export function AdMultiViewTable({
                 <th>商品</th>
                 <th>趋势</th>
                 <th className="is-num" onClick={() => toggleSort('cost')}>广告消耗 <MetricHelp tip={METRIC_TIPS.cost} /> {sortMark(sortKey === 'cost', sortDir)}</th>
-                <th className="is-num" onClick={() => toggleSort('gmv')}>广告归因整单 GMV <MetricHelp tip={METRIC_TIPS.itemGmv} /> {sortMark(sortKey === 'gmv', sortDir)}</th>
+                <th className="is-num" onClick={() => toggleSort('storeAdCost')}>整店广告消耗 <MetricHelp tip={METRIC_TIPS.storeAdCost} /> {sortMark(sortKey === 'storeAdCost', sortDir)}</th>
+                <th className="is-num" onClick={() => toggleSort('gmv')}>广告归因订单 GMV <MetricHelp tip={METRIC_TIPS.itemGmv} /> {sortMark(sortKey === 'gmv', sortDir)}</th>
+                <th className="is-num" onClick={() => toggleSort('productGmv')}>商品 GMV <MetricHelp tip={METRIC_TIPS.productGmv} /> {sortMark(sortKey === 'productGmv', sortDir)}</th>
                 <th className="is-num" onClick={() => toggleSort('storeGmv')}>整店 GMV <MetricHelp tip={METRIC_TIPS.itemStoreGmv} /> {sortMark(sortKey === 'storeGmv', sortDir)}</th>
+                <th className="is-num" onClick={() => toggleSort('costRatio')}>广告消耗占比 <MetricHelp tip={METRIC_TIPS.costRatio} /> {sortMark(sortKey === 'costRatio', sortDir)}</th>
                 <th className="is-num" onClick={() => toggleSort('adRatio')}>广告 GMV 占比 <MetricHelp tip={METRIC_TIPS.itemRatio} /> {sortMark(sortKey === 'adRatio', sortDir)}</th>
                 <th className="is-num" onClick={() => toggleSort('roas')}>投产比 <MetricHelp tip={METRIC_TIPS.roas} /> {sortMark(sortKey === 'roas', sortDir)}</th>
                 <th className="is-end">详情</th>
@@ -500,8 +514,11 @@ export function AdMultiViewTable({
                     </span>
                   </td>
                   <td className="is-num">{fmtMoney(row.cost)}</td>
+                  <td className="is-num">{fmtMoney(row.storeAdCost)}</td>
                   <td className="is-num">{fmtMoney(row.gmv)}</td>
+                  <td className="is-num">{fmtMoney(row.productGmv)}</td>
                   <td className="is-num">{fmtMoney(row.storeGmv)}</td>
+                  <td className="is-num">{fmtPct(row.costRatio, 1)}</td>
                   <td className="is-num">{fmtPct(row.adRatio, 1)}</td>
                   <td className={`is-num${row.lowRoas ? ' is-danger' : ''}`}>{fmtRoas(row.roas)}</td>
                   <td className="is-end">
@@ -523,6 +540,7 @@ export function AdMultiViewTable({
               <col />
               <col />
               <col />
+              <col />
               <col style={{ width: 96 }} />
             </colgroup>
             <thead>
@@ -530,9 +548,10 @@ export function AdMultiViewTable({
                 <th>计划</th>
                 <th>趋势</th>
                 <th className="is-num" onClick={() => toggleSort('cost')}>广告消耗 <MetricHelp tip={METRIC_TIPS.cost} /> {sortMark(sortKey === 'cost', sortDir)}</th>
+                <th className="is-num" onClick={() => toggleSort('storeAdCost')}>整店广告消耗 <MetricHelp tip={METRIC_TIPS.storeAdCost} /> {sortMark(sortKey === 'storeAdCost', sortDir)}</th>
                 <th className="is-num" onClick={() => toggleSort('gmv')}>广告 GMV <MetricHelp tip={METRIC_TIPS.gmv} /> {sortMark(sortKey === 'gmv', sortDir)}</th>
-                <th className="is-num" onClick={() => toggleSort('orders')}>广告订单数 <MetricHelp tip={METRIC_TIPS.orders} /> {sortMark(sortKey === 'orders', sortDir)}</th>
-                <th className="is-num" onClick={() => toggleSort('click')}>点击量 <MetricHelp tip={METRIC_TIPS.click} /> {sortMark(sortKey === 'click', sortDir)}</th>
+                <th className="is-num" onClick={() => toggleSort('costRatio')}>广告消耗占比 <MetricHelp tip={METRIC_TIPS.costRatio} /> {sortMark(sortKey === 'costRatio', sortDir)}</th>
+                <th className="is-num" onClick={() => toggleSort('adRatio')}>广告 GMV 占比 <MetricHelp tip={METRIC_TIPS.ratio} /> {sortMark(sortKey === 'adRatio', sortDir)}</th>
                 <th className="is-num" onClick={() => toggleSort('roas')}>投产比 <MetricHelp tip={METRIC_TIPS.roas} /> {sortMark(sortKey === 'roas', sortDir)}</th>
                 <th className="is-end">详情</th>
               </tr>
@@ -555,9 +574,10 @@ export function AdMultiViewTable({
                     </span>
                   </td>
                   <td className="is-num">{fmtMoney(row.cost)}</td>
+                  <td className="is-num">{fmtMoney(row.storeAdCost)}</td>
                   <td className="is-num">{fmtMoney(row.gmv)}</td>
-                  <td className="is-num">{fmtInt(row.orders)}</td>
-                  <td className="is-num">{fmtInt(row.click)}</td>
+                  <td className="is-num">{fmtPct(row.costRatio, 1)}</td>
+                  <td className="is-num">{fmtPct(row.adRatio, 1)}</td>
                   <td className={`is-num${row.lowRoas ? ' is-danger' : ''}`}>{fmtRoas(row.roas)}</td>
                   <td className="is-end">
                     <span className="hd-row-enter">查看详情<ChevronRight size={14} /></span>
@@ -591,6 +611,7 @@ export function AdMultiViewTable({
           store={drawer.kind === 'store' ? { storeId: drawer.storeId, storeName: drawer.storeName, alias: drawer.alias } : undefined}
           plan={drawer.kind === 'plan' ? { planKey: drawer.row.key, planName: drawer.row.planName, groupName: drawer.row.groupName, adType: drawer.row.adType, storeId: drawer.row.storeId, storeName: drawer.row.storeName } : undefined}
           prodRows={activeAdRows}
+          allProdRows={adRows}
           orderRows={activeOrderRows}
           from={from}
           to={to}

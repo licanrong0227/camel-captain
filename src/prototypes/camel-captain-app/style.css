@@ -3575,8 +3575,11 @@ body {
   text-overflow: ellipsis;
 }
 
-.cc-ad-metrics.is-item .cc-ad-metric:nth-child(2) {
-  grid-column: span 2;
+.cc-ad-metrics.is-item .cc-ad-metric span {
+  min-height: 26px;
+  line-height: 13px;
+  white-space: normal;
+  text-overflow: clip;
 }
 
 .cc-ad-metric strong {

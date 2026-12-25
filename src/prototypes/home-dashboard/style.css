@@ -3696,6 +3696,14 @@ input {
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
+.hd-drawer-metrics.is-six {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.hd-drawer-metrics.is-eight {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
 .hd-drawer-metrics.is-four {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
@@ -3774,6 +3782,30 @@ input {
 }
 
 .hd-drawer-metrics.is-five .hd-drawer-kpi > span {
+  display: block;
+  min-height: 30px;
+  line-height: 15px;
+  white-space: normal;
+}
+
+.hd-drawer-metrics.is-six .hd-drawer-kpi {
+  padding: 10px 6px;
+}
+
+.hd-drawer-metrics.is-six .hd-drawer-kpi > span {
+  display: block;
+  min-height: 30px;
+  line-height: 15px;
+  white-space: normal;
+}
+
+.hd-drawer-metrics.is-six .hd-drawer-kpi strong {
+  font-size: 14px;
+  letter-spacing: -0.2px;
+  white-space: nowrap;
+}
+
+.hd-drawer-metrics.is-eight .hd-drawer-kpi > span {
   display: block;
   min-height: 30px;
   line-height: 15px;

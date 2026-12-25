@@ -8,9 +8,10 @@ import {
   buildStoreSnapshot,
   buildWordRows,
   finalize,
+  round2,
 } from '../data/aggregate';
 import { PRODUCT_MAP } from '../data/catalog';
-import { eachDay } from '../data/generate';
+import { eachDay, getDataset } from '../data/generate';
 import { fmtAxis, fmtInt, fmtMoney, fmtMoneyAxis, fmtPct, fmtRoas } from '../data/format';
 import { AD_TYPE_LABEL, type ExclusionConfig, type ItemRow, type OrderRow, type PlanRow, type ProdReportRow, type WordRow } from '../data/types';
 import { AD_METRIC_TIPS } from '../data/adTips';
@@ -22,7 +23,7 @@ import { Segmented } from './Segmented';
 import { Sheet } from './Sheet';
 import type { AdStoreRow, DetailTarget } from './adViewTypes';
 
-type DrawerMetric = 'cost' | 'gmv' | 'storeGmv' | 'share' | 'orders' | 'click' | 'roas';
+type DrawerMetric = 'cost' | 'storeAdCost' | 'gmv' | 'productGmv' | 'storeGmv' | 'costShare' | 'share' | 'orders' | 'click' | 'roas';
 type SplitSortKey = 'cost' | 'orders' | 'gmv' | 'roas';
 type Scope = 'store' | 'item' | 'plan' | 'word';
 
@@ -34,12 +35,14 @@ const SPLIT_SORT_OPTIONS: Array<{ key: SplitSortKey; label: string }> = [
 ];
 
 function scopeAllKeys(scope: Scope): DrawerMetric[] {
-  if (scope === 'plan') return ['cost', 'gmv', 'orders', 'click', 'roas'];
-  return ['cost', 'gmv', 'storeGmv', 'share', 'roas'];
+  if (scope === 'plan') return ['cost', 'storeAdCost', 'gmv', 'costShare', 'share', 'roas'];
+  if (scope === 'store') return ['cost', 'gmv', 'storeGmv', 'share', 'roas'];
+  return ['cost', 'storeAdCost', 'gmv', 'productGmv', 'storeGmv', 'costShare', 'share', 'roas'];
 }
 
 function fromKpiKey(key: string, scope: Scope): DrawerMetric | null {
   if (key === 'storeGmv') return scope === 'plan' ? null : 'storeGmv';
+  if (key === 'productGmv') return scope === 'item' ? 'productGmv' : null;
   if (key === 'ratio') return 'share';
   if (key === 'cost' || key === 'gmv' || key === 'roas') return key;
   return null;
@@ -47,7 +50,7 @@ function fromKpiKey(key: string, scope: Scope): DrawerMetric | null {
 
 function resolveInitialMetric(initial: AdTrendView, scope: Scope): DrawerMetric {
   if (scope === 'plan') {
-    if (initial === 'cost' || initial === 'gmv' || initial === 'roas') return initial;
+    if (initial === 'cost' || initial === 'gmv' || initial === 'share' || initial === 'roas') return initial;
     return 'gmv';
   }
   if (initial === 'storeGmv') return 'storeGmv';
@@ -59,6 +62,7 @@ export function AdDetailSheet({
   open,
   target,
   prodRows,
+  allProdRows,
   orderRows,
   from,
   to,
@@ -71,6 +75,7 @@ export function AdDetailSheet({
   open: boolean;
   target: DetailTarget | null;
   prodRows: ProdReportRow[];
+  allProdRows?: ProdReportRow[];
   orderRows: OrderRow[];
   from: string;
   to: string;
@@ -90,7 +95,27 @@ export function AdDetailSheet({
     const fallback = scopeAllKeys(scope);
     if (scope === 'plan' || scope === 'word' || !kpiKeys.length) return fallback;
     const mapped = kpiKeys.map((key) => fromKpiKey(key, scope)).filter((key): key is DrawerMetric => key !== null);
-    return mapped.length ? mapped : fallback;
+    if (scope === 'store') return mapped.length ? mapped : fallback;
+    const next = mapped.length ? [...mapped] : [...fallback];
+    if (!next.includes('storeAdCost')) {
+      const costIndex = next.indexOf('cost');
+      next.splice(costIndex >= 0 ? costIndex + 1 : 0, 0, 'storeAdCost');
+    }
+    if (!next.includes('productGmv')) {
+      const gmvIndex = next.indexOf('gmv');
+      const storeIndex = next.indexOf('storeGmv');
+      if (gmvIndex >= 0) next.splice(gmvIndex + 1, 0, 'productGmv');
+      else if (storeIndex >= 0) next.splice(storeIndex, 0, 'productGmv');
+      else next.push('productGmv');
+    }
+    if (!next.includes('costShare')) {
+      const shareIndex = next.indexOf('share');
+      const storeIndex = next.indexOf('storeGmv');
+      if (shareIndex >= 0) next.splice(shareIndex, 0, 'costShare');
+      else if (storeIndex >= 0) next.splice(storeIndex + 1, 0, 'costShare');
+      else next.push('costShare');
+    }
+    return next;
   }, [kpiKeys, scope]);
 
   useEffect(() => {
@@ -132,7 +157,9 @@ export function AdDetailSheet({
       ? (target.row as AdStoreRow).storeId
       : target.view === 'item'
         ? (target.row as ItemRow).storeId
-        : undefined;
+        : target.view === 'plan'
+          ? (target.row as PlanRow).storeId
+          : undefined;
     if (storeId === undefined) return map;
     const snapshot = buildStoreSnapshot([storeId], 'TOTAL', from, to, exclusionEnabled, configs);
     snapshot.dates.forEach((date, index) => map.set(date, snapshot.series.confirmGmv[index] ?? 0));
@@ -140,20 +167,55 @@ export function AdDetailSheet({
   }, [target, from, to, exclusionEnabled, configs]);
 
   const totalGmv = Array.from(totalDaily.values()).reduce((sum, value) => sum + value, 0);
+  const storeCostDaily = useMemo(() => {
+    const map = new Map<string, number>();
+    if (!target || target.view === 'word') return map;
+    const storeId = target.view === 'store'
+      ? (target.row as AdStoreRow).storeId
+      : target.view === 'item'
+        ? (target.row as ItemRow).storeId
+        : (target.row as PlanRow).storeId;
+    const source = allProdRows ?? prodRows;
+    buildAdTrend(source.filter((item) => item.storeId === storeId), from, to).forEach((point) => map.set(point.date, point.cost));
+    return map;
+  }, [target, allProdRows, prodRows, from, to]);
+  const storeAdCostTotal = round2(Array.from(storeCostDaily.values()).reduce((sum, value) => sum + value, 0));
+  const productDaily = useMemo(() => {
+    const map = new Map<string, number>();
+    if (target?.view !== 'item') return map;
+    const row = target.row as ItemRow;
+    getDataset().itemDay.forEach((item) => {
+      if (item.storeId !== row.storeId || item.itemcode !== row.itemcode) return;
+      if (item.date < from || item.date > to) return;
+      map.set(item.date, round2((map.get(item.date) ?? 0) + item.gmv));
+    });
+    return map;
+  }, [target, from, to]);
+  const costShare = storeAdCostTotal > 0 ? metrics.cost / storeAdCostTotal : null;
   const share = totalGmv > 0 ? metrics.gmv / totalGmv : null;
 
   const cards = scope === 'plan'
     ? [
         { key: 'cost' as DrawerMetric, label: '广告消耗', value: fmtMoney(metrics.cost), danger: false, tip: AD_METRIC_TIPS.cost },
+        { key: 'storeAdCost' as DrawerMetric, label: '整店广告消耗', value: fmtMoney(storeAdCostTotal), danger: false, tip: AD_METRIC_TIPS.storeAdCost },
         { key: 'gmv' as DrawerMetric, label: '广告 GMV', value: fmtMoney(metrics.gmv), danger: false, tip: AD_METRIC_TIPS.gmv },
-        { key: 'orders' as DrawerMetric, label: '广告订单数', value: fmtInt(metrics.orders), danger: false, tip: AD_METRIC_TIPS.orders },
-        { key: 'click' as DrawerMetric, label: '点击量', value: fmtInt(metrics.click), danger: false, tip: AD_METRIC_TIPS.click },
+        { key: 'costShare' as DrawerMetric, label: '广告消耗占比', value: fmtPct(costShare), danger: false, tip: AD_METRIC_TIPS.costRatio },
+        { key: 'share' as DrawerMetric, label: '广告 GMV 占比', value: fmtPct(share), danger: false, tip: AD_METRIC_TIPS.ratio },
         { key: 'roas' as DrawerMetric, label: '投产比', value: fmtRoas(metrics.roas), danger: metrics.roas !== null && metrics.roas < 1, tip: AD_METRIC_TIPS.roas },
       ]
     : [
         { key: 'cost' as DrawerMetric, label: '广告消耗', value: fmtMoney(metrics.cost), danger: false, tip: AD_METRIC_TIPS.cost },
-        { key: 'gmv' as DrawerMetric, label: scope === 'item' ? '广告归因整单 GMV' : '广告 GMV', value: fmtMoney(metrics.gmv), danger: false, tip: scope === 'item' ? AD_METRIC_TIPS.itemGmv : AD_METRIC_TIPS.gmv },
+        ...(scope === 'item'
+          ? [{ key: 'storeAdCost' as DrawerMetric, label: '整店广告消耗', value: fmtMoney(storeAdCostTotal), danger: false, tip: AD_METRIC_TIPS.storeAdCost }]
+          : []),
+        { key: 'gmv' as DrawerMetric, label: scope === 'item' ? '广告归因订单 GMV' : '广告 GMV', value: fmtMoney(metrics.gmv), danger: false, tip: scope === 'item' ? AD_METRIC_TIPS.itemGmv : AD_METRIC_TIPS.gmv },
+        ...(scope === 'item'
+          ? [{ key: 'productGmv' as DrawerMetric, label: '商品 GMV', value: fmtMoney((target?.row as ItemRow | undefined)?.productGmv ?? 0), danger: false, tip: AD_METRIC_TIPS.productGmv }]
+          : []),
         { key: 'storeGmv' as DrawerMetric, label: '整店 GMV', value: fmtMoney(totalGmv), danger: false, tip: scope === 'item' ? AD_METRIC_TIPS.itemStoreGmv : AD_METRIC_TIPS.storeGmv },
+        ...(scope === 'item'
+          ? [{ key: 'costShare' as DrawerMetric, label: '广告消耗占比', value: fmtPct(costShare), danger: false, tip: AD_METRIC_TIPS.costRatio }]
+          : []),
         { key: 'share' as DrawerMetric, label: '广告 GMV 占比', value: fmtPct(share), danger: false, tip: scope === 'item' ? AD_METRIC_TIPS.itemRatio : AD_METRIC_TIPS.ratio },
         { key: 'roas' as DrawerMetric, label: '投产比', value: fmtRoas(metrics.roas), danger: metrics.roas !== null && metrics.roas < 1, tip: AD_METRIC_TIPS.roas },
       ];
@@ -163,6 +225,12 @@ export function AdDetailSheet({
   const metricLabel = cards.find((card) => card.key === metric)?.label ?? '广告消耗';
 
   const trendValues = trend.map((point) => {
+    if (metric === 'storeAdCost') return storeCostDaily.get(point.date) ?? 0;
+    if (metric === 'costShare') {
+      const dayStoreCost = storeCostDaily.get(point.date) ?? 0;
+      return dayStoreCost > 0 ? point.cost / dayStoreCost : null;
+    }
+    if (metric === 'productGmv') return productDaily.get(point.date) ?? 0;
     if (metric === 'storeGmv') return totalDaily.get(point.date) ?? 0;
     if (metric === 'share') {
       const dayGmv = totalDaily.get(point.date) ?? 0;
@@ -173,13 +241,14 @@ export function AdDetailSheet({
     return point[metric];
   });
 
+  const isPctMetric = metric === 'costShare' || metric === 'share';
   const formatTrend = (value: number | null) => {
-    if (metric === 'share') return fmtPct(value);
+    if (isPctMetric) return fmtPct(value);
     if (metric === 'roas') return fmtRoas(value);
     if (metric === 'orders' || metric === 'click') return fmtInt(value);
     return fmtMoney(value);
   };
-  const axisTrend = metric === 'share'
+  const axisTrend = isPctMetric
     ? (value: number) => `${(value * 100).toFixed(0)}%`
     : metric === 'roas'
       ? (value: number) => `${value.toFixed(1)}x`
@@ -381,7 +450,7 @@ export function AdDetailSheet({
           </>
         ) : (
           <>
-            <div className={`cc-detail-kpis cc-detail-kpis--pick cc-detail-kpis--${visibleCards.length >= 5 ? 'five' : 'four'}`}>
+            <div className={`cc-detail-kpis cc-detail-kpis--pick cc-detail-kpis--${visibleCards.length === 5 ? 'five' : 'four'}`}>
               {visibleCards.map((card, index) => (
                 <button
                   type="button"

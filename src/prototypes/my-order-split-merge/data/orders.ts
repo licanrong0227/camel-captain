@@ -45,6 +45,35 @@ export interface PurchaseRecord {
   quantity: number;
   status: PurchaseStatus;
   createdAt: string;
+  totalAmount?: number;
+}
+
+export interface VirtualPurchaseRecord {
+  purchaseNo: string;
+  platformOrderNo: string;
+  totalAmount: number;
+  createdAt: string;
+}
+
+export const VIRTUAL_PURCHASES: VirtualPurchaseRecord[] = [
+  { purchaseNo: 'VP20261220000001', platformOrderNo: '323800622108', totalAmount: 23.5, createdAt: '2026-12-20 10:15:00' },
+  { purchaseNo: 'VP20261219000001', platformOrderNo: '323800621801', totalAmount: 15, createdAt: '2026-12-19 17:20:00' },
+];
+
+export function orderPurchaseCost(order: Order): number {
+  const entityTotal = order.products.reduce(
+    (sum, product) =>
+      sum +
+      (product.purchases || [])
+        .filter(isCountedPurchase)
+        .reduce((inner, record) => inner + (record.totalAmount || 0), 0),
+    0,
+  );
+  const virtualTotal = VIRTUAL_PURCHASES.filter((item) => item.platformOrderNo === order.platOrderNo).reduce(
+    (sum, item) => sum + item.totalAmount,
+    0,
+  );
+  return Math.round((entityTotal + virtualTotal) * 100) / 100;
 }
 
 export type PurchaseState = '未采购' | '部分采购' | '已采购';
@@ -87,8 +116,9 @@ function purchase(
   quantity: number,
   status: PurchaseStatus,
   createdAt: string,
+  totalAmount = 0,
 ): PurchaseRecord {
-  return { purchaseNo, platform, supplier, quantity, status, createdAt };
+  return { purchaseNo, platform, supplier, quantity, status, createdAt, totalAmount };
 }
 
 export function createPurchaseRecord(input: {
@@ -120,10 +150,6 @@ export function findOrderProduct(orders: Order[], orderId: number, productIndex:
       const hit = findOrderProduct(order.childOrders, orderId, productIndex);
       if (hit) return hit;
     }
-    if (order.mergedOrders) {
-      const hit = findOrderProduct(order.mergedOrders, orderId, productIndex);
-      if (hit) return hit;
-    }
   }
   return null;
 }
@@ -152,13 +178,6 @@ export function appendProductPurchase(
         if (nextChildren !== order.childOrders) {
           changed = true;
           return { ...order, childOrders: nextChildren };
-        }
-      }
-      if (order.mergedOrders) {
-        const nextMerged = updateList(order.mergedOrders);
-        if (nextMerged !== order.mergedOrders) {
-          changed = true;
-          return { ...order, mergedOrders: nextMerged };
         }
       }
       return order;
@@ -211,8 +230,13 @@ export interface DeclareRow {
   feature: string[];
 }
 
+export interface OtherCostItem {
+  name: string;
+  mode: 'add' | 'minus';
+  value: number;
+}
+
 export interface OrderCosts {
-  goods: number;
   shipping: number;
   packaging: number;
 }
@@ -292,12 +316,11 @@ export interface Order {
   packageNo?: string;
   mergeStatus?: number;
   orderStatus?: string;
-  mergedParentId?: number;
   splitParentId?: number;
   childOrders?: Order[];
-  mergedOrders?: Order[];
   declares?: DeclareRow[];
   costs?: OrderCosts;
+  otherCosts?: OtherCostItem[];
   delivery?: OrderDelivery;
   orderRemark?: string;
   pickingRemark?: string;
@@ -313,7 +336,7 @@ export interface DisputeRefund {
   amountUsd: number;
 }
 
-export type RowKind = 'normal' | 'split-original' | 'split-child' | 'merge-main' | 'merge-member';
+export type RowKind = 'normal' | 'split-original' | 'split-child';
 
 export interface OrderRowRef {
   key: string;
@@ -325,7 +348,7 @@ export interface OrderRowRef {
 
 export interface OrderBlock {
   id: number;
-  type: 'normal' | 'split' | 'split-child' | 'merged';
+  type: 'normal' | 'merged' | 'split' | 'split-child';
   main: Order;
   rows: OrderRowRef[];
 }
@@ -606,7 +629,7 @@ export function createInitialOrders(): Order[] {
     statusKey: 'shipping',
     storeId: 2,
     storeName: '日常精选',
-    products: [pTote(1, [purchase('PO20261214000002', '线下采购', '测试供应商', 1, '已出库', '2026-12-14 10:25:35')]), cloneProduct(pClogs(1), 1, { itemCode: '1116615943', localPair: '1116615943 · 669b6f137 × 1' })],
+    products: [pTote(1, [purchase('PO20261214000002', '线下采购', '测试供应商', 1, '已出库', '2026-12-14 10:25:35', 68)]), cloneProduct(pClogs(1), 1, { itemCode: '1116615943', localPair: '1116615943 · 669b6f137 × 1' })],
     buyer: LENA,
     times: times({
       create: '2026-11-15 10:35:00',
@@ -626,7 +649,7 @@ export function createInitialOrders(): Order[] {
         statusKey: 'shipping',
         storeId: 2,
         storeName: '日常精选',
-        products: [cloneProduct(pTote(1), 1, { itemCode: '1116615919', localPair: '1116615919 · h649nbkwe8 × 1', purchases: [purchase('PO20261221000001', '线下采购', '测试供应商', 1, '运输中', '2026-12-21 14:32:13')] })],
+        products: [cloneProduct(pTote(1), 1, { itemCode: '1116615919', localPair: '1116615919 · h649nbkwe8 × 1', purchases: [purchase('PO20261221000001', '线下采购', '测试供应商', 1, '运输中', '2026-12-21 14:32:13', 68)] })],
         buyer: LENA,
         times: times({
           create: '2026-11-15 10:35:00',
@@ -675,7 +698,7 @@ export function createInitialOrders(): Order[] {
     statusKey: 'shipping',
     storeId: 2,
     storeName: '日常精选',
-    products: [pTote(1, [purchase('PO20261212000001', '线下采购', '测试供应商', 1, '已入库', '2026-12-12 17:10:54')]), pChain(1, [purchase('PO20261208000001', '线下采购', '测试供应商', 1, '已出库', '2026-12-08 14:10:31')])],
+    products: [pTote(1, [purchase('PO20261212000001', '线下采购', '测试供应商', 1, '已入库', '2026-12-12 17:10:54', 68), purchase('PO20261215000001', '1688', '义乌市服饰供应商', 1, '已入库', '2026-12-15 09:30:12', 32)]), pChain(1, [purchase('PO20261208000001', '线下采购', '测试供应商', 1, '已出库', '2026-12-08 14:10:31', 45)])],
     buyer: LENA,
     times: times({
       create: '2026-11-15 10:35:00',
@@ -690,31 +713,121 @@ export function createInitialOrders(): Order[] {
     packageNo: '261119M73NMH',
     mergeStatus: 2,
     logisticsStage: '到达待取',
-    mergedOrders: [
-      {
-        id: 80103,
-        platOrderNo: '323800620411',
-        tags: ['已支付', '已发货'],
-        statusKey: 'shipping',
-        storeId: 2,
-        storeName: '日常精选',
-        products: [pClogs(1, [purchase('PO20261212000001', '线下采购', '测试供应商', 1, '已入库', '2026-12-12 17:10:54')])],
-        buyer: LENA,
-        times: times({
-          create: '2026-11-16 00:10:00',
-          pay: '2026-11-16 00:13:00',
-          purchase: '2026-11-16 01:06:00',
-          ship: '2026-11-18 16:02:00',
-          deadline: '2026-11-20 10:13:00',
-        }),
-        warnings: { purchase: '-', ship: '-', onlineStatus: '-', trackUpdate: '-' },
-        logistics: { provider: DEFAULT_PROVIDER, deliveryNos: [] },
-        salesUsd: 17.1,
-        incomeUsd: 14.02,
-        mergeStatus: 2,
-        mergedParentId: 80102,
-      },
-    ],
+  };
+
+  const mergedMember: Order = {
+    id: 80103,
+    platOrderNo: '323800620411',
+    tags: ['已支付', '已发货'],
+    statusKey: 'shipping',
+    storeId: 2,
+    storeName: '日常精选',
+    products: [pClogs(1, [purchase('PO20261212000001', '线下采购', '测试供应商', 1, '已入库', '2026-12-12 17:10:54', 68)])],
+    buyer: LENA,
+    times: times({
+      create: '2026-11-16 00:10:00',
+      pay: '2026-11-16 00:13:00',
+      purchase: '2026-11-16 01:06:00',
+      ship: '2026-11-18 16:02:00',
+      deadline: '2026-11-20 10:13:00',
+    }),
+    warnings: { purchase: '-', ship: '-', onlineStatus: '-', trackUpdate: '-' },
+    logistics: { provider: DEFAULT_PROVIDER, deliveryNos: ['261119M73NMH'] },
+    salesUsd: 17.1,
+    incomeUsd: 14.02,
+    packageNo: '261119M73NMH',
+    mergeStatus: 2,
+  };
+
+  const mergedPickingA: Order = {
+    id: 80114,
+    platOrderNo: '323800623016',
+    tags: ['已支付', '等待发货'],
+    statusKey: 'picking',
+    storeId: 2,
+    storeName: '日常精选',
+    products: [pTote(1)],
+    buyer: LENA,
+    times: times({
+      create: '2026-12-23 09:20:00',
+      pay: '2026-12-23 09:23:00',
+      audit: '2026-12-23 10:05:00',
+      purchase: '2026-12-23 11:40:00',
+      deadline: '2027-01-06 09:23:00',
+    }),
+    warnings: { purchase: '-', ship: '发货剩余12天', onlineStatus: '-', trackUpdate: '-' },
+    logistics: { provider: DEFAULT_PROVIDER, deliveryNos: [] },
+    salesUsd: 26.12,
+    incomeUsd: 21.42,
+    packageNo: '261219K7M3Q',
+    mergeStatus: 2,
+  };
+
+  const mergedPickingB: Order = {
+    id: 80115,
+    platOrderNo: '323800623102',
+    tags: ['已支付', '等待发货'],
+    statusKey: 'picking',
+    storeId: 2,
+    storeName: '日常精选',
+    products: [pChain(1)],
+    buyer: LENA,
+    times: times({
+      create: '2026-12-23 18:02:00',
+      pay: '2026-12-23 18:04:00',
+      audit: '2026-12-23 18:30:00',
+      deadline: '2027-01-06 18:04:00',
+    }),
+    warnings: { purchase: '未采购', ship: '发货剩余12天', onlineStatus: '-', trackUpdate: '-' },
+    logistics: { provider: DEFAULT_PROVIDER, deliveryNos: [] },
+    salesUsd: 22.9,
+    incomeUsd: 18.78,
+    packageNo: '261219K7M3Q',
+    mergeStatus: 2,
+  };
+
+  const mergedNewA: Order = {
+    id: 80116,
+    platOrderNo: '323800623301',
+    tags: ['已支付', '等待发货'],
+    statusKey: 'new',
+    storeId: 2,
+    storeName: '日常精选',
+    products: [pTote(1)],
+    buyer: LENA,
+    times: times({
+      create: '2026-12-25 09:10:00',
+      pay: '2026-12-25 09:12:00',
+      deadline: '2026-12-31 09:12:00',
+    }),
+    warnings: { purchase: '-', ship: '发货剩余5天22时', onlineStatus: '-', trackUpdate: '-' },
+    logistics: { provider: DEFAULT_PROVIDER, deliveryNos: [] },
+    salesUsd: 32.0,
+    incomeUsd: 26.24,
+    packageNo: '261225H8K2P',
+    mergeStatus: 2,
+  };
+
+  const mergedNewB: Order = {
+    id: 80117,
+    platOrderNo: '323800623305',
+    tags: ['已支付', '等待发货'],
+    statusKey: 'new',
+    storeId: 2,
+    storeName: '日常精选',
+    products: [pChain(1)],
+    buyer: LENA,
+    times: times({
+      create: '2026-12-25 09:20:00',
+      pay: '2026-12-25 09:22:00',
+      deadline: '2026-12-31 09:22:00',
+    }),
+    warnings: { purchase: '-', ship: '发货剩余5天22时', onlineStatus: '-', trackUpdate: '-' },
+    logistics: { provider: DEFAULT_PROVIDER, deliveryNos: [] },
+    salesUsd: 24.0,
+    incomeUsd: 19.62,
+    packageNo: '261225H8K2P',
+    mergeStatus: 2,
   };
 
   return [
@@ -727,9 +840,9 @@ export function createInitialOrders(): Order[] {
       storeName: 'sneakerhub8',
       products: [
         pBrush(2, [
-          purchase('PO20261221000008', '线下采购', '测试供应商', 1, '已签收待入库', '2026-12-21 18:50:00'),
-          purchase('PO20261221000006', '线下采购', '李灿荣供应商', 2, '已拒绝', '2026-12-21 18:12:40'),
-          purchase('PO20261217000001', '线下采购', '测试供应商', 2, '已作废', '2026-12-17 16:46:19'),
+          purchase('PO20261221000008', '线下采购', '测试供应商', 1, '已签收待入库', '2026-12-21 18:50:00', 42.5),
+          purchase('PO20261221000006', '线下采购', '李灿荣供应商', 2, '已拒绝', '2026-12-21 18:12:40', 85),
+          purchase('PO20261217000001', '线下采购', '测试供应商', 2, '已作废', '2026-12-17 16:46:19', 85),
         ]),
         pClogs(1),
       ],
@@ -745,6 +858,8 @@ export function createInitialOrders(): Order[] {
       salesUsd: 126.34,
       incomeUsd: 103.6,
     },
+    mergedNewA,
+    mergedNewB,
     {
       id: 80112,
       platOrderNo: '323800622135',
@@ -752,7 +867,11 @@ export function createInitialOrders(): Order[] {
       statusKey: 'completed',
       storeId: 2,
       storeName: '日常精选',
-      products: [pTote(1, [purchase('PO20261208000002', '线下采购', '测试供应商', 1, '已出库', '2026-12-08 15:20:18')])],
+      products: [
+        cloneProduct(pTote(1, [purchase('PO20261208000002', '线下采购', '测试供应商', 1, '已出库', '2026-12-08 15:20:18', 68)]), 1, {
+          sources: [],
+        }),
+      ],
       buyer: LENA,
       times: times({
         create: '2026-11-14 11:20:00',
@@ -774,7 +893,7 @@ export function createInitialOrders(): Order[] {
       statusKey: 'completed',
       storeId: 2,
       storeName: '日常精选',
-      products: [pTote(1, [purchase('PO20261209000003', '线下采购', '测试供应商', 1, '已出库', '2026-12-09 10:08:42')])],
+      products: [pTote(1, [purchase('PO20261209000003', '线下采购', '测试供应商', 1, '已出库', '2026-12-09 10:08:42', 68)])],
       buyer: LENA,
       times: times({
         create: '2026-11-15 08:40:00',
@@ -796,7 +915,7 @@ export function createInitialOrders(): Order[] {
       statusKey: 'completed',
       storeId: 1,
       storeName: 'sneakerhub8',
-      products: [pBrush(1, [purchase('PO20261212000001', '线下采购', '测试供应商', 1, '已入库', '2026-12-12 17:10:54')])],
+      products: [pBrush(1, [purchase('PO20261212000001', '线下采购', '测试供应商', 1, '已入库', '2026-12-12 17:10:54', 68)])],
       buyer: ALEX,
       times: times({
         create: '2026-11-15 10:35:00',
@@ -809,6 +928,9 @@ export function createInitialOrders(): Order[] {
       incomeUsd: 44.79,
     },
     mergedMain,
+    mergedMember,
+    mergedPickingA,
+    mergedPickingB,
     splitOrigin,
     {
       id: 80101,
@@ -817,7 +939,7 @@ export function createInitialOrders(): Order[] {
       statusKey: 'shipping',
       storeId: 3,
       storeName: 'clothes',
-      products: [pBurgundy(1, [purchase('PO20261208000001', '线下采购', '测试供应商', 1, '已出库', '2026-12-08 14:10:31')])],
+      products: [pBurgundy(1, [purchase('PO20261208000001', '线下采购', '测试供应商', 1, '已出库', '2026-12-08 14:10:31', 45)])],
       buyer: EMMA,
       times: times({
         create: '2026-11-17 09:10:00',
@@ -858,7 +980,7 @@ export function createInitialOrders(): Order[] {
       statusKey: 'new',
       storeId: 2,
       storeName: '日常精选',
-      products: [pChain(1, [purchase('PO20261221000004', '线下采购', '李灿荣供应商', 1, '待发货', '2026-12-21 17:18:46')])],
+      products: [pChain(1, [purchase('PO20261221000004', '线下采购', '李灿荣供应商', 1, '待发货', '2026-12-21 17:18:46', 45)])],
       buyer: CAMILLE,
       times: times({
         create: '2026-11-16 00:10:00',
@@ -878,7 +1000,7 @@ export function createInitialOrders(): Order[] {
       statusKey: 'shipping',
       storeId: 1,
       storeName: 'sneakerhub8',
-      products: [pBrush(1, [purchase('PO20261214000002', '线下采购', '测试供应商', 1, '已出库', '2026-12-14 10:25:35')])],
+      products: [pBrush(1, [purchase('PO20261214000002', '线下采购', '测试供应商', 1, '已出库', '2026-12-14 10:25:35', 68)])],
       buyer: ALEX,
       times: times({
         create: '2026-11-16 09:00:00',
@@ -899,7 +1021,7 @@ export function createInitialOrders(): Order[] {
       statusKey: 'shipping',
       storeId: 1,
       storeName: 'sneakerhub8',
-      products: [pTote(1, [purchase('PO20261217000002', '线下采购', '测试供应商', 1, '运输中', '2026-12-17 16:46:19')])],
+      products: [pTote(1, [purchase('PO20261217000002', '线下采购', '测试供应商', 1, '运输中', '2026-12-17 16:46:19', 68)])],
       buyer: ALEX,
       times: times({
         create: '2026-11-16 09:10:00',
@@ -921,7 +1043,7 @@ export function createInitialOrders(): Order[] {
       storeId: 4,
       storeName: '包包',
       products: [
-        pTote(2, [purchase('PO20261219000003', '线下采购', '测试供应商', 1, '运输中', '2026-12-19 16:55:16')]),
+        pTote(2, [purchase('PO20261219000003', '线下采购', '测试供应商', 1, '运输中', '2026-12-19 16:55:16', 68)]),
         pChain(1),
       ],
       buyer: SOPHIE,
@@ -957,7 +1079,7 @@ export function createInitialOrders(): Order[] {
       statusKey: 'completed',
       storeId: 3,
       storeName: 'clothes',
-      products: [pTote(1, [purchase('PO20261208000001', '线下采购', '测试供应商', 1, '已出库', '2026-12-08 14:10:31')])],
+      products: [pTote(1, [purchase('PO20261208000001', '线下采购', '测试供应商', 1, '已出库', '2026-12-08 14:10:31', 45)])],
       buyer: LENA,
       times: times({
         create: '2026-11-12 14:20:00',
@@ -976,25 +1098,6 @@ export function createInitialOrders(): Order[] {
 
 export function buildBlocks(orders: Order[]): OrderBlock[] {
   return orders.flatMap<OrderBlock>((order) => {
-    if (order.mergedOrders && order.mergedOrders.length > 0) {
-      return [
-        {
-          id: order.id,
-          type: 'merged',
-          main: order,
-          rows: [
-            { key: `order-${order.id}`, order, kind: 'merge-main', groupMainId: order.id },
-            ...order.mergedOrders.map<OrderRowRef>((member) => ({
-              key: `order-${member.id}`,
-              order: member,
-              kind: 'merge-member',
-              groupMainId: order.id,
-              parentOrder: order,
-            })),
-          ],
-        },
-      ];
-    }
     if (order.childOrders && order.childOrders.length > 0) {
       return order.childOrders.map<OrderBlock>((child) => ({
         id: child.id,
@@ -1014,7 +1117,7 @@ export function buildBlocks(orders: Order[]): OrderBlock[] {
     return [
       {
         id: order.id,
-        type: 'normal',
+        type: isMergedOrder(order) ? 'merged' : 'normal',
         main: order,
         rows: [{ key: `order-${order.id}`, order, kind: 'normal' }],
       },
@@ -1045,13 +1148,16 @@ export function orderPaymentStage(order: Order): PaymentStage {
   return order.applyRequested ? '请款成功' : '待请款';
 }
 
+export function isMergedOrder(order: Order): boolean {
+  return Number(order.mergeStatus) === 2 && Boolean(order.packageNo);
+}
+
+export function getPackageMembers(orders: Order[], packageNo: string): Order[] {
+  return orders.filter((o) => isMergedOrder(o) && o.packageNo === packageNo);
+}
+
 export function isOrderMergedRow(row: OrderRowRef): boolean {
-  if (row.kind === 'merge-main' || row.kind === 'merge-member') return true;
-  const o = row.order;
-  return (
-    Number(o.mergeStatus) === 2 ||
-    (Array.isArray(o.mergedOrders) && o.mergedOrders.length > 0)
-  );
+  return isMergedOrder(row.order);
 }
 
 export function addressKey(b: Buyer): string {

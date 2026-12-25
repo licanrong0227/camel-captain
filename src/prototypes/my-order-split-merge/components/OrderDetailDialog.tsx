@@ -13,9 +13,19 @@ import {
   User,
   X,
 } from 'lucide-react';
-import type { DeclareRow, Order, OrderCosts, OrderDelivery, OrderRowRef } from '../data/orders';
-import { USD_CNY_RATE, money, summarizePurchase, sumQty } from '../data/orders';
+import type { DeclareRow, Order, OrderCosts, OrderDelivery, OrderRowRef, OtherCostItem } from '../data/orders';
+import {
+  USD_CNY_RATE,
+  VIRTUAL_PURCHASES,
+  isCountedPurchase,
+  isMergedOrder,
+  money,
+  orderPurchaseCost,
+  summarizePurchase,
+  sumQty,
+} from '../data/orders';
 import { ConfirmDialog, Copyable, type ToastType } from './ui';
+import { SelectBox } from './SelectBox';
 
 const CHANNEL_OPTIONS = [
   'Seller-Defined STD Logitstics',
@@ -202,6 +212,7 @@ function relativeTime(time: string): string {
 interface PromptState {
   title: string;
   tip?: string;
+  notice?: string;
   label?: string;
   initial: string;
   placeholder?: string;
@@ -256,6 +267,7 @@ function PromptDialog({
           </button>
         </div>
         <div className="mo-dialog-body">
+          {prompt.notice ? <div className="mo-od-prompt-notice">{prompt.notice}</div> : null}
           {prompt.options ? (
             <div className="channel-options">
               {prompt.options.map((item) => (
@@ -304,6 +316,362 @@ function PromptDialog({
               取消
             </button>
             <button type="button" className="mo-btn mo-btn--primary" onClick={submit}>
+              确定
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface OtherCostDraft {
+  name: string;
+  mode: 'add' | 'minus';
+  value: string;
+}
+
+const PURCHASE_STATUS_TONE: Record<string, string> = {
+  待确认: 'warn',
+  待发货: 'warn',
+  运输中: 'blue',
+  已签收待入库: 'blue',
+  已入库: 'success',
+  已出库: 'success',
+  已拒绝: 'danger',
+  已作废: 'gray',
+};
+
+interface PurchaseCostRow {
+  key: string;
+  purchaseNo: string;
+  virtual: boolean;
+  img?: string;
+  productName: string;
+  skuText: string;
+  platform: string;
+  supplier: string;
+  quantity: string;
+  status: string;
+  statusTone: string;
+  createdAt: string;
+  amount: number;
+  counted: boolean;
+}
+
+function PurchaseCostDialog({ order, onClose }: { order: Order; onClose: () => void }) {
+  const rows: PurchaseCostRow[] = [];
+  order.products.forEach((product, index) => {
+    const co = colorAndOptions(order, index);
+    const spec = [co.color && co.color !== '-' ? `颜色 ${co.color}` : '', co.options && co.options !== '-' ? co.options : '']
+      .filter(Boolean)
+      .join(' ');
+    (product.purchases || []).forEach((record, recordIndex) => {
+      rows.push({
+        key: `${product.id}-${record.purchaseNo}-${recordIndex}`,
+        purchaseNo: record.purchaseNo,
+        virtual: false,
+        img: product.img,
+        productName: product.itemName,
+        skuText: `SkuCode: ${product.skuCode || '-'}${spec ? ` · ${spec}` : ''}`,
+        platform: record.platform,
+        supplier: record.supplier,
+        quantity: String(record.quantity),
+        status: record.status,
+        statusTone: PURCHASE_STATUS_TONE[record.status] || 'gray',
+        createdAt: record.createdAt,
+        amount: record.totalAmount || 0,
+        counted: isCountedPurchase(record),
+      });
+    });
+  });
+  const virtuals = VIRTUAL_PURCHASES.filter((item) => item.platformOrderNo === order.platOrderNo);
+  virtuals.forEach((item) => {
+    rows.push({
+      key: item.purchaseNo,
+      purchaseNo: item.purchaseNo,
+      virtual: true,
+      productName: '补录采购单',
+      skuText: '整单补录',
+      platform: '补录',
+      supplier: '-',
+      quantity: '-',
+      status: '有效',
+      statusTone: 'success',
+      createdAt: item.createdAt,
+      amount: item.totalAmount,
+      counted: true,
+    });
+  });
+  const validCount = rows.filter((row) => row.counted).length;
+  const totalCost = round2(rows.reduce((sum, row) => sum + (row.counted ? row.amount : 0), 0));
+
+  return (
+    <div className="mo-overlay mo-od-sub-overlay" onMouseDown={onClose}>
+      <div
+        className="mo-dialog mo-oc-pc-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label="采购成本明细"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <div className="mo-dialog-head">
+          <span className="mo-dialog-title">采购成本明细</span>
+          <button type="button" className="mo-dialog-close" aria-label="关闭" onClick={onClose}>
+            <X size={18} />
+          </button>
+        </div>
+        <div className="mo-dialog-body">
+          <div className="mo-oc-pc-stats">
+            <div className="mo-oc-pc-stat">
+              <span className="mo-oc-pc-stat-label">采购单总数</span>
+              <span className="mo-oc-pc-stat-value">
+                {rows.length} 笔
+                {virtuals.length > 0 ? <em className="mo-oc-pc-stat-note">含补录 {virtuals.length} 笔</em> : null}
+              </span>
+            </div>
+            <div className="mo-oc-pc-stat">
+              <span className="mo-oc-pc-stat-label">有效采购单</span>
+              <span className="mo-oc-pc-stat-value">{validCount} 笔</span>
+            </div>
+            <div className="mo-oc-pc-stat mo-oc-pc-stat--total">
+              <span className="mo-oc-pc-stat-label">采购成本合计</span>
+              <span className="mo-oc-pc-stat-value">{yuanText(totalCost)}</span>
+            </div>
+          </div>
+          {rows.length === 0 ? (
+            <div className="purchase-empty">暂无采购单</div>
+          ) : (
+            <table className="purchase-table mo-oc-pc-table">
+              <colgroup>
+                <col style={{ width: 148 }} />
+                <col />
+                <col style={{ width: 112 }} />
+                <col style={{ width: 44 }} />
+                <col style={{ width: 112 }} />
+                <col style={{ width: 148 }} />
+                <col style={{ width: 96 }} />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th>采购单号</th>
+                  <th>商品/SKU</th>
+                  <th>采购平台/供应商</th>
+                  <th>数量</th>
+                  <th>状态</th>
+                  <th>采购时间</th>
+                  <th className="is-right">采购成本</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row.key} className={row.counted ? '' : 'is-excluded'}>
+                    <td className="purchase-no">
+                      {row.virtual ? (
+                        <span className="mo-oc-pc-no">{row.purchaseNo}</span>
+                      ) : (
+                        <a
+                          className="purchase-no-link"
+                          href={`/prototypes/purchase-order-tracking/?searchType=platformOrderNo&searchValue=${encodeURIComponent(row.purchaseNo)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {row.purchaseNo}
+                        </a>
+                      )}
+                    </td>
+                    <td>
+                      <div className="mo-oc-pc-prod">
+                        {row.virtual ? (
+                          <span className="mo-oc-sku-virtual-icon mo-oc-pc-img">补</span>
+                        ) : (
+                          <img className="mo-oc-pc-img" src={row.img} alt="" />
+                        )}
+                        <div className="mo-oc-pc-prod-text">
+                          <div className="mo-oc-pc-prod-name">{row.productName}</div>
+                          <div className="mo-oc-pc-prod-sub">{row.skuText}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <div className="mo-oc-pc-cell">{row.platform}</div>
+                      <div className="mo-oc-pc-prod-sub">{row.supplier}</div>
+                    </td>
+                    <td>{row.quantity}</td>
+                    <td>
+                      <span className={`o-tag o-tag--${row.statusTone}`}>{row.status}</span>
+                    </td>
+                    <td className="purchase-time">{row.createdAt}</td>
+                    <td className="is-right">
+                      <span className="mo-oc-pc-amount">{yuanText(row.amount)}</span>
+                      {row.counted ? null : <div className="mo-oc-pc-excl">不计入</div>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+        <div className="mo-dialog-foot">
+          <div className="mo-dialog-actions mo-dialog-actions--right">
+            <button type="button" className="mo-btn" onClick={onClose}>
+              关闭
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const formatMoney = (value: number) => round2(value).toFixed(2);
+
+const filterAmountInput = (raw: string): string => {
+  let text = String(raw ?? '').replace(/[^\d.]/g, '');
+  const dot = text.indexOf('.');
+  if (dot !== -1) text = text.slice(0, dot + 1) + text.slice(dot + 1).replace(/\./g, '').slice(0, 2);
+  if (text.startsWith('.')) text = `0${text}`;
+  return text;
+};
+
+const yuanText = (value: number) => (value < 0 ? `-¥ ${formatMoney(Math.abs(value))}` : `¥ ${formatMoney(value)}`);
+
+function OtherCostDialog({
+  initial,
+  onClose,
+  onConfirm,
+}: {
+  initial: OtherCostItem[];
+  onClose: () => void;
+  onConfirm: (items: OtherCostItem[]) => void;
+}) {
+  const [rows, setRows] = useState<OtherCostDraft[]>(() =>
+    initial.length
+      ? initial.map((item) => ({ name: item.name, mode: item.mode, value: String(item.value || '') }))
+      : [{ name: '', mode: 'add', value: '' }],
+  );
+
+  const net = round2(
+    rows.reduce(
+      (sum, row) => sum + (row.mode === 'minus' ? -(Number(row.value) || 0) : Number(row.value) || 0),
+      0,
+    ),
+  );
+  const totalText = net === 0 ? '¥ 0.00' : `${net > 0 ? '+' : '−'} ¥ ${formatMoney(Math.abs(net))}`;
+
+  const patchRow = (index: number, patch: Partial<OtherCostDraft>) =>
+    setRows((prev) => prev.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+
+  const stepValue = (index: number, delta: number) =>
+    setRows((prev) =>
+      prev.map((row, i) =>
+        i === index ? { ...row, value: String(Math.max(0, round2((Number(row.value) || 0) + delta))) } : row,
+      ),
+    );
+
+  const confirm = () => {
+    const cleaned: OtherCostItem[] = rows
+      .map((row) => ({ name: row.name.trim(), mode: row.mode, value: round2(Number(row.value) || 0) }))
+      .filter((item) => item.name || item.value > 0);
+    onConfirm(cleaned);
+  };
+
+  return (
+    <div className="mo-overlay mo-od-sub-overlay" onMouseDown={onClose}>
+      <div
+        className="mo-dialog mo-oc-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label="编辑其他成本"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <div className="mo-dialog-head">
+          <span className="mo-dialog-title">编辑其他成本</span>
+          <button type="button" className="mo-dialog-close" aria-label="关闭" onClick={onClose}>
+            <X size={18} />
+          </button>
+        </div>
+        <div className="mo-dialog-body">
+          <div className="mo-oc-list">
+            {rows.map((row, index) => (
+              <div className="mo-oc-row" key={index}>
+                <input
+                  className="mo-input mo-oc-name"
+                  placeholder="请输入成本项名称"
+                  value={row.name}
+                  onChange={(event) => patchRow(index, { name: event.target.value })}
+                />
+                <div className="mo-oc-mode">
+                  <SelectBox
+                    value={row.mode === 'minus' ? '减' : '加'}
+                    options={['加', '减']}
+                    width={72}
+                    portal
+                    onChange={(v) => patchRow(index, { mode: v === '减' ? 'minus' : 'add' })}
+                  />
+                </div>
+                <div className="mo-oc-value">
+                  <div className="mo-oc-stepper">
+                    <button
+                      type="button"
+                      className="mo-oc-step-btn"
+                      aria-label="减少金额"
+                      disabled={(Number(row.value) || 0) <= 0}
+                      onClick={() => stepValue(index, -1)}
+                    >
+                      −
+                    </button>
+                    <input
+                      className="mo-oc-step-input"
+                      placeholder="金额"
+                      value={row.value}
+                      onChange={(event) => patchRow(index, { value: filterAmountInput(event.target.value) })}
+                      onBlur={(event) => {
+                        if (event.target.value.endsWith('.')) {
+                          patchRow(index, { value: event.target.value.slice(0, -1) });
+                        }
+                      }}
+                    />
+                    <span className="mo-oc-step-unit">RMB</span>
+                    <button
+                      type="button"
+                      className="mo-oc-step-btn"
+                      aria-label="增加金额"
+                      onClick={() => stepValue(index, 1)}
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="mo-oc-remove"
+                  aria-label="删除成本项"
+                  onClick={() => setRows((prev) => prev.filter((_, i) => i !== index))}
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="mo-oc-add"
+            onClick={() => setRows((prev) => [...prev, { name: '', mode: 'add', value: '' }])}
+          >
+            + 添加一项
+          </button>
+          <div className="mo-oc-total">
+            <span>其他成本合计</span>
+            <span className="mo-oc-total-value">{totalText}</span>
+          </div>
+        </div>
+        <div className="mo-dialog-foot">
+          <div className="mo-dialog-actions mo-dialog-actions--right">
+            <button type="button" className="mo-btn" onClick={onClose}>
+              取消
+            </button>
+            <button type="button" className="mo-btn mo-btn--primary" onClick={confirm}>
               确定
             </button>
           </div>
@@ -419,6 +787,8 @@ export function OrderDetailDialog({
   notify,
   onUpdateOrder,
   onOpenPurchase,
+  packageOrders = [],
+  onUpdatePackage,
 }: {
   row: OrderRowRef | null;
   onClose: () => void;
@@ -426,6 +796,8 @@ export function OrderDetailDialog({
   notify: (type: ToastType, text: string) => void;
   onUpdateOrder: (orderId: number, updater: (order: Order) => Order) => void;
   onOpenPurchase: (orderId: number, productIndex: number) => void;
+  packageOrders?: Order[];
+  onUpdatePackage?: (packageNo: string, updater: (order: Order) => Order) => void;
 }) {
   if (!row) return null;
   return (
@@ -437,6 +809,8 @@ export function OrderDetailDialog({
       notify={notify}
       onUpdateOrder={onUpdateOrder}
       onOpenPurchase={onOpenPurchase}
+      packageOrders={packageOrders}
+      onUpdatePackage={onUpdatePackage}
     />
   );
 }
@@ -448,6 +822,8 @@ function OrderDetailContent({
   notify,
   onUpdateOrder,
   onOpenPurchase,
+  packageOrders = [],
+  onUpdatePackage,
 }: {
   row: OrderRowRef;
   onClose: () => void;
@@ -455,10 +831,14 @@ function OrderDetailContent({
   notify: (type: ToastType, text: string) => void;
   onUpdateOrder: (orderId: number, updater: (order: Order) => Order) => void;
   onOpenPurchase: (orderId: number, productIndex: number) => void;
+  packageOrders?: Order[];
+  onUpdatePackage?: (packageNo: string, updater: (order: Order) => Order) => void;
 }) {
   const order = row.order;
   const [tab, setTab] = useState<DetailTab>('basic');
   const [prompt, setPrompt] = useState<PromptState | null>(null);
+  const [otherCostEdit, setOtherCostEdit] = useState<OtherCostItem[] | null>(null);
+  const [purchaseCostOpen, setPurchaseCostOpen] = useState(false);
   const [confirmAgainNo, setConfirmAgainNo] = useState<string | null>(null);
   const [alertText, setAlertText] = useState<string | null>(null);
   const [previewImg, setPreviewImg] = useState<string | null>(null);
@@ -473,7 +853,6 @@ function OrderDetailContent({
   const buyer = order.buyer;
   const delivery: OrderDelivery = order.delivery || {};
   const costs: OrderCosts = {
-    goods: 0,
     shipping: 0,
     packaging: 0,
     ...(order.costs || {}),
@@ -482,13 +861,17 @@ function OrderDetailContent({
   const deliveryNo = delivery.deliveryNo !== undefined ? delivery.deliveryNo : order.logistics.deliveryNos[0] || '';
   const shippingChannel = delivery.shippingChannel !== undefined ? delivery.shippingChannel : order.logistics.provider || '';
   const hasPdf = Boolean(order.packageNo && order.logistics.deliveryNos.length > 0);
-  const submitted = order.times.tracking !== '-' || Boolean(order.logistics.trackSubmitted);
 
   const sellerMemo = order.orderRemark !== undefined ? order.orderRemark : pickProductRemark(order, 'remarkSeller');
   const pickingMemo = order.pickingRemark !== undefined ? order.pickingRemark : pickProductRemark(order, 'pickingRemark');
   const buyerMemo = order.buyerRemark !== undefined ? order.buyerRemark : pickProductRemark(order, 'remarkBuyer');
 
   const updateOrder = (updater: (o: Order) => Order) => onUpdateOrder(order.id, updater);
+  const packageMerged = isMergedOrder(order) && packageOrders.length > 1;
+  const updateOrderWide = (updater: (o: Order) => Order) => {
+    if (packageMerged && order.packageNo && onUpdatePackage) onUpdatePackage(order.packageNo, updater);
+    else updateOrder(updater);
+  };
   const updateBuyer = (patch: Partial<Order['buyer']>) => {
     updateOrder((o) => ({ ...o, buyer: { ...o.buyer, ...patch } }));
   };
@@ -580,7 +963,23 @@ function OrderDetailContent({
   };
 
   // ---- 财务 ----
-  const totalCost = (costs.goods + costs.shipping + costs.packaging).toFixed(2);
+  const purchaseCost = orderPurchaseCost(order);
+  const virtualPurchaseRows = VIRTUAL_PURCHASES.filter((item) => item.platformOrderNo === order.platOrderNo);
+  const skuPurchaseRows = order.products.map((product, index) => {
+    const records = (product.purchases || []).filter(isCountedPurchase);
+    return {
+      key: `${product.id}-${index}`,
+      product,
+      co: colorAndOptions(order, index),
+      count: records.length,
+      total: round2(records.reduce((sum, record) => sum + (record.totalAmount || 0), 0)),
+    };
+  });
+  const otherCostItems = order.otherCosts || [];
+  const otherCostNet = round2(
+    otherCostItems.reduce((sum, item) => sum + (item.mode === 'minus' ? -item.value : item.value), 0),
+  );
+  const totalCost = round2(purchaseCost + costs.shipping + costs.packaging + otherCostNet).toFixed(2);
   const income = order.incomeUsd || 0;
   const initialAmount = order.salesUsd || 0;
   const gatewayFee = round2(income * 0.0417);
@@ -592,11 +991,17 @@ function OrderDetailContent({
   const profitRateSales = initialAmount > 0 ? `${((profit / initialAmount) * 100).toFixed(2)}%` : '0.00%';
   const negAmount = (value: number) => (value ? `-${money(value)}` : '0');
 
-  const editCost = (key: keyof OrderCosts, label: string) => {
+  const editCost = (key: 'shipping' | 'packaging', label: string) => {
     openNumericEdit(label, costs[key] ? String(costs[key]) : '', (value) => {
       const num = value === '' ? 0 : Number(value);
       updateOrder((o) => ({ ...o, costs: { ...costs, [key]: num } }));
     });
+  };
+
+  const saveOtherCosts = (items: OtherCostItem[]) => {
+    updateOrder((o) => ({ ...o, otherCosts: items }));
+    setOtherCostEdit(null);
+    notify('success', '编辑其他成本成功');
   };
 
   // ---- 备注 ----
@@ -796,11 +1201,18 @@ function OrderDetailContent({
   const openTrackPrompt = () => {
     setPrompt({
       title: '申请运单号',
+      notice: packageMerged
+        ? `本订单已与另外 ${packageOrders.length - 1} 个订单合包，确认后将为包裹内全部 ${
+            packageOrders.length
+          } 个订单统一分配同一个运单号，并在各订单同步生效。\n合包订单：${packageOrders
+            .map((member) => member.platOrderNo)
+            .join('、')}`
+        : undefined,
       options: CHANNEL_OPTIONS,
       initial: shippingChannel || CHANNEL_OPTIONS[0],
       onSave: (value) => {
         const generated = order.logistics.deliveryNos[0] || `LP${String(Date.now()).slice(-9)}CN`;
-        updateOrder((o) => ({
+        updateOrderWide((o) => ({
           ...o,
           delivery: { ...(o.delivery || {}), deliveryNo: generated, shippingChannel: value },
           logistics: {
@@ -809,7 +1221,10 @@ function OrderDetailContent({
             deliveryNos: o.logistics.deliveryNos.length > 0 ? [generated, ...o.logistics.deliveryNos.slice(1)] : [generated],
           },
         }));
-        notify('success', '申请运单号成功');
+        notify(
+          'success',
+          packageMerged ? `申请运单号成功，已为包裹内 ${packageOrders.length} 个订单统一分配` : '申请运单号成功',
+        );
         onClose();
       },
     });
@@ -847,29 +1262,18 @@ function OrderDetailContent({
     onOpenPurchase(order.id, targetIndex >= 0 ? targetIndex : 0);
   };
 
-  const doSubmitToPlatform = (modify: boolean) => {
+  const handleSubmitToPlatform = () => {
     const stamp = nowText();
-    updateOrder((o) => ({
+    updateOrderWide((o) => ({
       ...o,
       logistics: { ...o.logistics, trackSubmitted: true },
-      times: { ...o.times, tracking: o.times.tracking === '-' || modify ? stamp : o.times.tracking },
+      times: { ...o.times, tracking: o.times.tracking === '-' ? stamp : o.times.tracking },
     }));
-    notify('success', modify ? '修改成功' : '提交成功');
+    notify(
+      'success',
+      packageMerged ? `提交成功，已同步包裹内 ${packageOrders.length} 个订单` : '提交成功',
+    );
     onClose();
-  };
-
-  const handleSubmitToPlatform = () => {
-    if (!submitted) {
-      doSubmitToPlatform(false);
-      return;
-    }
-    setPrompt({
-      title: '修改运单到平台',
-      tip: '请输入修改原因',
-      initial: '',
-      placeholder: '请输入修改原因',
-      onSave: () => doSubmitToPlatform(true),
-    });
   };
 
   const handleApplyMoney = () => {
@@ -905,7 +1309,7 @@ function OrderDetailContent({
   if (['picking', 'warehouse', 'shipping'].includes(order.statusKey)) {
     footerActions.push({
       key: 'submit',
-      label: submitted ? '修改运单到平台' : '提交到平台',
+      label: '提交到平台',
       onClick: handleSubmitToPlatform,
     });
   }
@@ -1547,7 +1951,7 @@ function OrderDetailContent({
                           className="mo-od-edit-val"
                           onClick={() =>
                             openFieldEdit('包裹号', pkgNo, (value) => {
-                              updateOrder((o) => ({
+                              updateOrderWide((o) => ({
                                 ...o,
                                 packageNo: value,
                                 delivery: { ...(o.delivery || {}), packageNo: value },
@@ -1570,7 +1974,7 @@ function OrderDetailContent({
                               options: CHANNEL_OPTIONS,
                               initial: shippingChannel || CHANNEL_OPTIONS[0],
                               onSave: (value) => {
-                                updateOrder((o) => ({
+                                updateOrderWide((o) => ({
                                   ...o,
                                   logistics: { ...o.logistics, provider: value },
                                   delivery: { ...(o.delivery || {}), shippingChannel: value },
@@ -1591,7 +1995,7 @@ function OrderDetailContent({
                           className="mo-od-edit-val"
                           onClick={() =>
                             openFieldEdit('运单', deliveryNo, (value) => {
-                              updateOrder((o) => {
+                              updateOrderWide((o) => {
                                 const rest = o.logistics.deliveryNos.slice(1);
                                 return {
                                   ...o,
@@ -1767,31 +2171,113 @@ function OrderDetailContent({
 
                   <div className="mo-od-block">
                     <h4 className="mo-od-section-title">支出RMB</h4>
-                    <div className="mo-od-fin-grid">
-                      <div className="mo-od-fin-item">
-                        <span className="mo-od-fin-label">合计支出</span>
-                        <span className="mo-od-fin-value mo-od-fin-value--brand">{totalCost}</span>
+                    <div className="mo-oc-formula">
+                      <div className="mo-oc-formula-result">
+                        <span className="mo-oc-formula-label">合计支出</span>
+                        <span className="mo-oc-formula-value">{totalCost}</span>
                       </div>
-                      <div className="mo-od-fin-item">
-                        <span className="mo-od-fin-label">货品成本</span>
-                        <button type="button" className="mo-od-edit-val" onClick={() => editCost('goods', '货品成本')}>
-                          <Pencil size={12} className="mo-od-edit-icon" />
-                          <span>{costs.goods || '0'}</span>
-                        </button>
+                      <span className="mo-oc-formula-eq">=</span>
+                      <div className="mo-oc-formula-parts">
+                        <div className="mo-oc-formula-part mo-oc-formula-part--fixed">
+                          <span className="mo-oc-formula-part-label">采购成本</span>
+                          <div className="mo-oc-formula-part-row">
+                            <span className="mo-oc-formula-part-value">{yuanText(purchaseCost)}</span>
+                            <button
+                              type="button"
+                              className="mo-oc-formula-edit"
+                              aria-label="查看采购成本明细"
+                              onClick={() => setPurchaseCostOpen(true)}
+                            >
+                              <ChevronRight size={16} />
+                            </button>
+                          </div>
+                        </div>
+                        <span className="mo-oc-formula-op">+</span>
+                        <div className="mo-oc-formula-part">
+                          <span className="mo-oc-formula-part-label">物流成本</span>
+                          <div className="mo-oc-formula-part-row">
+                            <span className="mo-oc-formula-part-value">{yuanText(costs.shipping)}</span>
+                            <button
+                              type="button"
+                              className="mo-oc-formula-edit"
+                              aria-label="编辑物流成本"
+                              onClick={() => editCost('shipping', '物流成本')}
+                            >
+                              <Pencil size={12} />
+                            </button>
+                          </div>
+                        </div>
+                        <span className="mo-oc-formula-op">+</span>
+                        <div className="mo-oc-formula-part">
+                          <span className="mo-oc-formula-part-label">包装成本</span>
+                          <div className="mo-oc-formula-part-row">
+                            <span className="mo-oc-formula-part-value">{yuanText(costs.packaging)}</span>
+                            <button
+                              type="button"
+                              className="mo-oc-formula-edit"
+                              aria-label="编辑包装成本"
+                              onClick={() => editCost('packaging', '包装成本')}
+                            >
+                              <Pencil size={12} />
+                            </button>
+                          </div>
+                        </div>
+                        <span className="mo-oc-formula-op">+</span>
+                        <div className="mo-oc-formula-part">
+                          <span className="mo-oc-formula-part-label">其他成本</span>
+                          <div className="mo-oc-formula-part-row">
+                            <span className="mo-oc-formula-part-value">{yuanText(otherCostNet)}</span>
+                            <button
+                              type="button"
+                              className="mo-oc-formula-edit"
+                              aria-label="编辑其他成本"
+                              onClick={() => setOtherCostEdit(otherCostItems)}
+                            >
+                              <Pencil size={12} />
+                            </button>
+                          </div>
+                        </div>
                       </div>
-                      <div className="mo-od-fin-item">
-                        <span className="mo-od-fin-label">物流成本</span>
-                        <button type="button" className="mo-od-edit-val" onClick={() => editCost('shipping', '物流成本')}>
-                          <Pencil size={12} className="mo-od-edit-icon" />
-                          <span>{costs.shipping || '0'}</span>
-                        </button>
-                      </div>
-                      <div className="mo-od-fin-item">
-                        <span className="mo-od-fin-label">包装成本</span>
-                        <button type="button" className="mo-od-edit-val" onClick={() => editCost('packaging', '包装成本')}>
-                          <Pencil size={12} className="mo-od-edit-icon" />
-                          <span>{costs.packaging || '0'}</span>
-                        </button>
+                    </div>
+                    <div className="mo-oc-sku-section">
+                      <div className="mo-oc-sku-title">商品采购成本</div>
+                      <div className="mo-oc-sku-list">
+                        {skuPurchaseRows.map((row) => (
+                          <div className="mo-oc-sku-row" key={row.key}>
+                            <img
+                              className="mo-oc-sku-img"
+                              src={row.product.img}
+                              alt=""
+                              onClick={() => setPreviewImg(row.product.img)}
+                            />
+                            <div className="mo-oc-sku-main">
+                              <div className="mo-oc-sku-name">{row.product.itemName}</div>
+                              <div className="mo-oc-sku-sub">
+                                <span>Color: {row.co.color}</span>
+                                <span>Options: {row.co.options}</span>
+                                <span>SkuCode: {row.product.skuCode || '-'}</span>
+                              </div>
+                            </div>
+                            <div className="mo-oc-sku-amount">
+                              <span className="mo-oc-sku-total">{yuanText(row.total)}</span>
+                              <span className="mo-oc-sku-count">{row.count > 0 ? `${row.count} 笔采购` : '暂无采购'}</span>
+                            </div>
+                          </div>
+                        ))}
+                        {virtualPurchaseRows.map((item) => (
+                          <div className="mo-oc-sku-row mo-oc-sku-row--virtual" key={item.purchaseNo}>
+                            <div className="mo-oc-sku-virtual-icon">补</div>
+                            <div className="mo-oc-sku-main">
+                              <div className="mo-oc-sku-name">补录采购单</div>
+                              <div className="mo-oc-sku-sub">
+                                <span>采购单号 {item.purchaseNo}</span>
+                              </div>
+                            </div>
+                            <div className="mo-oc-sku-amount">
+                              <span className="mo-oc-sku-total">{yuanText(item.totalAmount)}</span>
+                            </div>
+                          </div>
+                        ))}
                       </div>
                     </div>
                   </div>
@@ -2162,10 +2648,28 @@ function OrderDetailContent({
         />
       ) : null}
 
+      {otherCostEdit ? (
+        <OtherCostDialog
+          initial={otherCostEdit}
+          onClose={() => setOtherCostEdit(null)}
+          onConfirm={saveOtherCosts}
+        />
+      ) : null}
+
+      {purchaseCostOpen ? (
+        <PurchaseCostDialog order={order} onClose={() => setPurchaseCostOpen(false)} />
+      ) : null}
+
       <ConfirmDialog
         open={Boolean(confirmAgainNo)}
         title="提示"
-        content={`该订单已申请过运单号（${confirmAgainNo || ''}），是否再次申请？`}
+        content={
+          packageMerged
+            ? `该订单已申请过运单号（${confirmAgainNo || ''}），再次申请将为包裹内 ${
+                packageOrders.length
+              } 个订单一并重新分配，是否继续？`
+            : `该订单已申请过运单号（${confirmAgainNo || ''}），是否再次申请？`
+        }
         confirmText="再次申请"
         cancelText="取消"
         onCancel={() => setConfirmAgainNo(null)}

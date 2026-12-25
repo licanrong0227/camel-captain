@@ -167,6 +167,7 @@ export interface EditSubmitPayload {
   purchaseAccountId: number | '';
   purchaseAccountName: string;
   purchaseQty: number;
+  unitPrice: number;
   orderAmount: number;
   goodsCost: number;
   shippingFee: number;
@@ -175,6 +176,7 @@ export interface EditSubmitPayload {
   shippingNo: string;
   remark: string;
   adjustments: AmountAdjustment[];
+  onlineSynced: boolean;
 }
 
 export interface EditProductSource {
@@ -196,21 +198,34 @@ export interface EditLog {
   content: string;
 }
 
+export interface OnlineSyncData {
+  unitPrice: number;
+  purchaseQty: number;
+  shippingFee: number;
+  refundAmount: number;
+  shippingRefund: number;
+}
+
 export interface EditDialogData {
   id: number;
   supplierName: string;
+  statusText?: string;
+  supplyStatus?: number | string;
   platformCode: string;
   platformName: string;
   platformOrderNo: string;
   buyerAccount: string;
   purchaseAccountId: number | '';
   purchaseAccountName: string;
+  unitPrice?: number | string;
   orderAmount: number | string;
   goodsCost: number | string;
   shippingFee: number | string;
   refundAmount: number | string;
   shippingRefund: number | string;
   adjustments?: AmountAdjustment[];
+  onlineSynced?: boolean;
+  onlineSyncData?: OnlineSyncData;
   shippingNo: string;
   remark: string;
   purchaseQty: number | string;
@@ -218,12 +233,27 @@ export interface EditDialogData {
   productTitle: string;
   saleItemSku: string;
   saleOrderNo: string;
+  lastPurchasePrice?: number | null;
 }
 
 const ADJUST_MODE_OPTIONS: SelectOption[] = [
   { label: '加', value: 'add' },
   { label: '减', value: 'minus' },
 ];
+
+type FormulaFieldKey = 'unitPrice' | 'purchaseQty' | 'goodsCost' | 'shippingFee' | 'refundAmount' | 'shippingRefund';
+
+const FORMULA_FIELD_META: Record<FormulaFieldKey, { title: string; label: string; unit?: string; integer?: boolean }> = {
+  unitPrice: { title: '编辑商品单价', label: '商品单价', unit: 'RMB' },
+  purchaseQty: { title: '编辑下单数量', label: '下单数量', integer: true },
+  goodsCost: { title: '编辑商品成本', label: '商品成本', unit: 'RMB' },
+  shippingFee: { title: '编辑采购运费', label: '采购运费', unit: 'RMB' },
+  refundAmount: { title: '编辑退款金额', label: '退款金额', unit: 'RMB' },
+  shippingRefund: { title: '编辑运费退费', label: '运费退费', unit: 'RMB' },
+};
+
+const round2 = (value: number) => Math.round(value * 100) / 100;
+const formatMoney = (value: number) => round2(value).toFixed(2);
 
 export function filterAmountInput(raw: any): string {
   let text = String(raw === null || raw === undefined ? '' : raw).replace(/[^\d.]/g, '');
@@ -233,6 +263,20 @@ export function filterAmountInput(raw: any): string {
   }
   if (text.startsWith('.')) text = `0${text}`;
   return text;
+}
+
+function statusTagTone(statusText: string): string {
+  const map: Record<string, string> = {
+    待确认: 'warn',
+    待发货: 'orange',
+    运输中: 'blue',
+    已签收待入库: 'blue',
+    已入库: 'success',
+    已出库: 'success',
+    已驳回: 'danger',
+    已作废: 'gray',
+  };
+  return map[statusText] || 'gray';
 }
 
 function formatTime(value: any): string {
@@ -260,6 +304,7 @@ export function EditDialog({
   onClose,
   onSubmit,
   onCopy,
+  onNotify,
 }: {
   data: EditDialogData;
   productSources: EditProductSource[];
@@ -268,16 +313,31 @@ export function EditDialog({
   onClose: () => void;
   onSubmit: (payload: EditSubmitPayload) => void;
   onCopy: (value: string) => void;
+  onNotify?: (type: 'success' | 'error' | 'info', text: string) => void;
 }) {
   const [tab, setTab] = useState<'basic' | 'log'>('basic');
-  const [platformCode, setPlatformCode] = useState(data.platformCode);
+  const platformCode = data.platformCode;
   const [buyerAccount, setBuyerAccount] = useState(data.buyerAccount);
   const [platformOrderNo] = useState(data.platformOrderNo);
   const [purchaseAccountId, setPurchaseAccountId] = useState<number | ''>(data.purchaseAccountId);
   const [purchaseQty, setPurchaseQty] = useState(String(data.purchaseQty === null || data.purchaseQty === undefined ? '' : data.purchaseQty));
-  const [orderAmount, setOrderAmount] = useState(String(data.orderAmount === null || data.orderAmount === undefined ? '' : data.orderAmount));
+  const initialUnitPrice = (() => {
+    if (data.unitPrice !== undefined && data.unitPrice !== null && data.unitPrice !== '') return String(data.unitPrice);
+    const qty = Number(data.purchaseQty) || 0;
+    const goods = data.goodsCost === '' ? NaN : Number(data.goodsCost);
+    if (qty > 0 && Number.isFinite(goods) && goods > 0) return String(round2(goods / qty));
+    const total = data.orderAmount === '' ? NaN : Number(data.orderAmount);
+    if (qty > 0 && Number.isFinite(total) && total > 0) return String(round2(total / qty));
+    return '';
+  })();
+  const [unitPrice, setUnitPrice] = useState(initialUnitPrice);
+  const [goodsCost, setGoodsCost] = useState(() => {
+    if (data.goodsCost !== undefined && data.goodsCost !== null && data.goodsCost !== '') return String(data.goodsCost);
+    const qty = Number(data.purchaseQty) || 0;
+    if (qty > 0 && initialUnitPrice !== '') return String(round2(Number(initialUnitPrice) * qty));
+    return '';
+  });
   const [shippingFee, setShippingFee] = useState(String(data.shippingFee === null || data.shippingFee === undefined ? '' : data.shippingFee));
-  const [goodsCost, setGoodsCost] = useState(String(data.goodsCost === null || data.goodsCost === undefined ? '' : data.goodsCost));
   const [refundAmount, setRefundAmount] = useState(String(data.refundAmount === null || data.refundAmount === undefined ? '' : data.refundAmount));
   const [shippingRefund, setShippingRefund] = useState(String(data.shippingRefund === null || data.shippingRefund === undefined ? '' : data.shippingRefund));
   const [adjustments, setAdjustments] = useState<Array<{ name: string; mode: 'add' | 'minus'; value: string }>>(() =>
@@ -288,17 +348,155 @@ export function EditDialog({
   const [shippingNo, setShippingNo] = useState(data.shippingNo || '');
   const [remark, setRemark] = useState(data.remark || '');
   const [logs, setLogs] = useState<EditLog[] | null>(null);
+  const [fieldEdit, setFieldEdit] = useState<{ key: FormulaFieldKey; value: string } | null>(null);
+  const [adjustEdit, setAdjustEdit] = useState<Array<{ name: string; mode: 'add' | 'minus'; value: string }> | null>(null);
+  const [onlineSynced, setOnlineSynced] = useState(() => {
+    const offline = data.platformCode === 'offline' || data.platformName === '线下采购';
+    return !offline && data.onlineSynced === true;
+  });
+  const [syncing, setSyncing] = useState(false);
+  const syncTimer = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (syncTimer.current) window.clearTimeout(syncTimer.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (tab === 'log' && logs === null) setLogs(buildLogs(data));
   }, [tab, logs, data, buildLogs]);
 
-  const platformOptions: SelectOption[] = productSources.map((s) => ({ label: s.name, value: s.code }));
   const accountOptions: SelectOption[] = purchaseAccountList.map((a) => ({ label: a.platformUserName, value: a.id }));
   const selectedSource = productSources.find((s) => s.code === platformCode);
   const platformName = selectedSource ? selectedSource.name : data.platformName;
   const isOffline = platformCode === 'offline' || platformName === '线下采购';
-  const amountPlaceholder = isOffline ? '请输入' : '自动生成';
+  const qtyLocked = data.statusText !== '待确认';
+  const PENDING_FIELD = '待同步';
+  const PENDING_RESULT = '待计算';
+  const isPending = (raw: string) => !isOffline && (!onlineSynced || raw === '');
+  const qtyNumber = Number(purchaseQty) || 0;
+  const unitPriceNumber = Number(unitPrice) || 0;
+  const goodsCostValue = round2(Number(goodsCost) || 0);
+  const shippingFeeNumber = Number(shippingFee) || 0;
+  const refundAmountNumber = Number(refundAmount) || 0;
+  const shippingRefundNumber = Number(shippingRefund) || 0;
+  const adjustmentNet = round2(
+    adjustments.reduce((sum, item) => {
+      const amount = Number(item.value) || 0;
+      return sum + (item.mode === 'minus' ? -amount : amount);
+    }, 0),
+  );
+  const totalAmountValue = round2(
+    goodsCostValue + shippingFeeNumber - refundAmountNumber + shippingRefundNumber + adjustmentNet,
+  );
+  const hasAmountInput =
+    [unitPrice, purchaseQty, goodsCost, shippingFee, refundAmount, shippingRefund].some((value) => value !== '') ||
+    adjustments.some((item) => Number(item.value) > 0);
+  const moneyText = (raw: string, value: number) => {
+    if (isPending(raw)) return PENDING_FIELD;
+    return raw === '' ? '¥ 0.00' : `¥ ${formatMoney(value)}`;
+  };
+  const qtyDisplay = isPending(purchaseQty) ? PENDING_FIELD : purchaseQty === '' ? '-' : purchaseQty;
+  const adjustmentOperator = adjustmentNet < 0 ? '−' : '+';
+
+  const openFieldEdit = (key: FormulaFieldKey) => {
+    if (!isOffline) return;
+    if (key === 'purchaseQty' && qtyLocked) return;
+    const current =
+      key === 'unitPrice'
+        ? unitPrice
+        : key === 'purchaseQty'
+          ? purchaseQty
+          : key === 'goodsCost'
+            ? goodsCost
+            : key === 'shippingFee'
+              ? shippingFee
+              : key === 'refundAmount'
+                ? refundAmount
+                : shippingRefund;
+    setFieldEdit({ key, value: current });
+  };
+
+  const confirmFieldEdit = () => {
+    if (!fieldEdit) return;
+    const meta = FORMULA_FIELD_META[fieldEdit.key];
+    let value = fieldEdit.value.trim();
+    if (!meta.integer && value.endsWith('.')) value = value.slice(0, -1);
+    if (fieldEdit.key === 'unitPrice') {
+      setUnitPrice(value);
+      setGoodsCost(purchaseQty === '' || value === '' ? '' : String(round2((Number(value) || 0) * (Number(purchaseQty) || 0))));
+    } else if (fieldEdit.key === 'purchaseQty') {
+      setPurchaseQty(value);
+      setGoodsCost(unitPrice === '' || value === '' ? '' : String(round2((Number(unitPrice) || 0) * (Number(value) || 0))));
+    } else if (fieldEdit.key === 'goodsCost') {
+      setGoodsCost(value);
+      if (value === '') setUnitPrice('');
+      else if (qtyNumber > 0) setUnitPrice(String(round2((Number(value) || 0) / qtyNumber)));
+    } else if (fieldEdit.key === 'shippingFee') setShippingFee(value);
+    else if (fieldEdit.key === 'refundAmount') setRefundAmount(value);
+    else setShippingRefund(value);
+    setFieldEdit(null);
+  };
+
+  const stepFieldValue = (delta: number) => {
+    setFieldEdit((prev) => {
+      if (!prev) return prev;
+      const meta = FORMULA_FIELD_META[prev.key];
+      const raw = Math.max(0, (Number(prev.value) || 0) + delta);
+      return { ...prev, value: String(meta.integer ? Math.round(raw) : round2(raw)) };
+    });
+  };
+
+  const openAdjustEdit = () => {
+    setAdjustEdit(
+      adjustments.length
+        ? adjustments.map((item) => ({ ...item }))
+        : [{ name: '', mode: 'add', value: '' }],
+    );
+  };
+
+  const stepAdjustValue = (index: number, delta: number) => {
+    setAdjustEdit((prev) =>
+      (prev || []).map((row, i) => {
+        if (i !== index) return row;
+        const next = Math.max(0, round2((Number(row.value) || 0) + delta));
+        return { ...row, value: String(next) };
+      }),
+    );
+  };
+
+  const handleOnlineSync = () => {
+    if (isOffline || syncing) return;
+    setSyncing(true);
+    if (syncTimer.current) window.clearTimeout(syncTimer.current);
+    syncTimer.current = window.setTimeout(() => {
+      const mock = data.onlineSyncData;
+      if (mock) {
+        setUnitPrice(String(mock.unitPrice));
+        setPurchaseQty(String(mock.purchaseQty));
+        setGoodsCost(String(round2(mock.unitPrice * mock.purchaseQty)));
+        setShippingFee(String(mock.shippingFee));
+        setRefundAmount(String(mock.refundAmount));
+        setShippingRefund(String(mock.shippingRefund));
+      }
+      setOnlineSynced(true);
+      setSyncing(false);
+      onNotify?.('success', '同步成功');
+    }, 600);
+  };
+
+  const commitAdjustEdit = () => {
+    if (!adjustEdit) return;
+    setAdjustments(
+      adjustEdit.map((row) => ({
+        ...row,
+        value: row.value.endsWith('.') ? row.value.slice(0, -1) : row.value,
+      })),
+    );
+    setAdjustEdit(null);
+  };
 
   const submit = () => {
     const source = productSources.find((s) => s.code === platformCode);
@@ -319,29 +517,114 @@ export function EditDialog({
       purchaseAccountId: purchaseAccountId === '' ? '' : Number(purchaseAccountId),
       purchaseAccountName: account ? account.platformUserName : '',
       purchaseQty: Number(purchaseQty) || 0,
-      orderAmount: Number(orderAmount) || 0,
-      goodsCost: Number(goodsCost) || 0,
-      shippingFee: Number(shippingFee) || 0,
-      refundAmount: Number(refundAmount) || 0,
-      shippingRefund: isOffline ? Number(shippingRefund) || 0 : Number(data.shippingRefund) || 0,
+      unitPrice: Number(unitPrice) || 0,
+      orderAmount: totalAmountValue,
+      goodsCost: goodsCostValue,
+      shippingFee: shippingFeeNumber,
+      refundAmount: refundAmountNumber,
+      shippingRefund: shippingRefundNumber,
       shippingNo: String(shippingNo || '').trim(),
       remark: String(remark || '').trim(),
       adjustments: cleanedAdjustments,
+      onlineSynced: isOffline ? false : onlineSynced,
     });
   };
 
+  const goodsCostKnown = isOffline ? unitPrice !== '' || purchaseQty !== '' || goodsCost !== '' : unitPrice !== '';
+  const goodsPending = !isOffline && (isPending(unitPrice) || isPending(purchaseQty));
+  const totalPending =
+    !isOffline &&
+    (goodsPending || isPending(shippingFee) || isPending(refundAmount) || isPending(shippingRefund));
+  const goodsCostDisplay = goodsPending
+    ? PENDING_RESULT
+    : goodsCostKnown
+      ? `¥ ${formatMoney(goodsCostValue)}`
+      : '¥ 0.00';
+  const totalDisplay = totalPending
+    ? PENDING_RESULT
+    : goodsCostKnown && hasAmountInput
+      ? `¥ ${formatMoney(totalAmountValue)}`
+      : '¥ 0.00';
+  const adjustmentDisplay = `¥ ${formatMoney(Math.abs(adjustmentNet))}`;
+  const adjustEditNet = round2(
+    (adjustEdit || []).reduce(
+      (sum, item) => sum + (item.mode === 'minus' ? -(Number(item.value) || 0) : Number(item.value) || 0),
+      0,
+    ),
+  );
+  const adjustEditTotalText =
+    adjustEditNet === 0 ? '¥ 0.00' : `${adjustEditNet > 0 ? '+' : '−'} ¥ ${formatMoney(Math.abs(adjustEditNet))}`;
+
+  const renderEditPencil = (
+    editLabel: string,
+    onEdit: () => void,
+    availableOnOnline = false,
+    disabled = false,
+    disabledTip = '',
+  ) =>
+    isOffline || availableOnOnline ? (
+      <button
+        type="button"
+        className={`pr-formula-edit${disabled ? ' is-disabled' : ''}`}
+        aria-label={`编辑${editLabel}`}
+        aria-disabled={disabled || undefined}
+        title={disabled ? disabledTip : undefined}
+        onClick={() => {
+          if (!disabled) onEdit();
+        }}
+      >
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M12 20h9" />
+          <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+        </svg>
+      </button>
+    ) : null;
+
+  const renderFormulaPart = (
+    label: string,
+    display: string,
+    options?: {
+      onEdit?: () => void;
+      editLabel?: string;
+      fixed?: boolean;
+      editOnline?: boolean;
+      editDisabled?: boolean;
+      editDisabledTip?: string;
+      hint?: string;
+      annotationId?: string;
+    },
+  ) => (
+    <div className={`pr-formula-part${options?.fixed ? ' pr-formula-part--fixed' : ''}`} data-annotation-id={options?.annotationId}>
+      <div className="pr-formula-part-label">{label}</div>
+      <div className="pr-formula-part-row">
+        <span className="pr-formula-part-value">{display}</span>
+        {options?.onEdit
+          ? renderEditPencil(
+              options.editLabel || label,
+              options.onEdit,
+              options.editOnline,
+              options.editDisabled,
+              options.editDisabledTip,
+            )
+          : null}
+      </div>
+      {options?.hint ? <div className="pr-formula-part-hint">{options.hint}</div> : null}
+    </div>
+  );
+
   return (
-    <Modal
-      title="编辑采购信息"
-      width={960}
-      top="15vh"
-      className="pt-edit-modal"
-      onClose={onClose}
-      footer={
-        <div className="pt-edit-footer">
-          <Btn type="orange-outline" onClick={onClose}>取消</Btn>
-          <Btn type="primary" onClick={submit}>确定</Btn>
-        </div>
+    <>
+      <Modal
+        title="编辑采购信息"
+        width={960}
+        top="15vh"
+        className="pt-edit-modal"
+        onClose={onClose}
+        footer={
+          <div className="pt-edit-footer">
+            <Btn type="orange-outline" onClick={onClose}>取消</Btn>
+            <Btn type="primary" onClick={submit}>确定</Btn>
+          </div>
       }
     >
       <div className="edit-dialog-body no-copy">
@@ -359,6 +642,13 @@ export function EditDialog({
               <span>平台SKU编码：<em>{data.saleItemSku || '-'}</em></span>
               <span>平台订单号：<em>{data.saleOrderNo || '-'}</em></span>
               <span>供应商名称：<em>{data.supplierName || '-'}</em></span>
+              {data.statusText ? (
+                <div className="edit-attr-status-line">
+                  <span className={`pt-status-tag edit-attr-status-tag pt-status-tag--${statusTagTone(data.statusText)}`}>
+                    {data.statusText}
+                  </span>
+                </div>
+              ) : null}
             </div>
           </div>
         </div>
@@ -372,6 +662,7 @@ export function EditDialog({
           </div>
           <div
             className={`edit-dialog-tab-item${tab === 'log' ? ' active' : ''}`}
+            data-annotation-id="cost-change-logs"
             onClick={() => {
               setTab('log');
               if (logs === null) setLogs(buildLogs(data));
@@ -387,7 +678,7 @@ export function EditDialog({
               <div className="edit-section-card">
                 <div className="edit-section-title">采购信息</div>
                 <div className="pt-form-grid">
-                  <div className="pt-form-item">
+                  <div className="pt-form-item pt-form-item--label-left">
                     <label>采购单号</label>
                     <div className="pt-form-control">
                       <button
@@ -421,148 +712,118 @@ export function EditDialog({
                   <div className="pt-form-item">
                     <label>采购渠道</label>
                     <div className="pt-form-control">
-                      <Select
-                        value={platformCode}
-                        options={platformOptions}
-                        placeholder="请选择"
-                        width="100%"
-                        clearable
-                        onChange={(v) => setPlatformCode(v === '' ? '' : String(v))}
-                      />
+                      <input className="pt-input" readOnly value={platformName || '-'} aria-label="采购渠道" />
                     </div>
                   </div>
-                  <div className="pt-form-item">
-                    <label>买手号</label>
-                    <div className="pt-form-control">
-                      <input
-                        className="pt-input"
-                        placeholder="请输入"
-                        value={buyerAccount}
-                        onChange={(event) => setBuyerAccount(event.target.value)}
-                      />
-                    </div>
-                  </div>
-                  <div className="pt-form-item">
-                    <label>采购账号</label>
-                    <div className="pt-form-control">
-                      <Select
-                        value={purchaseAccountId}
-                        options={accountOptions}
-                        placeholder="请选择"
-                        width="100%"
-                        clearable
-                        filterable
-                        onChange={(v) => setPurchaseAccountId(v === '' ? '' : Number(v))}
-                      />
-                    </div>
-                  </div>
-                  <div className="pt-form-item">
-                    <label>下单数量</label>
-                    <div className="pt-form-control">
-                      <input
-                        className="pt-input"
-                        placeholder="请输入"
-                        value={purchaseQty}
-                        onChange={(event) => setPurchaseQty(event.target.value.replace(/[^\d]/g, ''))}
-                      />
-                    </div>
-                  </div>
+                  {isOffline ? null : (
+                    <>
+                      <div className="pt-form-item">
+                        <label>买手号</label>
+                        <div className="pt-form-control">
+                          <input
+                            className="pt-input"
+                            placeholder="请输入"
+                            value={buyerAccount}
+                            onChange={(event) => setBuyerAccount(event.target.value)}
+                          />
+                        </div>
+                      </div>
+                      <div className="pt-form-item">
+                        <label>采购账号</label>
+                        <div className="pt-form-control">
+                          <Select
+                            value={purchaseAccountId}
+                            options={accountOptions}
+                            placeholder="请选择"
+                            width="100%"
+                            clearable
+                            filterable
+                            onChange={(v) => setPurchaseAccountId(v === '' ? '' : Number(v))}
+                          />
+                        </div>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
 
               <div className="edit-section-card">
-                <div className="edit-section-title">金额与单号</div>
-                <div className="pt-form-grid">
-                  <div className="pt-form-item">
-                    <label>采购总额</label>
-                    <div className="pt-form-control">
-                      <div className="pt-input-group">
-                        <input
-                          className="pt-input"
-                          placeholder={amountPlaceholder}
-                          value={orderAmount}
-                          disabled={!isOffline}
-                          onChange={(event) => setOrderAmount(filterAmountInput(event.target.value))}
-                          onBlur={(event) => {
-                            if (event.target.value.endsWith('.')) setOrderAmount(event.target.value.slice(0, -1));
-                          }}
-                        />
-                        <span className="pt-input-group__suffix">RMB</span>
+                <div className="pr-section-head">
+                  <div className="edit-section-title">金额与单号</div>
+                  {isOffline ? null : (
+                    <Btn
+                      type="orange-outline"
+                      className="pr-sync-btn"
+                      loading={syncing}
+                      disabled={syncing}
+                      onClick={handleOnlineSync}
+                    >
+                      同步
+                    </Btn>
+                  )}
+                </div>
+                <div className="pr-formula-wrap">
+                  <div className="pr-formula-row">
+                    <div className="pr-formula-result">
+                      <div className="pr-formula-label">商品成本（RMB）</div>
+                      <div className="pr-formula-result-row">
+                        <div className="pr-formula-value">{goodsCostDisplay}</div>
+                        {renderEditPencil('商品成本', () => openFieldEdit('goodsCost'))}
                       </div>
                     </div>
-                  </div>
-                  <div className="pt-form-item">
-                    <label>商品成本</label>
-                    <div className="pt-form-control">
-                      <div className="pt-input-group">
-                        <input
-                          className="pt-input"
-                          placeholder={amountPlaceholder}
-                          value={goodsCost}
-                          disabled={!isOffline}
-                          onChange={(event) => setGoodsCost(filterAmountInput(event.target.value))}
-                          onBlur={(event) => {
-                            if (event.target.value.endsWith('.')) setGoodsCost(event.target.value.slice(0, -1));
-                          }}
-                        />
-                        <span className="pt-input-group__suffix">RMB</span>
-                      </div>
+                    <span className="pr-formula-eq">=</span>
+                    <div className="pr-formula-parts">
+                      {renderFormulaPart('商品单价', moneyText(unitPrice, unitPriceNumber), {
+                        onEdit: () => openFieldEdit('unitPrice'),
+                        editLabel: '商品单价',
+                      })}
+                      <span className="pr-formula-op">×</span>
+                      {renderFormulaPart('下单数量', qtyDisplay, {
+                        onEdit: () => openFieldEdit('purchaseQty'),
+                        editLabel: '下单数量',
+                        editDisabled: qtyLocked,
+                        editDisabledTip: `当前采购单状态为「${data.statusText || '-'}」，仅待确认状态可修改下单数量`,
+                        hint: isOffline ? '仅待确认状态可修改下单数量' : undefined,
+                        annotationId: 'supplier-qty-sync',
+                      })}
                     </div>
                   </div>
-                  <div className="pt-form-item">
-                    <label>采购运费</label>
-                    <div className="pt-form-control">
-                      <div className="pt-input-group">
-                        <input
-                          className="pt-input"
-                          placeholder={amountPlaceholder}
-                          value={shippingFee}
-                          disabled={!isOffline}
-                          onChange={(event) => setShippingFee(filterAmountInput(event.target.value))}
-                          onBlur={(event) => {
-                            if (event.target.value.endsWith('.')) setShippingFee(event.target.value.slice(0, -1));
-                          }}
-                        />
-                        <span className="pt-input-group__suffix">RMB</span>
-                      </div>
+                  <div className="pr-formula-row">
+                    <div className="pr-formula-result">
+                      <div className="pr-formula-label">采购总额（RMB）</div>
+                      <div className="pr-formula-value">{totalDisplay}</div>
+                    </div>
+                    <span className="pr-formula-eq">=</span>
+                    <div className="pr-formula-parts">
+                      {renderFormulaPart('商品成本', goodsCostDisplay, {
+                        onEdit: () => openFieldEdit('goodsCost'),
+                        editLabel: '商品成本',
+                      })}
+                      <span className="pr-formula-op">+</span>
+                      {renderFormulaPart('采购运费', moneyText(shippingFee, shippingFeeNumber), {
+                        onEdit: () => openFieldEdit('shippingFee'),
+                        editLabel: '采购运费',
+                      })}
+                      <span className="pr-formula-op">−</span>
+                      {renderFormulaPart('退款金额', moneyText(refundAmount, refundAmountNumber), {
+                        onEdit: () => openFieldEdit('refundAmount'),
+                        editLabel: '退款金额',
+                      })}
+                      <span className="pr-formula-op">+</span>
+                      {renderFormulaPart('运费退费', moneyText(shippingRefund, shippingRefundNumber), {
+                        onEdit: () => openFieldEdit('shippingRefund'),
+                        editLabel: '运费退费',
+                      })}
+                      <span className="pr-formula-op">{adjustmentOperator}</span>
+                      {renderFormulaPart('修正金额', adjustmentDisplay, {
+                        onEdit: openAdjustEdit,
+                        editLabel: '修正金额',
+                        editOnline: true,
+                      })}
                     </div>
                   </div>
-                  <div className="pt-form-item">
-                    <label>退款金额</label>
-                    <div className="pt-form-control">
-                      <div className="pt-input-group">
-                        <input
-                          className="pt-input"
-                          placeholder={amountPlaceholder}
-                          value={refundAmount}
-                          disabled={!isOffline}
-                          onChange={(event) => setRefundAmount(filterAmountInput(event.target.value))}
-                          onBlur={(event) => {
-                            if (event.target.value.endsWith('.')) setRefundAmount(event.target.value.slice(0, -1));
-                          }}
-                        />
-                        <span className="pt-input-group__suffix">RMB</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="pt-form-item">
-                    <label>运费退费</label>
-                    <div className="pt-form-control">
-                      <div className="pt-input-group">
-                        <input
-                          className="pt-input"
-                          placeholder={amountPlaceholder}
-                          value={isOffline ? shippingRefund : ''}
-                          disabled={!isOffline}
-                          onChange={(event) => setShippingRefund(filterAmountInput(event.target.value))}
-                          onBlur={(event) => {
-                            if (event.target.value.endsWith('.')) setShippingRefund(event.target.value.slice(0, -1));
-                          }}
-                        />
-                        <span className="pt-input-group__suffix">RMB</span>
-                      </div>
-                    </div>
-                  </div>
+                </div>
+                <div className="pr-formula-meta">
                   <div className="pt-form-item">
                     <label>国内运单号</label>
                     <div className="pt-form-control">
@@ -574,88 +835,7 @@ export function EditDialog({
                       />
                     </div>
                   </div>
-                </div>
-                <div className="pt-form-item amount-adjust-section">
-                  <label>修正金额</label>
-                  <div className="pt-form-control">
-                    <div className="amount-adjust-head">
-                      <span className="amount-adjust-desc">自定义修正项 · 加 / 减 + 金额，可添加多项</span>
-                      <button
-                        type="button"
-                        className="amount-adjust-add"
-                        onClick={() => setAdjustments((prev) => [...prev, { name: '', mode: 'add', value: '' }])}
-                      >
-                        + 添加一项
-                      </button>
-                    </div>
-                    <div className="amount-adjust-list">
-                      {adjustments.map((item, index) => (
-                        <div className="amount-adjust-row" key={index}>
-                          <input
-                            className="pt-input amount-adjust-name"
-                            placeholder="请输入修正项名称"
-                            value={item.name}
-                            onChange={(event) =>
-                              setAdjustments((prev) =>
-                                prev.map((row, i) => (i === index ? { ...row, name: event.target.value } : row)),
-                              )
-                            }
-                          />
-                          <div className="amount-adjust-mode">
-                            <Select
-                              value={item.mode}
-                              options={ADJUST_MODE_OPTIONS}
-                              width="100%"
-                              onChange={(v) =>
-                                setAdjustments((prev) =>
-                                  prev.map((row, i) => (i === index ? { ...row, mode: v === 'minus' ? 'minus' : 'add' } : row)),
-                                )
-                              }
-                            />
-                          </div>
-                          <div className="amount-adjust-value">
-                            <div className="pt-input-group">
-                              <input
-                                className="pt-input"
-                                placeholder="金额"
-                                value={item.value}
-                                onChange={(event) =>
-                                  setAdjustments((prev) =>
-                                    prev.map((row, i) =>
-                                      i === index ? { ...row, value: filterAmountInput(event.target.value) } : row,
-                                    ),
-                                  )
-                                }
-                                onBlur={(event) => {
-                                  if (event.target.value.endsWith('.')) {
-                                    const trimmed = event.target.value.slice(0, -1);
-                                    setAdjustments((prev) =>
-                                      prev.map((row, i) => (i === index ? { ...row, value: trimmed } : row)),
-                                    );
-                                  }
-                                }}
-                              />
-                              <span className="pt-input-group__suffix">RMB</span>
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            className="amount-adjust-remove"
-                            aria-label="删除修正项"
-                            onClick={() => setAdjustments((prev) => prev.filter((_, i) => i !== index))}
-                          >
-                            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-                              <path d="M2 2l10 10M12 2L2 12" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-                            </svg>
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="amount-adjust-hint">修正项名称自定义填写；确定时按「加 / 减」汇总，逐项留痕（原型演示）</div>
-                  </div>
-                </div>
-                <div className="pt-form-grid">
-                  <div className="pt-form-item pt-form-item--span2">
+                  <div className="pt-form-item">
                     <label>备注</label>
                     <div className="pt-form-control">
                       <input
@@ -696,7 +876,238 @@ export function EditDialog({
           )}
         </div>
       </div>
-    </Modal>
+      </Modal>
+      {fieldEdit ? (
+        <div
+          className="pt-sub-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setFieldEdit(null);
+          }}
+        >
+          <div
+            className="pt-sub-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={FORMULA_FIELD_META[fieldEdit.key].title}
+          >
+            <div className="pt-sub-header">
+              <span className="pt-sub-title">{FORMULA_FIELD_META[fieldEdit.key].title}</span>
+              <button
+                type="button"
+                className="pt-sub-close"
+                aria-label="Close"
+                onClick={() => setFieldEdit(null)}
+              >
+                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+                  <path d="M2 2l10 10M12 2L2 12" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+                </svg>
+              </button>
+            </div>
+            <div className="pt-sub-body">
+              {(() => {
+                const meta = FORMULA_FIELD_META[fieldEdit.key];
+                const input = (
+                  <input
+                    className="pt-amount-step-input"
+                    autoFocus
+                    placeholder="请输入"
+                    value={fieldEdit.value}
+                    onChange={(event) =>
+                      setFieldEdit({
+                        key: fieldEdit.key,
+                        value: meta.integer
+                          ? event.target.value.replace(/[^\d]/g, '')
+                          : filterAmountInput(event.target.value),
+                      })
+                    }
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') confirmFieldEdit();
+                    }}
+                  />
+                );
+                return (
+                  <>
+                    <div className="pt-form-item pr-sub-form-item">
+                      <label>{meta.label}</label>
+                      <div className="pt-form-control">
+                        <div className="pt-amount-stepper">
+                          <button
+                            type="button"
+                            className="pt-amount-step-btn"
+                            aria-label={`减少${meta.label}`}
+                            disabled={(Number(fieldEdit.value) || 0) <= 0}
+                            onClick={() => stepFieldValue(-1)}
+                          >
+                            −
+                          </button>
+                          {input}
+                          {meta.unit ? <span className="pt-amount-step-unit">{meta.unit}</span> : null}
+                          <button
+                            type="button"
+                            className="pt-amount-step-btn"
+                            aria-label={`增加${meta.label}`}
+                            onClick={() => stepFieldValue(1)}
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                    {fieldEdit.key === 'unitPrice' && typeof data.lastPurchasePrice === 'number' ? (
+                      <div className="pr-last-price-row">
+                        <button
+                          type="button"
+                          className="pr-last-price-btn"
+                          onClick={() =>
+                            setFieldEdit((prev) =>
+                              prev ? { ...prev, value: formatMoney(Number(data.lastPurchasePrice) || 0) } : prev,
+                            )
+                          }
+                        >
+                          一键带入最近采购单价（¥ {formatMoney(Number(data.lastPurchasePrice) || 0)}）
+                        </button>
+                      </div>
+                    ) : null}
+                  </>
+                );
+              })()}
+            </div>
+            <div className="pt-sub-footer">
+              <Btn type="orange-outline" onClick={() => setFieldEdit(null)}>取消</Btn>
+              <Btn type="primary" onClick={confirmFieldEdit}>确定</Btn>
+            </div>
+          </div>
+        </div>
+      ) : null}
+      {adjustEdit ? (
+        <div
+          className="pt-sub-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setAdjustEdit(null);
+          }}
+        >
+          <div
+            className="pt-sub-modal pt-sub-modal--adjust"
+            role="dialog"
+            aria-modal="true"
+            aria-label="编辑修正金额"
+          >
+            <div className="pt-sub-header">
+              <span className="pt-sub-title">编辑修正金额</span>
+              <button
+                type="button"
+                className="pt-sub-close"
+                aria-label="Close"
+                onClick={() => setAdjustEdit(null)}
+              >
+                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+                  <path d="M2 2l10 10M12 2L2 12" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+                </svg>
+              </button>
+            </div>
+            <div className="pt-sub-body">
+              <div className="amount-adjust-list">
+                {adjustEdit.map((item, index) => (
+                  <div className="amount-adjust-row" key={index}>
+                    <input
+                      className="pt-input amount-adjust-name"
+                      placeholder="请输入修正项名称"
+                      value={item.name}
+                      onChange={(event) =>
+                        setAdjustEdit((prev) =>
+                          (prev || []).map((row, i) => (i === index ? { ...row, name: event.target.value } : row)),
+                        )
+                      }
+                    />
+                    <div className="amount-adjust-mode">
+                      <Select
+                        value={item.mode}
+                        options={ADJUST_MODE_OPTIONS}
+                        width="100%"
+                        onChange={(v) =>
+                          setAdjustEdit((prev) =>
+                            (prev || []).map((row, i) =>
+                              i === index ? { ...row, mode: v === 'minus' ? 'minus' : 'add' } : row,
+                            ),
+                          )
+                        }
+                      />
+                    </div>
+                    <div className="amount-adjust-value">
+                      <div className="pt-amount-stepper">
+                        <button
+                          type="button"
+                          className="pt-amount-step-btn"
+                          aria-label="减少金额"
+                          disabled={(Number(item.value) || 0) <= 0}
+                          onClick={() => stepAdjustValue(index, -1)}
+                        >
+                          −
+                        </button>
+                        <input
+                          className="pt-amount-step-input"
+                          placeholder="金额"
+                          value={item.value}
+                          onChange={(event) =>
+                            setAdjustEdit((prev) =>
+                              (prev || []).map((row, i) =>
+                                i === index ? { ...row, value: filterAmountInput(event.target.value) } : row,
+                              ),
+                            )
+                          }
+                          onBlur={(event) => {
+                            if (event.target.value.endsWith('.')) {
+                              const trimmed = event.target.value.slice(0, -1);
+                              setAdjustEdit((prev) =>
+                                (prev || []).map((row, i) => (i === index ? { ...row, value: trimmed } : row)),
+                              );
+                            }
+                          }}
+                        />
+                        <span className="pt-amount-step-unit">RMB</span>
+                        <button
+                          type="button"
+                          className="pt-amount-step-btn"
+                          aria-label="增加金额"
+                          onClick={() => stepAdjustValue(index, 1)}
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="amount-adjust-remove"
+                      aria-label="删除修正项"
+                      onClick={() => setAdjustEdit((prev) => (prev || []).filter((_, i) => i !== index))}
+                    >
+                      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+                        <path d="M2 2l10 10M12 2L2 12" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+                      </svg>
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <button
+                type="button"
+                className="amount-adjust-add"
+                onClick={() => setAdjustEdit((prev) => [...(prev || []), { name: '', mode: 'add', value: '' }])}
+              >
+                + 添加一项
+              </button>
+              <div className="amount-adjust-total">
+                <span>修正金额合计</span>
+                <span className="amount-adjust-total__value">{adjustEditTotalText}</span>
+              </div>
+            </div>
+            <div className="pt-sub-footer">
+              <Btn type="orange-outline" onClick={() => setAdjustEdit(null)}>取消</Btn>
+              <Btn type="primary" onClick={commitAdjustEdit}>确定</Btn>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -897,7 +1308,7 @@ function ImportErrorDialog({
 }: {
   onClose: () => void;
   onInvalid: (count: number) => void;
-  onReimport: () => void;
+  onReimport: (rows: string[][]) => void;
 }) {
   const [rows, setRows] = useState<ImportRow[]>(() =>
     IMPORT_ERROR_INITIAL.map((cells, index) => ({ rowNo: index + 2, cells: [...cells] })),
@@ -943,7 +1354,7 @@ function ImportErrorDialog({
         return;
       }
     }
-    onReimport();
+    onReimport(rows.map((row) => row.cells));
   };
 
   const deleteRowNo = deleteIndex === null ? 0 : (rows[deleteIndex]?.rowNo ?? 0);
@@ -1058,7 +1469,7 @@ export function ImportDialog({
   notify,
 }: {
   onClose: () => void;
-  onImported: () => void;
+  onImported: (result: { fileName: string; rows: string[][]; existingAction: 'skip' | 'overwrite' }) => void;
   notify: (type: 'success' | 'warning' | 'error' | 'info', text: string) => void;
 }) {
   const [file, setFile] = useState<File | null>(null);
@@ -1203,10 +1614,10 @@ export function ImportDialog({
         <ImportErrorDialog
           onClose={() => setErrorOpen(false)}
           onInvalid={(count) => notify('warning', `仍有 ${count} 处错误，请修改后重新导入`)}
-          onReimport={() => {
+          onReimport={(rows) => {
             setErrorOpen(false);
             notify('success', '导入成功');
-            onImported();
+            onImported({ fileName: file ? file.name : '', rows, existingAction });
             startClose();
           }}
         />

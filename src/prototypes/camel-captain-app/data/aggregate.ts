@@ -104,7 +104,7 @@ function flags(metrics: Metrics) {
   };
 }
 
-export function buildItemRows(rows: ProdReportRow[], storeGmvByStore?: Map<number, number>): ItemRow[] {
+export function buildItemRows(rows: ProdReportRow[], storeGmvByStore?: Map<number, number>, storeAdCostByStore?: Map<number, number>): ItemRow[] {
   const groups = new Map<string, { storeId: number; itemcode: string; acc: Acc; types: Set<AdType> }>();
   rows.forEach((row) => {
     const key = `${row.storeId}__${row.itemcode}`;
@@ -121,10 +121,26 @@ export function buildItemRows(rows: ProdReportRow[], storeGmvByStore?: Map<numbe
       types: new Set([row.adType]),
     });
   });
+  let rangeFrom = '';
+  let rangeTo = '';
+  rows.forEach((row) => {
+    if (!rangeFrom || row.date < rangeFrom) rangeFrom = row.date;
+    if (!rangeTo || row.date > rangeTo) rangeTo = row.date;
+  });
+  const productGmvMap = new Map<string, number>();
+  if (rangeFrom) {
+    getDataset().itemDay.forEach((row) => {
+      if (row.date < rangeFrom || row.date > rangeTo) return;
+      const key = `${row.storeId}__${row.itemcode}`;
+      productGmvMap.set(key, round2((productGmvMap.get(key) ?? 0) + row.gmv));
+    });
+  }
   return Array.from(groups.entries()).map(([key, group]) => {
     const metrics = finalize(group.acc);
     const product = PRODUCT_MAP[group.itemcode];
+    const productGmv = Math.max(productGmvMap.get(key) ?? 0, metrics.gmv);
     const storeGmv = storeGmvByStore?.get(group.storeId) ?? 0;
+    const storeAdCost = storeAdCostByStore?.get(group.storeId) ?? 0;
     return {
       key,
       storeId: group.storeId,
@@ -134,14 +150,17 @@ export function buildItemRows(rows: ProdReportRow[], storeGmvByStore?: Map<numbe
       thumb: product?.thumb ?? '',
       adTypes: sortAdTypes(group.types),
       ...metrics,
+      productGmv,
       storeGmv,
+      storeAdCost,
       adRatio: storeGmv > 0 ? metrics.gmv / storeGmv : null,
+      costRatio: storeAdCost > 0 ? metrics.cost / storeAdCost : null,
       ...flags(metrics),
     };
   });
 }
 
-export function buildPlanRows(rows: ProdReportRow[]): PlanRow[] {
+export function buildPlanRows(rows: ProdReportRow[], storeGmvByStore?: Map<number, number>, storeAdCostByStore?: Map<number, number>): PlanRow[] {
   const groups = new Map<string, { storeId: number; adType: AdType; planName: string; groupName: string; acc: Acc }>();
   rows.forEach((row) => {
     const key = `${row.storeId}__${row.adType}__${row.planName}__${row.groupName}`;
@@ -160,6 +179,8 @@ export function buildPlanRows(rows: ProdReportRow[]): PlanRow[] {
   });
   return Array.from(groups.entries()).map(([key, group]) => {
     const metrics = finalize(group.acc);
+    const storeGmv = storeGmvByStore?.get(group.storeId) ?? 0;
+    const storeAdCost = storeAdCostByStore?.get(group.storeId) ?? 0;
     return {
       key,
       storeId: group.storeId,
@@ -168,6 +189,10 @@ export function buildPlanRows(rows: ProdReportRow[]): PlanRow[] {
       planName: group.planName,
       groupName: group.groupName,
       ...metrics,
+      storeGmv,
+      storeAdCost,
+      adRatio: storeGmv > 0 ? metrics.gmv / storeGmv : null,
+      costRatio: storeAdCost > 0 ? metrics.cost / storeAdCost : null,
       ...flags(metrics),
     };
   });

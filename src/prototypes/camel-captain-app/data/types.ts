@@ -140,8 +140,11 @@ export interface ItemRow extends Metrics {
   name: string;
   thumb: string;
   adTypes: AdType[];
+  productGmv: number;
   storeGmv: number;
+  storeAdCost: number;
   adRatio: number | null;
+  costRatio: number | null;
   zeroConv: boolean;
   lowRoas: boolean;
 }
@@ -153,6 +156,10 @@ export interface PlanRow extends Metrics {
   adType: AdType;
   planName: string;
   groupName: string;
+  storeGmv: number;
+  storeAdCost: number;
+  adRatio: number | null;
+  costRatio: number | null;
   zeroConv: boolean;
   lowRoas: boolean;
 }

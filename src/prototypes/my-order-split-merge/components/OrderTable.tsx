@@ -17,13 +17,17 @@ import {
   PackageSearch,
   Pencil,
   Printer,
+  RefreshCw,
   RotateCw,
   Route,
+  Send,
+  PackageCheck,
   Trash2,
   Truck,
+  Undo2,
 } from 'lucide-react';
 import type { OrderBlock, OrderRowRef, Product } from '../data/orders';
-import { cny, money, summarizePurchase, sumQty } from '../data/orders';
+import { cny, isMergedOrder, money, summarizePurchase, sumQty } from '../data/orders';
 import { Copyable, copyText, Flag as CountryFlag } from './ui';
 
 export const MARK_TAGS = ['加急', '重要', '待跟进', '已备注'];
@@ -58,13 +62,24 @@ interface RowProps {
   onCancelSplit: (row: OrderRowRef) => void;
   onViewOrder: (row: OrderRowRef) => void;
   onOpenOrigin: (row: OrderRowRef) => void;
+  onOpenPackage: (packageNo: string) => void;
   onCopy: (value: string) => void;
   onVoid: (row: OrderRowRef) => void;
   onDelete: (row: OrderRowRef) => void;
   onRouteAudit: (row: OrderRowRef) => void;
-  onEditChannel: (row: OrderRowRef) => void;
   onToggleMark: (row: OrderRowRef, tag: string) => void;
   onViewPurchase: (orderId: number, productIndex: number) => void;
+  onApplyWaybill: (row: OrderRowRef) => void;
+  onSpecifyWaybill: (row: OrderRowRef) => void;
+  onDaifaPurchase: (row: OrderRowRef) => void;
+  onMarkCompleted: (row: OrderRowRef) => void;
+  onSubmitToPlatform: (row: OrderRowRef) => void;
+  onApplyMoney: (row: OrderRowRef) => void;
+  onSyncMoney: (row: OrderRowRef) => void;
+  onBackOrder: (row: OrderRowRef) => void;
+  onPrintOrder: (row: OrderRowRef) => void;
+  onReissue: (row: OrderRowRef) => void;
+  onOutbound: (row: OrderRowRef) => void;
 }
 
 function SourceButton({ product }: { product: Product }) {
@@ -130,6 +145,15 @@ function SourceButton({ product }: { product: Product }) {
     setOpen((v) => !v);
   };
 
+  if (sources.length === 0) {
+    return (
+      <span className="prod-source prod-source--empty" title="暂无货源">
+        <PackageSearch size={13} />
+        <span>暂无货源</span>
+      </span>
+    );
+  }
+
   return (
     <>
       <button ref={buttonRef} type="button" className="prod-source" onClick={handleClick}>
@@ -192,21 +216,32 @@ function OrderRowItem({
   onCancelSplit,
   onViewOrder,
   onOpenOrigin,
+  onOpenPackage,
   onCopy,
   onVoid,
   onDelete,
   onRouteAudit,
-  onEditChannel,
   onToggleMark,
   onViewPurchase,
+  onApplyWaybill,
+  onSpecifyWaybill,
+  onDaifaPurchase,
+  onMarkCompleted,
+  onSubmitToPlatform,
+  onApplyMoney,
+  onSyncMoney,
+  onBackOrder,
+  onPrintOrder,
+  onReissue,
+  onOutbound,
 }: RowProps) {
-  const [menu, setMenu] = useState<null | 'mark' | 'route'>(null);
+  const [menu, setMenu] = useState<null | 'mark' | 'waybill' | 'back'>(null);
   const [refundTip, setRefundTip] = useState<{ top: number; left: number } | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const order = row.order;
   const isChild = row.kind === 'split-child';
   const isOrig = row.kind === 'split-original';
-  const isMerged = row.kind === 'merge-main' || row.kind === 'merge-member';
+  const isMerged = isMergedOrder(order);
   const products = showAllProducts ? order.products : order.products.slice(0, 1);
   const hasMulti = order.products.length > 1;
   const hasOnline = order.warnings.onlineStatus === '已上网' || order.logistics.deliveryNos.length > 0;
@@ -228,10 +263,32 @@ function OrderRowItem({
     (order.statusKey === 'warehouse' && order.times.outbound === '-');
   const showSplit =
     row.kind === 'normal' &&
+    !isMerged &&
     canSplitStatus &&
     !order.logistics.trackSubmitted &&
     sumQty(order.products) >= 2;
   const showCancelSplit = isOrig;
+  const status = order.statusKey;
+  const isUnpaid = order.tags.includes('等待买家付款');
+  const hasDelivery = order.logistics.deliveryNos.some(Boolean);
+  const showRouteAudit = !isOrig && status === 'new' && order.times.audit === '-' && !isUnpaid;
+  const showApplyTrackNo = !isOrig && ['picking', 'warehouse', 'shipping'].includes(status);
+  const showDaifaPurchase = !isChild && ['picking', 'warehouse', 'shipping', 'completed'].includes(status);
+  const showMarkCompleted = status === 'shipping' && !isChild;
+  const showSubmitToPlatform = !isOrig && ['picking', 'warehouse', 'shipping'].includes(status);
+  const showApplyMoney = status === 'completed' && !isChild && !order.applyRequested;
+  const showSyncMoney = status === 'completed' && !isChild;
+  const showBackOrder =
+    !isChild &&
+    (status === 'warehouse' ||
+      status === 'shipping' ||
+      status === 'completed' ||
+      (status === 'new' && isUnpaid));
+  const showPrintOrder =
+    !isOrig && ['picking', 'warehouse', 'shipping', 'completed'].includes(status) && hasDelivery;
+  const showReissue = !isChild && ['picking', 'warehouse', 'shipping', 'completed'].includes(status);
+  const showVoid = !isChild && status !== 'void';
+  const showOutbound = status === 'picking' || status === 'warehouse';
 
   let logisticLine1 = order.logistics.provider || '-';
   let logisticLine2 = order.logistics.deliveryNos[0] || '-';
@@ -239,8 +296,8 @@ function OrderRowItem({
     logisticLine1 = '按子包裹查看物流';
     logisticLine2 = '-';
   } else if (isMerged) {
-    logisticLine1 = '随合包发货';
-    logisticLine2 = '-';
+    logisticLine1 = order.logistics.provider || '-';
+    logisticLine2 = order.logistics.deliveryNos[0] || '待统一申请';
   }
 
   const salesLabel = isOrig ? '原单销售额' : isChild ? '商品小计' : '销售额';
@@ -305,6 +362,37 @@ function OrderRowItem({
             <span className="dh-badge">DH</span>
             <span className="o-store-name">{order.storeName}</span>
           </div>
+          {isMerged ? (
+            <div className="o-origin-row">
+              <button
+                type="button"
+                className="o-origin-link o-origin-link--merge"
+                title="查看包裹信息"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onOpenPackage(order.packageNo || '');
+                }}
+              >
+                <span className="o-origin-badge o-origin-badge--merge">已合包</span>
+                <span className="o-origin-text">包裹号 {order.packageNo}</span>
+                <ChevronDown size={12} className="o-origin-caret" />
+              </button>
+              <button
+                type="button"
+                className="o-origin-copy"
+                title="复制包裹号"
+                aria-label="复制包裹号"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  void copyText(order.packageNo || '').then((ok) => {
+                    if (ok) onCopy(order.packageNo || '');
+                  });
+                }}
+              >
+                <Copy size={11} />
+              </button>
+            </div>
+          ) : null}
           {isChild ? (
             <div className="o-origin-row">
               <button
@@ -524,40 +612,72 @@ function OrderRowItem({
 
       {expanded ? (
         <div className="row-action-bar" ref={barRef}>
-          <div className="o-menu-wrap">
+          {showRouteAudit ? (
+            <button
+              type="button"
+              className="row-action row-action--route"
+              onClick={(event) => {
+                event.stopPropagation();
+                onRouteAudit(row);
+              }}
+            >
+              <Route size={14} />
+              <span>线路审核</span>
+            </button>
+          ) : null}
+          {showApplyTrackNo ? (
+            <div className="o-menu-wrap o-waybill-wrap">
+              <button
+                type="button"
+                className="row-action row-action--split-main"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onApplyWaybill(row);
+                }}
+              >
+                <FileText size={14} />
+                <span>申请运单号</span>
+              </button>
+              <button
+                type="button"
+                className="row-action row-action--split-caret"
+                aria-label="更多申请运单号操作"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setMenu(menu === 'waybill' ? null : 'waybill');
+                }}
+              >
+                <ChevronDown size={13} className="row-action-caret" />
+              </button>
+              {menu === 'waybill' ? (
+                <div className="row-menu" onClick={(event) => event.stopPropagation()}>
+                  <button
+                    type="button"
+                    className="row-menu-item"
+                    onClick={() => {
+                      setMenu(null);
+                      onSpecifyWaybill(row);
+                    }}
+                  >
+                    指定运单号
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+          {showDaifaPurchase ? (
             <button
               type="button"
               className="row-action"
               onClick={(event) => {
                 event.stopPropagation();
-                setMenu(menu === 'route' ? null : 'route');
+                onDaifaPurchase(row);
               }}
             >
-              <Route size={14} />
-              <span>线路审核</span>
-              <ChevronDown size={13} className="row-action-caret" />
+              <Package size={14} />
+              <span>代发采购</span>
             </button>
-            {menu === 'route' ? (
-              <div className="row-menu" onClick={(event) => event.stopPropagation()}>
-                <button
-                  type="button"
-                  className="row-menu-item"
-                  onClick={() => {
-                    setMenu(null);
-                    onRouteAudit(row);
-                  }}
-                >
-                  线路审核
-                </button>
-                <button
-                  type="button"
-                  className="row-menu-item"
-                >
-                  修改物流渠道
-                </button>
-              </div>
-            ) : null}
-          </div>
+          ) : null}
           <button
             type="button"
             className="row-action"
@@ -573,6 +693,10 @@ function OrderRowItem({
             <button
               type="button"
               className="row-action"
+              onClick={(event) => {
+                event.stopPropagation();
+                setMenu(menu === 'mark' ? null : 'mark');
+              }}
             >
               <Flag size={14} />
               <span>标记</span>
@@ -586,6 +710,10 @@ function OrderRowItem({
                       type="button"
                       key={tag}
                       className="row-menu-item row-menu-item--mark"
+                      onClick={() => {
+                        setMenu(null);
+                        onToggleMark(row, tag);
+                      }}
                     >
                       <span>{tag}</span>
                       {active ? <Check size={13} className="row-menu-check" /> : null}
@@ -621,18 +749,147 @@ function OrderRowItem({
               <span>取消拆包</span>
             </button>
           ) : null}
-          {order.statusKey !== 'void' ? (
+          {showMarkCompleted ? (
             <button
               type="button"
               className="row-action"
+              onClick={(event) => {
+                event.stopPropagation();
+                onMarkCompleted(row);
+              }}
+            >
+              <Check size={14} />
+              <span>标记已妥投</span>
+            </button>
+          ) : null}
+          {showSubmitToPlatform ? (
+            <button
+              type="button"
+              className="row-action"
+              onClick={(event) => {
+                event.stopPropagation();
+                onSubmitToPlatform(row);
+              }}
+            >
+              <Send size={14} />
+              <span>提交到平台</span>
+            </button>
+          ) : null}
+          {showApplyMoney ? (
+            <button
+              type="button"
+              className="row-action"
+              onClick={(event) => {
+                event.stopPropagation();
+                onApplyMoney(row);
+              }}
+            >
+              <FileText size={14} />
+              <span>请款</span>
+            </button>
+          ) : null}
+          {showSyncMoney ? (
+            <button
+              type="button"
+              className="row-action"
+              onClick={(event) => {
+                event.stopPropagation();
+                onSyncMoney(row);
+              }}
+            >
+              <RotateCw size={14} />
+              <span>同步请款状态</span>
+            </button>
+          ) : null}
+          {showBackOrder ? (
+            <div className="o-menu-wrap">
+              <button
+                type="button"
+                className="row-action"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setMenu(menu === 'back' ? null : 'back');
+                }}
+              >
+                <Undo2 size={14} />
+                <span>退回</span>
+                <ChevronDown size={13} className="row-action-caret" />
+              </button>
+              {menu === 'back' ? (
+                <div className="row-menu" onClick={(event) => event.stopPropagation()}>
+                  <button
+                    type="button"
+                    className="row-menu-item"
+                    onClick={() => {
+                      setMenu(null);
+                      onBackOrder(row);
+                    }}
+                  >
+                    退回上一级
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+          {showPrintOrder ? (
+            <button
+              type="button"
+              className="row-action"
+              onClick={(event) => {
+                event.stopPropagation();
+                onPrintOrder(row);
+              }}
+            >
+              <Printer size={14} />
+              <span>打印</span>
+            </button>
+          ) : null}
+          {showReissue ? (
+            <button
+              type="button"
+              className="row-action"
+              onClick={(event) => {
+                event.stopPropagation();
+                onReissue(row);
+              }}
+            >
+              <RefreshCw size={14} />
+              <span>补发</span>
+            </button>
+          ) : null}
+          {showVoid ? (
+            <button
+              type="button"
+              className="row-action"
+              onClick={(event) => {
+                event.stopPropagation();
+                onVoid(row);
+              }}
             >
               <CircleSlash size={14} />
               <span>作废</span>
             </button>
           ) : null}
+          {showOutbound ? (
+            <button
+              type="button"
+              className="row-action"
+              onClick={(event) => {
+                event.stopPropagation();
+                onOutbound(row);
+              }}
+            >
+              <PackageCheck size={14} />
+              <span>一键出库</span>
+            </button>
+          ) : null}
           <button
             type="button"
             className="row-action row-action--delete"
+            onClick={(event) => {
+              event.stopPropagation();
+              onDelete(row);
+            }}
           >
             <Trash2 size={14} />
             <span>删除</span>
@@ -664,13 +921,24 @@ export function OrderTable({
   onCancelSplit,
   onViewOrder,
   onOpenOrigin,
+  onOpenPackage,
   onCopy,
   onVoid,
   onDelete,
   onRouteAudit,
-  onEditChannel,
   onToggleMark,
   onViewPurchase,
+  onApplyWaybill,
+  onSpecifyWaybill,
+  onDaifaPurchase,
+  onMarkCompleted,
+  onSubmitToPlatform,
+  onApplyMoney,
+  onSyncMoney,
+  onBackOrder,
+  onPrintOrder,
+  onReissue,
+  onOutbound,
   showPurchaseWarning,
   showShipWarning,
   autoCollapseProducts,
@@ -687,13 +955,24 @@ export function OrderTable({
   onCancelSplit: (row: OrderRowRef) => void;
   onViewOrder: (row: OrderRowRef) => void;
   onOpenOrigin: (row: OrderRowRef) => void;
+  onOpenPackage: (packageNo: string) => void;
   onCopy: (value: string) => void;
   onVoid: (row: OrderRowRef) => void;
   onDelete: (row: OrderRowRef) => void;
   onRouteAudit: (row: OrderRowRef) => void;
-  onEditChannel: (row: OrderRowRef) => void;
   onToggleMark: (row: OrderRowRef, tag: string) => void;
   onViewPurchase: (orderId: number, productIndex: number) => void;
+  onApplyWaybill: (row: OrderRowRef) => void;
+  onSpecifyWaybill: (row: OrderRowRef) => void;
+  onDaifaPurchase: (row: OrderRowRef) => void;
+  onMarkCompleted: (row: OrderRowRef) => void;
+  onSubmitToPlatform: (row: OrderRowRef) => void;
+  onApplyMoney: (row: OrderRowRef) => void;
+  onSyncMoney: (row: OrderRowRef) => void;
+  onBackOrder: (row: OrderRowRef) => void;
+  onPrintOrder: (row: OrderRowRef) => void;
+  onReissue: (row: OrderRowRef) => void;
+  onOutbound: (row: OrderRowRef) => void;
   showPurchaseWarning: boolean;
   showShipWarning: boolean;
   autoCollapseProducts: boolean;
@@ -733,45 +1012,25 @@ export function OrderTable({
           ) : null}
           {blocks.map((block) => {
             const main = block.main;
-            const piecesMerged =
-              sumQty(main.products) +
-              (main.mergedOrders || []).reduce((acc, member) => acc + sumQty(member.products), 0);
             const piecesSplit = (main.childOrders || []).reduce((acc, child) => acc + sumQty(child.products), 0);
             return (
               <div className={`order-block order-block--${block.type}`} key={block.id}>
-                {block.type === 'merged' || block.type === 'split' ? (
+                {block.type === 'split' ? (
                   <div className="group-head">
-                    <span className={`group-tag group-tag--${block.type}`}>
-                      {block.type === 'merged' ? '已合包' : '已拆包'}
+                    <span className="group-tag group-tag--split">已拆包</span>
+                    <span className="group-info">
+                      原订单号 <b>{main.platOrderNo}</b>
                     </span>
-                    {block.type === 'merged' ? (
-                      <span className="group-info">
-                        发货单号{' '}
-                        <b>
-                          <Copyable value={main.packageNo || ''} onCopied={onCopy}>
-                            {main.packageNo || '-'}
-                          </Copyable>
-                        </b>
-                      </span>
-                    ) : (
-                      <span className="group-info">
-                        原订单号 <b>{main.platOrderNo}</b>
-                      </span>
-                    )}
                     <span className="group-divider" />
                     <span className="group-count">
-                      {block.type === 'merged'
-                        ? `${1 + (main.mergedOrders?.length || 0)} 个订单 - 1 个发货单 - ${piecesMerged} 件商品`
-                        : `1 个原订单 - ${main.childOrders?.length || 0} 个子运单 - ${piecesSplit} 件商品`}
+                      {`1 个原订单 - ${main.childOrders?.length || 0} 个子运单 - ${piecesSplit} 件商品`}
                     </span>
                   </div>
                 ) : null}
                 <div className="order-block-rows">
                   {block.rows.map((row) => {
                     const key = row.key;
-                    const defaultShow = autoCollapseProducts
-                      ? row.kind === 'merge-main' && row.order.products.length > 1
-                      : row.order.products.length > 1;
+                    const defaultShow = !autoCollapseProducts && row.order.products.length > 1;
                     const showAll = expandedProducts[key] ?? defaultShow;
                     return (
                       <OrderRowItem
@@ -789,13 +1048,24 @@ export function OrderTable({
                         onCancelSplit={onCancelSplit}
                         onViewOrder={onViewOrder}
                         onOpenOrigin={onOpenOrigin}
+                        onOpenPackage={onOpenPackage}
                         onCopy={onCopy}
                         onVoid={onVoid}
                         onDelete={onDelete}
                         onRouteAudit={onRouteAudit}
-                        onEditChannel={onEditChannel}
                         onToggleMark={onToggleMark}
                         onViewPurchase={onViewPurchase}
+                        onApplyWaybill={onApplyWaybill}
+                        onSpecifyWaybill={onSpecifyWaybill}
+                        onDaifaPurchase={onDaifaPurchase}
+                        onMarkCompleted={onMarkCompleted}
+                        onSubmitToPlatform={onSubmitToPlatform}
+                        onApplyMoney={onApplyMoney}
+                        onSyncMoney={onSyncMoney}
+                        onBackOrder={onBackOrder}
+                        onPrintOrder={onPrintOrder}
+                        onReissue={onReissue}
+                        onOutbound={onOutbound}
                       />
                     );
                   })}
