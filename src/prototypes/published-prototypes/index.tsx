@@ -18,6 +18,27 @@ type SortDir = 'asc' | 'desc';
 
 const PUBLISHED_PROTOTYPES: PublishedPrototype[] = [
   {
+    name: '采购模块 V2.0',
+    id: 'purchase-order-tracking-copy',
+    createdAt: '2026-12-26T13:04:04.723Z',
+    updatedAt: '2026-12-26T13:04:04.723Z',
+    url: 'https://licanrong0227.github.io/camel-captain/purchase-order-tracking-copy/',
+  },
+  {
+    name: '我的订单 V2.0',
+    id: 'my-order-split-merge-copy',
+    createdAt: '2026-12-26T13:03:38.752Z',
+    updatedAt: '2026-12-26T13:03:38.752Z',
+    url: 'https://licanrong0227.github.io/camel-captain/my-order-split-merge-copy/',
+  },
+  {
+    name: '供应商系统 V2.0',
+    id: 'supplier-end-copy',
+    createdAt: '2026-12-26T13:03:09.917Z',
+    updatedAt: '2026-12-26T13:03:09.917Z',
+    url: 'https://licanrong0227.github.io/camel-captain/supplier-end-copy/',
+  },
+  {
     name: '超级导出弹窗',
     id: 'super-export-dialog',
     createdAt: '2026-12-24T13:01:22.918Z',
@@ -60,14 +81,14 @@ const PUBLISHED_PROTOTYPES: PublishedPrototype[] = [
     url: 'https://licanrong0227.github.io/camel-captain/template-image-editor/',
   },
   {
-    name: '供应商系统',
+    name: '供应商系统 V1.0',
     id: 'supplier-end',
     createdAt: '2026-12-22T13:04:50.677Z',
-    updatedAt: '2026-12-25T13:03:25.915Z',
+    updatedAt: '2026-12-26T13:02:43.455Z',
     url: 'https://licanrong0227.github.io/camel-captain/supplier-end/',
   },
   {
-    name: '采购单跟踪',
+    name: '采购模块 V1.0',
     id: 'purchase-order-tracking',
     createdAt: '2026-12-22T13:04:22.513Z',
     updatedAt: '2026-12-25T13:03:01.186Z',
@@ -88,10 +109,10 @@ const PUBLISHED_PROTOTYPES: PublishedPrototype[] = [
     url: 'https://licanrong0227.github.io/camel-captain/animejs-demo/',
   },
   {
-    name: '我的订单 · 拆单合单',
+    name: '我的订单 V1.0',
     id: 'my-order-split-merge',
     createdAt: '2026-12-19T10:11:03.742Z',
-    updatedAt: '2026-12-25T13:03:52.120Z',
+    updatedAt: '2026-12-26T09:20:00.795Z',
     url: 'https://licanrong0227.github.io/camel-captain/my-order-split-merge/',
   },
   {
@@ -105,7 +126,7 @@ const PUBLISHED_PROTOTYPES: PublishedPrototype[] = [
     name: 'AI铺货',
     id: 'ai-distribution',
     createdAt: '2026-12-10T10:26:04.208Z',
-    updatedAt: '2026-12-23T11:46:40.895Z',
+    updatedAt: '2026-12-26T09:14:35.219Z',
     url: 'https://licanrong0227.github.io/camel-captain/ai-distribution/',
   },
   {
@@ -126,14 +147,14 @@ const PUBLISHED_PROTOTYPES: PublishedPrototype[] = [
     name: '骆驼队长 App（移动端）',
     id: 'camel-captain-app',
     createdAt: '2026-11-17T10:27:18.292Z',
-    updatedAt: '2026-12-25T13:02:11.303Z',
+    updatedAt: '2026-12-26T06:06:26.521Z',
     url: 'https://licanrong0227.github.io/camel-captain/camel-captain-app/',
   },
   {
     name: '首页驾驶舱（店铺 + 广告）',
     id: 'home-dashboard',
     createdAt: '2026-11-06T08:00:21.222Z',
-    updatedAt: '2026-12-25T13:02:34.992Z',
+    updatedAt: '2026-12-26T06:06:05.235Z',
     url: 'https://licanrong0227.github.io/camel-captain/home-dashboard/',
   },
   {
@@ -217,7 +238,7 @@ const PUBLISHED_PROTOTYPES: PublishedPrototype[] = [
     name: '自动铺货 - 租户与商品池',
     id: 'auto-distribution-admin',
     createdAt: '2026-12-09T03:11:37.172Z',
-    updatedAt: '2026-12-25T05:58:27.330Z',
+    updatedAt: '2026-12-26T13:02:17.319Z',
     url: 'https://licanrong0227.github.io/camel-captain/auto-distribution-admin/',
   },
   {
