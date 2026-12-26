@@ -830,6 +830,56 @@ export function createInitialOrders(): Order[] {
     mergeStatus: 2,
   };
 
+  const mergedSubmittedA: Order = {
+    id: 80119,
+    platOrderNo: '323800624001',
+    tags: ['已支付', '等待发货'],
+    statusKey: 'warehouse',
+    storeId: 2,
+    storeName: '日常精选',
+    products: [pTote(1)],
+    buyer: LENA,
+    times: times({
+      create: '2026-12-24 09:10:00',
+      pay: '2026-12-24 09:12:00',
+      audit: '2026-12-24 10:05:00',
+      purchase: '2026-12-24 11:40:00',
+      tracking: '2026-12-24 15:20:00',
+      deadline: '2027-01-07 09:12:00',
+    }),
+    warnings: { purchase: '-', ship: '发货剩余12天', onlineStatus: '-', trackUpdate: '-' },
+    logistics: { provider: DEFAULT_PROVIDER, deliveryNos: ['LP425834399CN'], trackSubmitted: true },
+    salesUsd: 32.0,
+    incomeUsd: 26.24,
+    packageNo: '261224P8T5K',
+    mergeStatus: 2,
+  };
+
+  const mergedSubmittedB: Order = {
+    id: 80120,
+    platOrderNo: '323800624002',
+    tags: ['已支付', '等待发货'],
+    statusKey: 'warehouse',
+    storeId: 2,
+    storeName: '日常精选',
+    products: [pChain(1)],
+    buyer: LENA,
+    times: times({
+      create: '2026-12-24 09:20:00',
+      pay: '2026-12-24 09:22:00',
+      audit: '2026-12-24 10:08:00',
+      purchase: '2026-12-24 11:42:00',
+      tracking: '2026-12-24 15:20:00',
+      deadline: '2027-01-07 09:22:00',
+    }),
+    warnings: { purchase: '-', ship: '发货剩余12天', onlineStatus: '-', trackUpdate: '-' },
+    logistics: { provider: DEFAULT_PROVIDER, deliveryNos: ['LP425834399CN'], trackSubmitted: true },
+    salesUsd: 24.0,
+    incomeUsd: 19.62,
+    packageNo: '261224P8T5K',
+    mergeStatus: 2,
+  };
+
   return [
     {
       id: 80111,
@@ -860,6 +910,8 @@ export function createInitialOrders(): Order[] {
     },
     mergedNewA,
     mergedNewB,
+    mergedSubmittedA,
+    mergedSubmittedB,
     {
       id: 80112,
       platOrderNo: '323800622135',
@@ -989,9 +1041,28 @@ export function createInitialOrders(): Order[] {
         deadline: '2026-11-20 10:13:00',
       }),
       warnings: { purchase: '-', ship: '发货剩余2天6时', onlineStatus: '-', trackUpdate: '-' },
-      logistics: { provider: DEFAULT_PROVIDER, deliveryNos: [] },
+      logistics: { provider: 'DHL eCommerce Packet Plus', deliveryNos: [] },
       salesUsd: 24.0,
       incomeUsd: 19.62,
+    },
+    {
+      id: 80118,
+      platOrderNo: '323800621503',
+      tags: ['已支付', '等待发货'],
+      statusKey: 'new',
+      storeId: 2,
+      storeName: '日常精选',
+      products: [pTote(1)],
+      buyer: CAMILLE,
+      times: times({
+        create: '2026-11-16 00:12:00',
+        pay: '2026-11-16 00:15:00',
+        deadline: '2026-11-20 10:15:00',
+      }),
+      warnings: { purchase: '-', ship: '发货剩余2天6时', onlineStatus: '-', trackUpdate: '-' },
+      logistics: { provider: '', deliveryNos: [] },
+      salesUsd: 32.0,
+      incomeUsd: 26.24,
     },
     {
       id: 80106,
@@ -1189,9 +1260,6 @@ export function validateMergePackageRows(rows: OrderRowRef[]): string | null {
   }
   if (rows.some((r) => r.order.logistics.trackSubmitted)) {
     return '所选订单中存在已提交到平台的运单号，无法合包';
-  }
-  if (rows.some((r) => r.order.logistics.provider !== first.logistics.provider)) {
-    return '所选订单物流渠道不一致，请先修改为同一物流渠道后再合包';
   }
   return null;
 }

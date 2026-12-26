@@ -888,9 +888,6 @@ export const seedState: DistState = {
             autoDeleteImages: false,
             autoDeleteSizeImages: false,
         },
-        price: {
-            enabled: true,
-        },
         image: {
             promo: {
                 enabled: true,

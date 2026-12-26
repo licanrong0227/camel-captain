@@ -1,0 +1,37 @@
+{
+  "documentVersion": 1,
+  "format": "axhub-annotation-source",
+  "data": {
+    "version": 2,
+    "prototypeName": "supplier-end",
+    "pageId": "supplier-end",
+    "nodes": [
+      {
+        "id": "supply-price-fields",
+        "index": 1,
+        "title": "单价/总价与商户端字段独立",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"supply-price-fields\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=supply-price-fields",
+          "path": []
+        },
+        "hasMarkdown": true,
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1798164000000,
+        "updatedAt": 1798186590743,
+        "annotationText": ""
+      }
+    ],
+    "updatedAt": 1798186590743
+  },
+  "markdownMap": {
+    "supply-price-fields": "商品单价和总价的字段与商户的字段是独立的，商户未维护过的数据，供应商修改会同步更新，商户维护过之后，两边各自维护。"
+  },
+  "assetMap": {},
+  "directory": {
+    "nodes": []
+  }
+}

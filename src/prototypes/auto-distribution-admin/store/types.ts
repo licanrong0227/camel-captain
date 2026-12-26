@@ -157,9 +157,6 @@ export interface FissionConfig {
         autoDeleteImages: boolean;
         autoDeleteSizeImages: boolean;
     };
-    price: {
-        enabled: boolean;
-    };
     image: {
         promo: {
             enabled: boolean;

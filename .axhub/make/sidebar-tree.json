@@ -1,24 +1,63 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-24T06:11:41.184Z",
+  "updatedAt": "2026-12-26T07:55:19.295Z",
   "prototypes": [
     {
-      "id": "item:prototypes:my-order-split-merge",
-      "kind": "item",
-      "title": "我的订单",
-      "itemKey": "prototypes/my-order-split-merge"
+      "id": "folder-1798271686843-q7buml",
+      "kind": "folder",
+      "title": "供应商板块",
+      "children": [
+        {
+          "id": "item:prototypes:supplier-end",
+          "kind": "item",
+          "title": "供应商系统 V1.0",
+          "itemKey": "prototypes/supplier-end"
+        },
+        {
+          "id": "item:prototypes:supplier-end-copy",
+          "kind": "item",
+          "title": "供应商系统 V2.0",
+          "itemKey": "prototypes/supplier-end-copy"
+        }
+      ]
     },
     {
-      "id": "item:prototypes:purchase-order-tracking",
-      "kind": "item",
+      "id": "folder-1798271556081-9ew1bt",
+      "kind": "folder",
+      "title": "订单板块",
+      "children": [
+        {
+          "id": "item:prototypes:my-order-split-merge",
+          "kind": "item",
+          "title": "我的订单 V1.0",
+          "itemKey": "prototypes/my-order-split-merge"
+        },
+        {
+          "id": "item:prototypes:my-order-split-merge-copy",
+          "kind": "item",
+          "title": "我的订单 V2.0",
+          "itemKey": "prototypes/my-order-split-merge-copy"
+        }
+      ]
+    },
+    {
+      "id": "folder-1798256375998-baflsm",
+      "kind": "folder",
       "title": "采购模块",
-      "itemKey": "prototypes/purchase-order-tracking"
-    },
-    {
-      "id": "item:prototypes:supplier-end",
-      "kind": "item",
-      "title": "供应商系统",
-      "itemKey": "prototypes/supplier-end"
+      "children": [
+        {
+          "id": "item:prototypes:purchase-order-tracking",
+          "kind": "item",
+          "title": "采购模块 V1.0",
+          "itemKey": "prototypes/purchase-order-tracking"
+        },
+        {
+          "id": "item:prototypes:purchase-order-tracking-copy",
+          "kind": "item",
+          "title": "采购模块 V2.0",
+          "itemKey": "prototypes/purchase-order-tracking-copy"
+        }
+      ]
     },
     {
       "id": "folder-1791797225251-v7bq5e",

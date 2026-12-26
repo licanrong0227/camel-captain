@@ -60,7 +60,6 @@ function RuleSummary({ config }: { config: FissionConfig }) {
                 ? `${config.shortDesc.source === 'ai' ? 'AI生成短描' : '生成通用短描'} · ${config.shortDesc.count} 个 · ${config.shortDesc.mode === 'replace' ? '替换原短描' : '追加短描'}`
                 : '未开启',
         },
-        { label: '价格裂变', value: config.price.enabled ? '按公式生成裂变价格' : '未开启' },
         {
             label: '详情描述裂变',
             value: (
@@ -247,14 +246,6 @@ function RuleEditor({
                     ) : (
                         <span className="ada-fission-rule-hint">未开启</span>
                     )}
-                </div>
-            </div>
-
-            <div className="ada-fission-rule-row is-edit">
-                <span className="ada-fission-rule-name">价格裂变</span>
-                <div className="ada-fission-rule-control">
-                    <Switch checked onChange={() => {}} disabled />
-                    <span className="ada-fission-rule-hint">按公式生成裂变价格</span>
                 </div>
             </div>
 

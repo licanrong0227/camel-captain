@@ -253,11 +253,15 @@ export function RouteAuditDialog({
 export function ChannelDialog({
   open,
   current,
+  hasMerged = false,
+  hasIndependent = false,
   onClose,
   onApply,
 }: {
   open: boolean;
   current: string;
+  hasMerged?: boolean;
+  hasIndependent?: boolean;
   onClose: () => void;
   onApply: (provider: string) => void;
 }) {
@@ -282,7 +286,20 @@ export function ChannelDialog({
           </button>
         </div>
         <div className="mo-dialog-body">
-          <div className="small-dialog-tip">请选择该订单使用的物流渠道：</div>
+          {hasMerged ? (
+            <div className="waybill-merge-notice">
+              <div className="waybill-merge-title">
+                <WarningFilled size={15} />
+                <span>合包提醒</span>
+              </div>
+              <div>
+                {hasIndependent
+                  ? '所选订单包含独立订单和已合包订单，修改物流渠道后，独立订单仅修改所选订单，每个包裹内全部订单（含未勾选的同包裹订单）将同步修改为该物流渠道。'
+                  : '所选订单包含已合包订单，修改物流渠道后，每个包裹内全部订单（含未勾选的同包裹订单）将同步修改为该物流渠道。'}
+              </div>
+            </div>
+          ) : null}
+          <div className="small-dialog-tip">请选择修改后的物流渠道：</div>
           <div className="channel-options">
             {CHANNEL_OPTIONS.map((item) => (
               <button
@@ -336,7 +353,8 @@ export function ApplyWaybillDialog({
 
   if (!open) return null;
   const packageCount = members.length;
-  const reuse = !!existing && choice === 'reuse';
+  const allowExisting = packageCount <= 1 && !!existing;
+  const reuse = allowExisting && choice === 'reuse';
 
   return (
     <div className="mo-overlay mo-overlay--confirm" onMouseDown={onClose}>
@@ -360,7 +378,7 @@ export function ApplyWaybillDialog({
               </div>
               <div>
                 {existing
-                  ? `该订单已与另外 ${packageCount - 1} 个订单合包，包裹内全部 ${packageCount} 个订单将共用同一个运单号。`
+                  ? `该订单已与另外 ${packageCount - 1} 个订单合包，申请后包裹内全部 ${packageCount} 个订单将重新分配并共用新的运单号。`
                   : `该订单已与另外 ${packageCount - 1} 个订单合包，申请后包裹内全部 ${packageCount} 个订单将共用同一个运单号。`}
               </div>
               <div className="waybill-merge-orders">
@@ -379,7 +397,7 @@ export function ApplyWaybillDialog({
               </div>
             </div>
           ) : null}
-          {existing ? (
+          {allowExisting ? (
             <>
               <div className="waybill-confirm-tip">
                 该订单已申请过运单号（{existing}），请选择处理方式：
@@ -391,9 +409,7 @@ export function ApplyWaybillDialog({
                   onClick={() => setChoice('reuse')}
                 >
                   <span className="merge-radio-dot" />
-                  <span className="waybill-apply-option-label">
-                    {packageCount > 1 ? '直接共用该运单号' : '直接使用该运单号'}
-                  </span>
+                  <span className="waybill-apply-option-label">直接使用该运单号</span>
                   <span className="waybill-apply-option-sub">{existing}</span>
                 </button>
                 <button
@@ -408,9 +424,7 @@ export function ApplyWaybillDialog({
               </div>
             </>
           ) : (
-            <div className="waybill-confirm-tip">
-              确定申请运单号吗？申请后将提交至敦煌，为订单分配运单号。
-            </div>
+            <div className="waybill-confirm-tip">确定申请运单号吗？</div>
           )}
         </div>
         <div className="mo-confirm-foot">
@@ -420,9 +434,9 @@ export function ApplyWaybillDialog({
           <button
             type="button"
             className="mo-btn mo-btn--primary"
-            onClick={() => onConfirm(existing ? choice : 'reapply')}
+            onClick={() => onConfirm(allowExisting ? choice : 'reapply')}
           >
-            {reuse ? (packageCount > 1 ? '确认共用' : '确认使用') : '确认申请'}
+            {reuse ? '确认使用' : '确认申请'}
           </button>
         </div>
       </div>
@@ -982,12 +996,6 @@ export interface UnmergePackageInfo {
   deliveryNo: string;
 }
 
-function mergedOrderNo(order: Order): string {
-  const date = order.times.create.slice(0, 10).replace(/-/g, '');
-  const digits = /^\d{8}$/.test(date) ? date : '00000000';
-  return `${digits}${String(order.id).padStart(10, '0')}`;
-}
-
 export function UnmergeDialog({
   open,
   packages,
@@ -1065,7 +1073,6 @@ export function UnmergeDialog({
                     >
                       <span className="merge-radio-dot" />
                       <span>{member.platOrderNo}</span>
-                      <span className="unmerge-order-sub">{mergedOrderNo(member)}</span>
                     </button>
                   );
                 })}

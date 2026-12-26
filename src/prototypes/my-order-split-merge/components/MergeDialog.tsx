@@ -7,6 +7,7 @@ import type { ToastType } from './ui';
 export interface MergeTrackChoice {
   deliveryNo?: string;
   reapplyTrackNo?: boolean;
+  provider?: string;
 }
 
 export function MergeDialog({
@@ -24,6 +25,7 @@ export function MergeDialog({
 }) {
   const [checkedIds, setCheckedIds] = useState<Set<number>>(new Set());
   const [selectedTrackNo, setSelectedTrackNo] = useState<string>('__reapply__');
+  const [selectedChannel, setSelectedChannel] = useState<string>('');
 
   const idsKey = orders.map((o) => o.id).join(',');
   const trackOptions = useMemo(() => {
@@ -39,9 +41,17 @@ export function MergeDialog({
     if (!open) return;
     setCheckedIds(new Set(orders.map((o) => o.id)));
     setSelectedTrackNo(trackOptions[0] || '__reapply__');
+    setSelectedChannel('');
   }, [open, idsKey]);
 
   if (!open) return null;
+
+  const checkedOrders = orders.filter((o) => checkedIds.has(o.id));
+  const channelOptions = Array.from(
+    new Set(checkedOrders.map((o) => (o.logistics.provider || '').trim()).filter(Boolean)),
+  );
+  const missingChannelCount = checkedOrders.filter((o) => !(o.logistics.provider || '').trim()).length;
+  const activeChannel = channelOptions.includes(selectedChannel) ? selectedChannel : channelOptions[0] || '';
 
   const toggleRow = (id: number) => {
     setCheckedIds((prev) => {
@@ -75,6 +85,18 @@ export function MergeDialog({
       choice = selectedTrackNo === '__reapply__' ? { reapplyTrackNo: true } : { deliveryNo: selectedTrackNo };
     } else {
       choice = { reapplyTrackNo: true };
+    }
+    const selectedChannels = Array.from(
+      new Set(selected.map((o) => (o.logistics.provider || '').trim()).filter(Boolean)),
+    );
+    if (selectedChannels.length > 1) {
+      if (!activeChannel) {
+        notify('warning', '请选择物流渠道');
+        return;
+      }
+      choice = { ...choice, provider: activeChannel };
+    } else if (selectedChannels.length === 1) {
+      choice = { ...choice, provider: selectedChannels[0] };
     }
     onConfirm(selected, choice);
   };
@@ -161,6 +183,38 @@ export function MergeDialog({
               </tbody>
             </table>
           </div>
+
+          {channelOptions.length > 1 ? (
+            <div className="merge-track-section">
+              <div className="merge-track-tip">
+                所选订单物流渠道不一致，合包后需统一为同一物流渠道，请选择要使用的物流渠道：
+              </div>
+              <div className="merge-track-radios">
+                {channelOptions.map((channel) => (
+                  <button
+                    type="button"
+                    key={channel}
+                    className={`merge-track-radio${activeChannel === channel ? ' is-checked' : ''}`}
+                    onClick={() => setSelectedChannel(channel)}
+                  >
+                    <span className="merge-radio-dot" />
+                    <span>{channel}</span>
+                  </button>
+                ))}
+              </div>
+              {missingChannelCount > 0 ? (
+                <div className="merge-track-subtip">
+                  未选择物流渠道的 {missingChannelCount} 个订单将共用所选的物流渠道。
+                </div>
+              ) : null}
+            </div>
+          ) : channelOptions.length === 1 && missingChannelCount > 0 ? (
+            <div className="merge-track-section">
+              <div className="merge-track-tip">
+                有 {missingChannelCount} 个订单未选择物流渠道，合包后将共用已选渠道订单的物流渠道：{channelOptions[0]}。
+              </div>
+            </div>
+          ) : null}
 
           {trackOptions.length > 1 ? (
             <div className="merge-track-section">

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, CalendarDays, Check, Download, Pencil, RefreshCw, Search, Truck, X } from 'lucide-react';
+import { AlertCircle, CalendarDays, Check, Copy, Download, Pencil, RefreshCw, Search, Truck, X } from 'lucide-react';
 import {
   Alert,
   ClearableInput,
@@ -634,7 +634,7 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
   const handleRowClick = (row: PurchaseRow, event: React.MouseEvent<HTMLTableRowElement>) => {
     if (!canExpandRows) return;
     const target = event.target as HTMLElement;
-    if (target.closest('.se-checkbox') || target.closest('button') || target.closest('a') || target.closest('.se-copy')) {
+    if (target.closest('.se-checkbox') || target.closest('button') || target.closest('a') || target.closest('.se-copy-pill')) {
       return;
     }
     setExpandedIds((prev) => (prev.includes(row.id) ? [] : [row.id]));
@@ -663,6 +663,32 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
       }
     };
     void write();
+  };
+
+  const renderCopyPill = (value: string) => {
+    const hasValue = Boolean(value);
+    const handleCopy = (event: React.MouseEvent | React.KeyboardEvent) => {
+      event.stopPropagation();
+      if (hasValue) copyText(value);
+    };
+    return (
+      <span
+        className={`se-copy-pill${hasValue ? '' : ' is-empty'}`}
+        role="button"
+        tabIndex={hasValue ? 0 : -1}
+        title={hasValue ? '点击复制' : undefined}
+        onClick={handleCopy}
+        onKeyDown={(event) => {
+          if (hasValue && (event.key === 'Enter' || event.key === ' ')) {
+            event.preventDefault();
+            handleCopy(event);
+          }
+        }}
+      >
+        <span className="se-copy-pill__text">{hasValue ? value : '-'}</span>
+        {hasValue ? <Copy size={11} className="se-copy-pill__icon" aria-hidden="true" /> : null}
+      </span>
+    );
   };
 
   /* ===================== 批量搜索 ===================== */
@@ -1151,22 +1177,14 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
     {
       key: 'orderNo',
       label: '采购单号',
-      width: 165,
-      render: (row) => (
-        <span className="se-copy" title="点击复制" onClick={(event) => { event.stopPropagation(); copyText(row.orderNo); }}>
-          {row.orderNo || '-'}
-        </span>
-      ),
+      width: 176,
+      render: (row) => renderCopyPill(row.orderNo),
     },
     {
       key: 'platformOrderNo',
       label: activeTab === 0 ? '敦煌订单号' : isRejectedTab ? '对应订单号' : '平台订单号',
-      width: 125,
-      render: (row) => (
-        <span className="se-copy" title="点击复制" onClick={(event) => { event.stopPropagation(); copyText(row.platformOrderNo); }}>
-          {row.platformOrderNo || '-'}
-        </span>
-      ),
+      width: 140,
+      render: (row) => renderCopyPill(row.platformOrderNo),
     },
   ];
 
@@ -1210,7 +1228,10 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
             </div>
           ))}
           {row.product.onlineCode ? (
-            <div className="product-online-code">线上产品编码：{row.product.onlineCode}</div>
+            <div className="product-online-code">
+              <span>线上产品编码：</span>
+              {renderCopyPill(row.product.onlineCode)}
+            </div>
           ) : null}
         </div>
       </div>
@@ -1648,6 +1669,14 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
                   <Download size={12} strokeWidth={2} />
                   批量下载标签
                 </button>
+                <button
+                  type="button"
+                  className="se-btn se-btn--danger-plain se-btn--mini"
+                  onClick={() => openRejectDialog(selectedRows)}
+                >
+                  <X size={12} strokeWidth={2.2} />
+                  批量驳回采购
+                </button>
               </>
             )}
           </div>
@@ -1778,6 +1807,17 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
                                   >
                                     <Download size={12} strokeWidth={2} />
                                     下载标签
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="se-btn se-btn--danger-plain se-btn--mini"
+                                    onClick={(event) => {
+                                      event.stopPropagation();
+                                      openRejectDialog([row]);
+                                    }}
+                                  >
+                                    <X size={12} strokeWidth={2.2} />
+                                    驳回采购
                                   </button>
                                 </>
                               ) : (

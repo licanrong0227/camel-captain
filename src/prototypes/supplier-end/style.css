@@ -1691,14 +1691,67 @@
   text-decoration: underline;
 }
 
-.se-copy {
+.se-copy-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  max-width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid #e5e6eb;
+  border-radius: 4px;
+  background: #f7f8fa;
+  color: #303133;
+  font-size: 13px;
+  line-height: 1;
   cursor: pointer;
-  color: #606266;
-  word-break: break-all;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
 }
 
-.se-copy:hover {
+.se-copy-pill:hover,
+.se-copy-pill:focus-visible {
+  border-color: var(--se-primary);
+  border-color: color-mix(in srgb, var(--se-primary) 35%, #fff);
+  background: var(--se-primary-soft);
   color: var(--se-primary);
+  outline: none;
+}
+
+.se-copy-pill:active {
+  background: var(--se-theme-bg);
+}
+
+.se-copy-pill.is-empty {
+  cursor: default;
+  color: #c0c4cc;
+}
+
+.se-copy-pill.is-empty:hover {
+  border-color: #e5e6eb;
+  background: #f7f8fa;
+  color: #c0c4cc;
+}
+
+.se-copy-pill__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.se-copy-pill__icon {
+  flex-shrink: 0;
+  color: #86909c;
+}
+
+.se-copy-pill:hover .se-copy-pill__icon,
+.se-copy-pill:focus-visible .se-copy-pill__icon {
+  color: var(--se-primary);
+}
+
+.se-copy-pill.is-empty .se-copy-pill__icon {
+  color: #c0c4cc;
 }
 
 .product-cell {
@@ -1750,9 +1803,12 @@
 }
 
 .product-online-code {
-  margin-top: 2px;
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
   font-size: 12px;
-  color: #409eff;
+  color: #909399;
   line-height: 1.5;
 }
 

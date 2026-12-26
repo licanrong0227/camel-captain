@@ -69,11 +69,11 @@ function updateTime(item: FissionItem) {
 
 type FissionRuleExecResult = 'skipped' | 'success' | 'failed';
 
-// 演示参数：佣金率 12%、折扣率 85%（公式见裂变配置-价格裂变）
+// 演示参数：佣金率 12%、折扣率 85%，用于对比刊登价格
 const FISSION_COMMISSION_RATE = 0.12;
 const PUBLISH_DISCOUNT_RATE = 0.85;
-const calcFissionPrice = (price: number) => Number((price * (1 - FISSION_COMMISSION_RATE)).toFixed(2));
-const calcPublishPrice = (price: number) => Number((calcFissionPrice(price) / PUBLISH_DISCOUNT_RATE).toFixed(2));
+const calcPublishPrice = (price: number) =>
+    Number(((price * (1 - FISSION_COMMISSION_RATE)) / PUBLISH_DISCOUNT_RATE).toFixed(2));
 
 function hashText(text: string) {
     let hash = 0;
@@ -114,16 +114,6 @@ function buildFissionRuleResults(config: FissionConfig, overall: FissionResult, 
                 'AI 短描生成接口未返回成功',
                 '短描生成接口调用超时',
                 'AI 返回的短描为空',
-            ],
-        },
-        {
-            key: 'price',
-            name: '价格裂变',
-            enabled: config.price.enabled,
-            reasons: [
-                '店铺折扣率缺失，裂变价格计算失败',
-                '价格计算服务返回异常',
-                '佣金率缺失，裂变价格计算失败',
             ],
         },
         {
@@ -2102,7 +2092,7 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                                                 <span className="ada-title-count">{detailData.skus.length}</span>
                                             </div>
                                             <div className="ada-table-wrap">
-                                                <table className="ada-table is-compact" style={{ minWidth: detailKind === 'fission' ? 960 : 760 }}>
+                                                <table className="ada-table is-compact" style={{ minWidth: detailKind === 'fission' ? 880 : 760 }}>
                                                     <colgroup>
                                                         <col style={{ width: 58 }} />
                                                         <col style={{ width: 100 }} />
@@ -2110,12 +2100,7 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                                                         <col style={{ width: 130 }} />
                                                         <col style={{ width: 80 }} />
                                                         <col style={{ width: 90 }} />
-                                                        {detailKind === 'fission' && (
-                                                            <>
-                                                                <col style={{ width: 90 }} />
-                                                                <col style={{ width: 90 }} />
-                                                            </>
-                                                        )}
+                                                        {detailKind === 'fission' && <col style={{ width: 90 }} />}
                                                         <col style={{ width: 90 }} />
                                                     </colgroup>
                                                     <thead>
@@ -2127,10 +2112,7 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                                                             <th className="is-right">库存</th>
                                                             <th className="is-right">{detailKind === 'fission' ? '采集价格' : '价格'}</th>
                                                             {detailKind === 'fission' && (
-                                                                <>
-                                                                    <th className="is-right">裂变价格</th>
-                                                                    <th className="is-right">刊登价格</th>
-                                                                </>
+                                                                <th className="is-right">刊登价格</th>
                                                             )}
                                                             <th className="is-right">重量</th>
                                                         </tr>
@@ -2159,14 +2141,11 @@ export function ProductPoolBatchPage({ onNavigate }: PageProps) {
                                                                 <td className="is-right">{fmt(sku.stock)}</td>
                                                                 <td className="is-right">${fmt(sku.price)}</td>
                                                                 {detailKind === 'fission' && (
-                                                                    <>
-                                                                        <td className="is-right">${fmt(calcFissionPrice(sku.price))}</td>
-                                                                        <td className="is-right">
-                                                                            {fissionDetail?.published
-                                                                                ? `$${fmt(calcPublishPrice(sku.price))}`
-                                                                                : '-'}
-                                                                        </td>
-                                                                    </>
+                                                                    <td className="is-right">
+                                                                        {fissionDetail?.published
+                                                                            ? `$${fmt(calcPublishPrice(sku.price))}`
+                                                                            : '-'}
+                                                                    </td>
                                                                 )}
                                                                 <td className="is-right">{sku.weight} KG</td>
                                                             </tr>

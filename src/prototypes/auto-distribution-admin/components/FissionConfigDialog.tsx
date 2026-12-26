@@ -11,7 +11,6 @@ const fissionConfigSections = [
     { key: 'title', label: '标题裂变' },
     { key: 'keyword', label: '关键词裂变' },
     { key: 'shortDesc', label: '短描裂变' },
-    { key: 'price', label: '价格裂变' },
     { key: 'detailDesc', label: '详情描述裂变' },
     { key: 'image', label: '图片裂变' },
     { key: 'video', label: '视频裂变' },
@@ -204,9 +203,6 @@ setWaterlineDraft(String(effectiveWaterline));
                     autoDeleteTemplate: true,
                     autoDeleteImages: deleteDetailImages,
                     autoDeleteSizeImages: deleteSizeImages,
-                },
-                price: {
-                    enabled: true,
                 },
                 image: {
                     promo: {
@@ -620,38 +616,6 @@ setWaterlineDraft(String(effectiveWaterline));
                                                 </div>
                                             </>
                                         )}
-                                    </div>
-                                </div>
-                                <div className="ada-config-card is-stacked" data-config-section="price">
-                                    <div className="ada-config-card-main">
-                                        <div className="ada-config-card-title">价格裂变</div>
-                                        <div className="ada-config-card-desc">
-                                            系统采集到的是买家展示价格，按公式生成裂变价格与刊登价格。
-                                        </div>
-                                    </div>
-                                    <div className="ada-config-subcard">
-                                        <div className="ada-config-card-head-row">
-                                            <div className="ada-config-card-main">
-                                                <div className="ada-config-card-title">
-                                                    按公式生成裂变价格
-                                                </div>
-                                            </div>
-                                            <div className="ada-config-switch-row">
-                                                <Switch checked onChange={() => {}} disabled />
-                                            </div>
-                                        </div>
-                                        <div className="ada-price-formula is-plain">
-                                            <div className="ada-price-formula-label">公式 1 · 裂变价格（系统进行商品裂变时生成）</div>
-                                            <div className="ada-price-formula-line">
-                                                裂变价格 = 买家展示价格（采集价格）×（1 − 佣金率）
-                                            </div>
-                                            <div className="ada-price-formula-label is-second">
-                                                公式 2 · 刊登价格（卖家刊登到店铺时生成）
-                                            </div>
-                                            <div className="ada-price-formula-line">
-                                                刊登价格 = 裂变价格 ÷ 折扣率
-                                            </div>
-                                        </div>
                                     </div>
                                 </div>
                                 <div className="ada-config-card is-stacked" data-config-section="detailDesc">

@@ -34,6 +34,7 @@ import { SelectBox } from './components/SelectBox';
 import { SplitDialog } from './components/SplitDialog';
 import { MergeDialog, type MergeTrackChoice } from './components/MergeDialog';
 import { SplitOriginDialog, PackageDialog, UnmergeDialog, RowPromptDialog, RouteAuditDialog, ApplyWaybillDialog, type UnmergePackageInfo, ChannelDialog, ZipDialog, PurchaseInfoDialog, ImportSourceDialog } from './components/Dialogs';
+import { DaifaPurchaseDialog } from './components/DaifaPurchaseDialog';
 import UnifiedExportDialog from '../common/UnifiedExportDialog';
 import { EXPORT_PAGE_KEYS, type ExportSourcePage } from '../common/unified-export-data';
 import ExportCreatedDialog from '../common/ExportCreatedDialog';
@@ -324,12 +325,22 @@ export default function MyOrderSplitMergePage() {
   } | null>(null);
   const [declareOpen, setDeclareOpen] = useState(false);
   const [originParentId, setOriginParentId] = useState<number | null>(null);
-  const [channelTarget, setChannelTarget] = useState<{ rows: OrderRowRef[]; current: string } | null>(null);
+  const [channelTarget, setChannelTarget] = useState<{
+    rows: OrderRowRef[];
+    current: string;
+    hasMerged: boolean;
+    hasIndependent: boolean;
+  } | null>(null);
   const [zipOpen, setZipOpen] = useState(false);
   const [purchaseTarget, setPurchaseTarget] = useState<{ orderId: number; productIndex: number } | null>(null);
   const purchaseProduct = purchaseTarget
     ? findOrderProduct(orders, purchaseTarget.orderId, purchaseTarget.productIndex)
     : null;
+  const [daifaOrderId, setDaifaOrderId] = useState<number | null>(null);
+  const daifaOrder = useMemo(
+    () => (daifaOrderId != null ? findOrderEverywhere(orders, daifaOrderId) : null),
+    [daifaOrderId, orders],
+  );
   const syncTimer = useRef<number | null>(null);
 
   const notify = useCallback((type: ToastType, text: string) => {
@@ -758,9 +769,9 @@ export default function MyOrderSplitMergePage() {
     setOrders((prev) => patchOrderTree(prev, orderId, updater));
   }, []);
 
-  const handleOpenPurchaseFromDetail = (orderId: number, productIndex: number) => {
+  const handleOpenPurchaseFromDetail = (orderId: number) => {
     setDetailRow(null);
-    setPurchaseTarget({ orderId, productIndex });
+    setDaifaOrderId(orderId);
   };
 
   const handleOpenOrigin = (row: OrderRowRef) => {
@@ -792,6 +803,7 @@ export default function MyOrderSplitMergePage() {
           packageNo,
           logistics: {
             ...o.logistics,
+            ...(choice.provider ? { provider: choice.provider } : {}),
             deliveryNos: choice.deliveryNo ? [choice.deliveryNo] : [],
             trackSubmitted: false,
           },
@@ -832,6 +844,9 @@ export default function MyOrderSplitMergePage() {
       return { packageNo, members, deliveryNo };
     });
 
+  const isSubmittedPackage = (packageNo: string) =>
+    getPackageMembers(orders, packageNo).some((member) => orderSubmittedToPlatform(member));
+
   const finishUnmerge = (packageNos: string[], assignments: Record<string, number>) => {
     unmergePackages(packageNos, assignments);
     setExpandedId(null);
@@ -848,6 +863,10 @@ export default function MyOrderSplitMergePage() {
     const packageNos = Array.from(
       new Set(mergedSelected.map((r) => r.order.packageNo).filter((no): no is string => Boolean(no))),
     );
+    if (packageNos.some(isSubmittedPackage)) {
+      notify('warning', '所选订单包含已提交平台的合包，不允许解除合包');
+      return;
+    }
     const infos = buildUnmergePackages(packageNos);
     const totalOrders = infos.reduce((sum, info) => sum + info.members.length, 0);
     if (infos.some((info) => info.deliveryNo)) {
@@ -864,6 +883,10 @@ export default function MyOrderSplitMergePage() {
   const handleUnmergePackage = (packageNo: string) => {
     const members = getPackageMembers(orders, packageNo);
     if (members.length === 0) return;
+    if (isSubmittedPackage(packageNo)) {
+      notify('warning', '该包裹已提交平台，不允许解除合包');
+      return;
+    }
     const infos = buildUnmergePackages([packageNo]);
     if (infos.some((info) => info.deliveryNo)) {
       setUnmergeState({ packages: infos, packageNos: [packageNo], totalOrders: members.length, scope: 'single' });
@@ -1053,8 +1076,19 @@ export default function MyOrderSplitMergePage() {
   };
 
   const handleDaifaPurchase = (row: OrderRowRef) => {
-    const targetIndex = row.order.products.findIndex((product) => summarizePurchase(product).remaining > 0);
-    setPurchaseTarget({ orderId: row.order.id, productIndex: targetIndex >= 0 ? targetIndex : 0 });
+    setDaifaOrderId(row.order.id);
+  };
+
+  const handleDaifaConfirm = (
+    orderId: number,
+    items: { productIndex: number; record: PurchaseRecord }[],
+  ) => {
+    setOrders((prev) =>
+      items.reduce(
+        (next, item) => appendProductPurchase(next, orderId, item.productIndex, item.record),
+        prev,
+      ),
+    );
   };
 
   const handleMarkCompleted = (row: OrderRowRef) => {
@@ -1628,9 +1662,12 @@ export default function MyOrderSplitMergePage() {
               disabled={batchDisabled}
               onClick={() => {
                 if (selectedRows.length === 0) return;
+                const expanded = expandRowsForPackage(selectedRows);
                 setChannelTarget({
-                  rows: expandRowsForPackage(selectedRows),
+                  rows: expanded,
                   current: selectedRows[0].order.logistics.provider,
+                  hasMerged: expanded.some(isOrderMergedRow),
+                  hasIndependent: expanded.some((r) => !isOrderMergedRow(r)),
                 });
               }}
             >
@@ -1859,6 +1896,10 @@ export default function MyOrderSplitMergePage() {
           setDetailRow({ key: `order-${order.id}`, order, kind: 'normal' });
         }}
         onUnmerge={(packageNo) => {
+          if (isSubmittedPackage(packageNo)) {
+            notify('warning', '该包裹已提交平台，不允许解除合包');
+            return;
+          }
           if (packageDialogStacked) {
             setPackageDialogNo(null);
             setPackageDialogStacked(false);
@@ -1888,6 +1929,8 @@ export default function MyOrderSplitMergePage() {
       <ChannelDialog
         open={!!channelTarget}
         current={channelTarget?.current || ''}
+        hasMerged={!!channelTarget?.hasMerged}
+        hasIndependent={!!channelTarget?.hasIndependent}
         onClose={() => setChannelTarget(null)}
         onApply={applyChannel}
       />
@@ -1943,6 +1986,12 @@ export default function MyOrderSplitMergePage() {
         product={purchaseProduct}
         onClose={() => setPurchaseTarget(null)}
         onPurchase={handlePurchase}
+        notify={notify}
+      />
+      <DaifaPurchaseDialog
+        order={daifaOrder}
+        onClose={() => setDaifaOrderId(null)}
+        onConfirm={handleDaifaConfirm}
         notify={notify}
       />
       {declareOpen ? (

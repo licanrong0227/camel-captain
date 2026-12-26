@@ -12,6 +12,7 @@ export function SelectBox({
   portal = false,
   placeholder = '',
   allowClear = false,
+  disabled = false,
 }: {
   value: string;
   options: string[];
@@ -22,6 +23,7 @@ export function SelectBox({
   portal?: boolean;
   placeholder?: string;
   allowClear?: boolean;
+  disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -57,6 +59,7 @@ export function SelectBox({
   }, [open, portal]);
 
   const toggle = () => {
+    if (disabled) return;
     if (open) {
       setOpen(false);
       return;
@@ -72,7 +75,7 @@ export function SelectBox({
     setOpen(true);
   };
 
-  const menu = open && (!portal || menuPos) ? (
+  const menu = open && !disabled && (!portal || menuPos) ? (
     <div
       className={`mo-select-menu${portal ? ' mo-select-menu--portal' : ''}`}
       ref={menuRef}
@@ -100,13 +103,16 @@ export function SelectBox({
       <button
         type="button"
         ref={btnRef}
-        className={`mo-select${size === 'small' ? ' mo-select--small' : ''}${open ? ' is-open' : ''}`}
+        disabled={disabled}
+        className={`mo-select${size === 'small' ? ' mo-select--small' : ''}${open ? ' is-open' : ''}${
+          disabled ? ' is-disabled' : ''
+        }`}
         onClick={toggle}
       >
         <span className={`mo-select-value${!value && placeholder ? ' is-placeholder' : ''}`}>
           {value || placeholder}
         </span>
-        {allowClear && value ? (
+        {allowClear && value && !disabled ? (
           <span
             className="mo-select-clear"
             role="button"

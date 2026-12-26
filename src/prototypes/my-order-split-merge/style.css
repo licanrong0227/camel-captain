@@ -3044,6 +3044,13 @@ input {
   gap: 8px 18px;
 }
 
+.merge-track-subtip {
+  margin-top: 8px;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--mo-text-2);
+}
+
 .merge-track-radio {
   display: inline-flex;
   align-items: center;
@@ -4277,6 +4284,486 @@ input {
 
 .purchase-switch.is-on .purchase-switch-dot {
   left: 18px;
+}
+
+/* ===== 代发采购弹窗 ===== */
+.mo-select.is-disabled,
+.mo-select.is-disabled:hover {
+  background: #f5f7fa;
+  color: var(--mo-text-3);
+  border-color: var(--mo-border);
+  cursor: not-allowed;
+}
+
+.mo-daifa-dialog {
+  width: 880px;
+}
+
+.daifa-tabs {
+  display: flex;
+  align-items: center;
+  margin-bottom: 15px;
+  border-bottom: 1px solid #eee;
+}
+
+.daifa-tab {
+  height: 39px;
+  padding: 0 20px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  font-size: 14px;
+  color: #606266;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.daifa-tab:hover {
+  color: #409eff;
+}
+
+.daifa-tab.is-active {
+  color: #409eff;
+  font-weight: 700;
+  border-bottom-color: #409eff;
+}
+
+.daifa-empty {
+  padding: 56px 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--mo-text-3);
+}
+
+.daifa-item {
+  margin-bottom: 15px;
+  padding: 15px;
+  border: 1px solid #eee;
+  border-radius: 4px;
+}
+
+.daifa-item:last-child {
+  margin-bottom: 0;
+}
+
+.daifa-item-main {
+  display: flex;
+  align-items: flex-start;
+}
+
+.daifa-item-thumb {
+  width: 80px;
+  height: 80px;
+  margin-right: 15px;
+  flex-shrink: 0;
+  border: 1px solid #ccc;
+  background: #fff;
+  overflow: hidden;
+}
+
+.daifa-item-thumb img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.daifa-item-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.daifa-info-row {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 4px;
+  font-size: 14px;
+  line-height: 21px;
+  color: #333;
+}
+
+.daifa-info-label {
+  flex: 0 0 100px;
+  width: 100px;
+  color: #333;
+}
+
+.daifa-info-value {
+  flex: 1;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.daifa-reject-tip {
+  margin-left: 4px;
+  color: #f56c6c;
+}
+
+.daifa-partial-tip {
+  color: #e6a23c;
+}
+
+.daifa-partial-tip.is-pending {
+  margin-left: 4px;
+}
+
+.daifa-history-row {
+  margin-top: 6px;
+}
+
+.daifa-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.daifa-history-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: #f7f8fa;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: #606266;
+}
+
+.daifa-history-order {
+  color: #333;
+  font-weight: 500;
+}
+
+.daifa-history-supplier {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.daifa-history-price {
+  color: #333;
+}
+
+.daifa-history-status {
+  color: #00b42a;
+}
+
+.daifa-history-status.is-pending {
+  color: #e6a23c;
+}
+
+.daifa-history-link {
+  color: var(--mo-primary);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.daifa-history-link:hover {
+  text-decoration: underline;
+}
+
+.daifa-form-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  margin-top: 10px;
+  font-size: 14px;
+  line-height: 21px;
+  color: #333;
+}
+
+.daifa-form-row .daifa-info-label {
+  flex: 0 0 100px;
+  width: 100px;
+}
+
+.daifa-form-row .mo-select,
+.daifa-dialog .mo-select {
+  height: 28px;
+  padding: 0 8px 0 10px;
+  border-color: #dcdfe6;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.daifa-dialog .mo-select-menu {
+  max-width: 460px;
+}
+
+.daifa-dialog .mo-select-option {
+  height: 30px;
+  font-size: 12px;
+}
+
+.daifa-dialog .mo-select-option span,
+.daifa-edit-dialog .mo-select-option span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.daifa-dialog .daifa-input {
+  height: 28px;
+  padding: 0 10px;
+  border-color: #dcdfe6;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.daifa-dialog .daifa-input:disabled {
+  background: #f5f7fa;
+  color: var(--mo-text-3);
+  cursor: not-allowed;
+}
+
+.daifa-order-input {
+  width: 300px;
+}
+
+.daifa-dialog .daifa-qty-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 2px;
+  font-size: 14px;
+  color: #e6a23c;
+  white-space: nowrap;
+}
+
+.daifa-dialog .daifa-qty-input {
+  width: 64px;
+  padding: 0 4px;
+  text-align: center;
+  color: #333;
+}
+
+.daifa-dialog .daifa-qty-input:disabled {
+  background: #f5f7fa;
+  color: #606266;
+}
+
+.daifa-dialog .daifa-mini-btn {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.daifa-dialog .daifa-link-btn {
+  width: 28px;
+  padding: 0;
+}
+
+.daifa-dialog .daifa-mini-btn:disabled {
+  opacity: 0.55;
+}
+
+.daifa-foot {
+  justify-content: center;
+}
+
+/* 代发采购 - 编辑采购信息 */
+.daifa-edit-loading {
+  min-height: 360px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #606266;
+}
+
+.daifa-edit-dialog .purchase-compare-thumb {
+  width: 80px;
+  height: 80px;
+}
+
+.daifa-edit-dialog .mo-select-option {
+  height: 30px;
+  font-size: 12px;
+}
+
+.purchase-color-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.purchase-color-item {
+  width: 104px;
+  padding: 4px;
+  border: 1px solid #eee;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+
+.purchase-color-item:hover {
+  border-color: #ffb98a;
+}
+
+.purchase-color-item.selected {
+  border-color: var(--mo-primary);
+}
+
+.purchase-color-thumb-wrap {
+  position: relative;
+  width: 94px;
+  height: 94px;
+  border-radius: 4px;
+  background: #f7f8fa;
+  overflow: hidden;
+}
+
+.purchase-color-thumb {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.purchase-color-qty-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 2;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--mo-primary);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+
+.purchase-color-qty-badge.is-wide {
+  padding: 0 4px;
+  font-size: 10px;
+}
+
+.purchase-color-zoom {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  z-index: 2;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.purchase-color-item:hover .purchase-color-zoom,
+.purchase-color-zoom:focus-visible {
+  opacity: 1;
+}
+
+.purchase-color-caption {
+  margin-top: 6px;
+  padding: 0 2px;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: #303133;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.daifa-stepper {
+  display: inline-flex;
+  align-items: center;
+  width: 96px;
+  height: 30px;
+  border: 1px solid #dcdfe6;
+  border-radius: 6px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.daifa-step-btn {
+  width: 24px;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: #f5f7fa;
+  color: #606266;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.daifa-step-btn:hover {
+  color: var(--mo-primary);
+}
+
+.daifa-step-input {
+  flex: 1;
+  min-width: 0;
+  width: 0;
+  height: 100%;
+  padding: 0 2px;
+  border: none;
+  outline: none;
+  background: #fff;
+  text-align: center;
+  font-size: 12.5px;
+  color: #303133;
+}
+
+.purchase-spec-footer {
+  padding: 4px 10px 0;
+}
+
+.daifa-account-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.daifa-account-select .mo-select-wrap {
+  width: 100%;
+}
+
+.daifa-edit-dialog .daifa-sync-btn {
+  flex-shrink: 0;
+}
+
+.daifa-img-preview {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(0, 0, 0, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: zoom-out;
+}
+
+.daifa-img-preview img {
+  max-width: 78vw;
+  max-height: 78vh;
+  border-radius: 8px;
+  background: #fff;
+  object-fit: contain;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
 }
 
 /* ===== 订单详情弹窗（查看订单） ===== */

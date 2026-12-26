@@ -348,12 +348,10 @@ export function StoreDetailPage({
               {STORE_TABS.map((item: StoreTab) => (
                 <button type="button" key={item.key} className={`hd-table-tab${tabKey === item.key ? ' is-active' : ''}`} onClick={() => switchTab(item.key)}>
                   {item.label}
-                  <span className="hd-table-tab-count">{storeCardConfig[item.key]?.length ?? item.metrics.length}</span>
                 </button>
               ))}
               <button type="button" className={`hd-table-tab${tabKey === 'ad' ? ' is-active' : ''}`} onClick={() => switchTab('ad')}>
                 广告
-                <span className="hd-table-tab-count">{adCardKeys.length}</span>
               </button>
             </div>
             <button type="button" className="hd-card-config-btn" onClick={() => setCardConfigOpen(true)}>

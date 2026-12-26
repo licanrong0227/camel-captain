@@ -1,0 +1,117 @@
+{
+  "documentVersion": 1,
+  "format": "axhub-annotation-source",
+  "presentation": {
+    "layerSelectors": []
+  },
+  "directory": {
+    "nodes": []
+  },
+  "assetMap": {},
+  "markdownMap": {
+    "order-dispute-refund": "**纠纷退款标识：接口与判断口径**\n\n- 获取订单退款信息：`dh.order.refund.list$1.0 / 1.1`，读取响应 `orderRefundList[]`\n- 纠纷退款判断：`refundType = 0025`（纠纷退款）；非 0025 的退款不显示本标识\n- 全额 / 部分：`fullorparital` 为 `0` 显示「纠纷全额退款」，为 `1` 显示「纠纷部分退款」\n- 退款金额：取 `allRefund`（字符串，美元金额），悬停显示「退款金额：USD xx.xx」\n- 纠纷详情（按订单号查）：`dh.dispute.detail.get$1.0`，返回 `disputeType`（协议纠纷 / 平台纠纷）、`firstReasonName`、`secondReasonName`、`disputeSolution`、`disputeStatus`、`disputeResult`、`refundAmount`、`orderAmount`、`cancelDisputeTime`；`refundAmount` 与 `orderAmount` 的比例用于核对全额 / 部分，金额口径待联调确认\n- 纠纷列表补充：`dh.dispute.processing.list$1.0` / `closed.list$1.0` / `cancelled.list$1.0` 的 `disputeList[]` 同样返回 `refundAmount`、`finalSolution`（如「全额退款」）、`finalResultFirstReason`、`finalResultSecondReason`\n- 纠纷状态列表：`dh.order.disputeopen.list$2.0` / `disputeclose.list$2.0`，入参 `disputeType` 可取 `1` 协议纠纷、`2` 平台纠纷、`3` 售后纠纷",
+    "export-dialog-mapped": "## 超级导出弹窗（公共弹窗映射）\n\n我的订单的「导出」弹窗直接引用公共的「统一导出」弹窗（与我的商品、采购单跟踪、国际物流轨迹、订单明细报表共用同一弹窗组件与 6 个来源共 167 个导出字段），不是单独实现。\n\n### 来源页面状态切换\n\n- 点击弹窗左上角标注点，在标注面板的「状态」中切换「来源页面」，可快速查看我的商品、我的订单、采购单跟踪、国际物流轨迹、订单明细报表 5 个页面打开时的弹窗样式（默认我的订单）\n- 也可在下方「本页面状态」查看我的订单的具体差异\n\n### 本页面状态\n\n- 标题：「统一导出 - 当前来源: 我的订单」\n- 提示文案：「导出将以 我的订单 的当前筛选条件为准」\n- 主键字段：平台订单号（默认选中、右栏带「主键」标记且不可移除）\n- 来源排序：我的订单 → 认领中心 → 我的商品 → 采购单跟踪 → 订单明细报表 → 国际物流轨迹\n\n### 交互说明\n\n- 字段选择、分组/来源全选、拖拽排序、模版管理均与公共弹窗一致；5 个页面状态的完整对照见原型「超级导出弹窗」\n- 其他相关交互说明见原型「超级导出弹窗」的标注\n- 「确认导出」关闭导出弹窗并弹出「导出任务已创建」弹窗，可点「打开任务管理器」在当前页打开任务管理器并定位到导出页签",
+    "export-field-renames": "## 字段调整\n\n### 命名调整\n\n以下字段名称已调整（修改前 → 修改后）：\n\n#### 我的订单 · 产品信息\n\n- skucode → sku编码\n- options → sku规格型号\n- 在线产品编码 → 线上产品编码\n- 货品采购源 → 采购源链接\n\n#### 我的订单 · 基础信息\n\n- 订单号 → 平台订单号\n\n#### 采购单跟踪 · 基础信息\n\n- 采购平台订单号 → 采购单号\n\n#### 采购单跟踪 · 金额信息\n\n- 货品总额 → 采购总额\n\n#### 采购单跟踪 · 采购信息\n\n- 采购平台 → 采购渠道\n\n### 新增字段\n\n#### 采购单跟踪 · 基础信息\n\n- 新增：备注\n\n#### 采购单跟踪 · 采购信息\n\n- 新增：供应商名称、采购数量、采购产品规格\n\n\n### 本次补充字段\n\n对照「采购单跟踪」导出模板补齐字段库：\n\n#### 采购单跟踪 · 基础信息\n\n- 新增：线上产品编码、SKU规格型号（排在平台订单号后）\n\n#### 采购单跟踪 · 金额信息\n\n- 新增：商品成本（排在采购总额后）\n- 新增：退款金额、运费退费（排在采购运费后）\n\n#### 采购单跟踪 · 采购信息\n\n- 新增：采购源链接（排在采购渠道后）\n\n系统模板「采购单数据导入模板」同步补齐为与导出模板一致的 18 个字段；采购单跟踪来源由 33 个字段增至 39 个，字段库合计由 161 个增至 167 个。"
+  },
+  "data": {
+    "version": 2,
+    "prototypeName": "my-order-split-merge",
+    "pageId": "my-order-split-merge",
+    "nodes": [
+      {
+        "id": "order-dispute-refund",
+        "index": 1,
+        "title": "纠纷退款标识 · 接口与判断口径",
+        "pageId": "my-order-split-merge",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"order-dispute-refund\"]"
+          ],
+          "fingerprint": "span|data-annotation-id=order-dispute-refund",
+          "path": []
+        },
+        "aiPrompt": "根据纠纷退款标识的标注实现订单退款接口对接：用 refundType 判断纠纷退款，用 fullorparital 判断全额或部分，并用 allRefund 展示悬停退款金额。",
+        "annotationText": "",
+        "hasMarkdown": true,
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1798012800000,
+        "updatedAt": 1798012800000
+      },
+      {
+        "id": "export-dialog-mapped",
+        "index": 2,
+        "title": "超级导出弹窗（公共弹窗映射）",
+        "pageId": "my-order-split-merge",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"export-dialog-mapped\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=export-dialog-mapped",
+          "path": []
+        },
+        "aiPrompt": "超级导出为公共弹窗，我的订单直接映射同一公共弹窗；用「来源页面」状态可切换查看 5 个页面的弹窗样式。",
+        "annotationText": "我的订单的导出弹窗直接映射公共「统一导出」弹窗（6 个来源共 167 个导出字段与其他页面完全一致）。用「来源页面」状态可快速切换查看 5 个页面打开时的弹窗样式。",
+        "hasMarkdown": true,
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1798103767606,
+        "updatedAt": 1798103767606,
+        "controls": [
+          {
+            "type": "select",
+            "attributeId": "export_source_page",
+            "displayName": "来源页面",
+            "info": "切换弹窗由哪个页面打开：标题、提示文案、左栏来源排序与主键字段随之变化，导出字段库不变；我的订单默认选中本页面。",
+            "placeholder": "我的订单",
+            "initialValue": "my-order",
+            "options": [
+              {
+                "label": "我的商品",
+                "value": "my-products"
+              },
+              {
+                "label": "我的订单",
+                "value": "my-order"
+              },
+              {
+                "label": "采购单跟踪",
+                "value": "procurement-logistics"
+              },
+              {
+                "label": "国际物流轨迹",
+                "value": "international"
+              },
+              {
+                "label": "订单明细报表",
+                "value": "report-order"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "export-field-renames",
+        "index": 3,
+        "title": "字段调整",
+        "pageId": "my-order-split-merge",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"export-field-renames\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=export-field-renames",
+          "path": []
+        },
+        "aiPrompt": "超级导出弹窗「可选字段（按来源分组）」处的字段调整说明：部分字段名称已调整，并对照采购单跟踪导出模板补充了商品成本、退款金额、运费退费、线上产品编码、SKU规格型号、采购源链接等字段。",
+        "annotationText": "命名调整\n\n以下字段名称已调整（修改前 → 修改后）：\n我的订单 · 产品信息\n- skucode → sku编码\n- options → sku规格型号\n- 在线产品编码 → 线上产品编码\n- 货品采购源 → 采购源链接\n我的订单 · 基础信息\n- 订单号 → 平台订单号\n采购单跟踪 · 基础信息\n- 采购平台订单号 → 采购单号\n采购单跟踪 · 金额信息\n- 货品总额 → 采购总额\n采购单跟踪 · 采购信息\n- 采购平台 → 采购渠道\n\n新增字段\n采购单跟踪 · 基础信息\n- 新增：备注\n采购单跟踪 · 采购信息\n- 新增：供应商名称、采购数量、采购产品规格\n\n本次补充字段（对照采购单跟踪导出模板补齐）\n采购单跟踪 · 基础信息\n- 新增：线上产品编码、SKU规格型号（排在平台订单号后）\n采购单跟踪 · 金额信息\n- 新增：商品成本（排在采购总额后）\n- 新增：退款金额、运费退费（排在采购运费后）\n采购单跟踪 · 采购信息\n- 新增：采购源链接（排在采购渠道后）\n系统模板「采购单数据导入模板」同步补齐为与导出模板一致的 18 个字段；采购单跟踪来源由 33 个字段增至 39 个，字段库合计由 161 个增至 167 个。",
+        "hasMarkdown": true,
+        "color": "#722ED1",
+        "images": [],
+        "controls": [],
+        "createdAt": 1798107255610,
+        "updatedAt": 1798107255610
+      }
+    ],
+    "updatedAt": 1798107255610
+  }
+}

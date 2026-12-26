@@ -103,7 +103,7 @@
 
 .pp-table {
   width: 100%;
-  min-width: 1080px;
+  min-width: 1180px;
   table-layout: fixed;
   border-collapse: collapse;
   border: 1px solid #e5e6eb;
@@ -138,25 +138,27 @@
   width: 220px;
 }
 
-.pp-table__col-url {
-  width: 380px;
-}
-
 .pp-table__url-cell {
   white-space: nowrap;
 }
 
 .pp-table__url-cell .pp-table__link {
   display: inline-block;
-  max-width: 280px;
   vertical-align: middle;
-  white-space: normal;
+  white-space: nowrap;
 }
 
-.pp-copy-btn {
+.pp-table__col-actions {
+  width: 130px;
+}
+
+.pp-table__actions {
+  white-space: nowrap;
+}
+
+.pp-action-btn {
   box-sizing: border-box;
   display: inline-block;
-  margin-left: 8px;
   padding: 2px 8px;
   border: 1px solid #e5e6eb;
   border-radius: 4px;
@@ -164,22 +166,27 @@
   color: #4e5969;
   font-size: 12px;
   line-height: 18px;
+  text-decoration: none;
   vertical-align: middle;
   cursor: pointer;
   transition: color 0.15s, border-color 0.15s;
 }
 
-.pp-copy-btn:hover {
+.pp-action-btn + .pp-action-btn {
+  margin-left: 8px;
+}
+
+.pp-action-btn:hover {
   color: #ff7d29;
   border-color: #ff9148;
 }
 
-.pp-copy-btn:active {
+.pp-action-btn:active {
   color: #d25909;
   border-color: #d25909;
 }
 
-.pp-copy-btn.is-copied {
+.pp-action-btn.is-copied {
   color: #0bb861;
   border-color: #b6ead0;
   background: #e2f6ec;
@@ -231,45 +238,6 @@
 .pp-table__name {
   color: #1d2129;
   line-height: 22px;
-}
-
-.pp-table__name-text {
-  margin-right: 6px;
-}
-
-.pp-badge {
-  display: inline-block;
-  padding: 0 5px;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 16px;
-  vertical-align: 1px;
-}
-
-.pp-badge--new {
-  border-color: #b6e8cd;
-  background: #e6f7ee;
-  color: #0a9e52;
-}
-
-.pp-badge--updated {
-  border-color: #ffd8bd;
-  background: #fff3e8;
-  color: #e5640a;
-}
-
-.pp-table__summary ol {
-  margin: 0;
-  padding-left: 20px;
-  color: #1d2129;
-  font-size: 12px;
-  line-height: 20px;
-}
-
-.pp-table__summary li + li {
-  margin-top: 2px;
 }
 
 .pp-table__link {
