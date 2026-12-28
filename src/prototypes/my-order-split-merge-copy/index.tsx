@@ -1204,6 +1204,7 @@ export default function MyOrderSplitMergePage() {
     setDialogRequest(null);
     setPoDetailOrders([handoff]);
     setPoDetailTarget({ poId: handoff.id, autoNext: true });
+    notify('success', `采购单 ${result.poNo} 已创建，共 ${lines.length} 条采购明细`);
   };
 
   const handleMarkCompleted = (row: OrderRowRef) => {
