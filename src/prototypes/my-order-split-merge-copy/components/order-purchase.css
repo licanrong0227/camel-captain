@@ -152,6 +152,21 @@
   border-color: #e5e6eb;
 }
 
+.mo-po-thumb-btn {
+  display: inline-flex;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  cursor: zoom-in;
+  flex-shrink: 0;
+}
+
+.mo-po-thumb-btn:focus-visible {
+  outline: 2px solid #ff7d29;
+  outline-offset: 2px;
+}
+
 .mo-po-thumb {
   width: 46px;
   height: 46px;
@@ -323,9 +338,22 @@
 }
 
 .mo-po-merged-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   padding: 6px 8px;
   border-radius: 6px;
   background: #fff;
+}
+
+.mo-po-merged-thumb {
+  width: 38px;
+  height: 38px;
+}
+
+.mo-po-merged-info {
+  flex: 1;
+  min-width: 0;
 }
 
 .mo-po-merged-title {
@@ -347,11 +375,12 @@
 .mo-po-inline-field {
   flex-direction: row;
   align-items: flex-start;
-  gap: 12px;
+  gap: 8px;
 }
 
 .mo-po-inline-field .mo-po-label {
-  flex: 0 0 76px;
+  flex: 0 0 auto;
+  min-width: 30px;
   text-align: left;
 }
 
@@ -477,6 +506,25 @@
   border-color: #b7ebcb;
   background: #f2fbf5;
   color: #237a45;
+}
+
+.mo-po-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  background: rgba(0, 0, 0, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: zoom-out;
+}
+
+.mo-po-lightbox img {
+  max-width: 82vw;
+  max-height: 82vh;
+  border-radius: 6px;
+  background: #fff;
+  object-fit: contain;
 }
 
 .mo-purchase-detail-dialog {

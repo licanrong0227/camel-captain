@@ -512,6 +512,7 @@ function OrderRowItem({
                           }}
                         >
                           未采购
+                          <ChevronRight size={12} />
                         </button>
                       );
                     }

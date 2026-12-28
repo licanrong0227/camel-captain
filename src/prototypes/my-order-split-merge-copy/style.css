@@ -1761,6 +1761,7 @@ input {
 }
 
 .prod-purchase--none {
+  padding-right: 6px;
   background: #f2f3f5;
   color: #86909c;
   cursor: pointer;

@@ -72,6 +72,7 @@ export function OrderPurchaseDialog({
   const [supplier, setSupplier] = useState('');
   const [remark, setRemark] = useState('');
   const [error, setError] = useState('');
+  const [previewImg, setPreviewImg] = useState<string | null>(null);
 
   const rows = useMemo(
     () =>
@@ -88,7 +89,7 @@ export function OrderPurchaseDialog({
   const mergedGroups = useMemo(() => {
     const map = new Map<
       string,
-      { title: string; sku: string; qty: number; sourceOrders: Map<string, number>; count: number }
+      { title: string; img: string; sku: string; qty: number; sourceOrders: Map<string, number>; count: number }
     >();
     chosenRows.forEach(({ item }) => {
       const key = mergeKey(item.product);
@@ -97,6 +98,7 @@ export function OrderPurchaseDialog({
         map.get(key) ||
         {
           title: item.product.itemName,
+          img: item.product.img,
           sku: item.product.skuCode || specText(item.product),
           qty: 0,
           sourceOrders: new Map<string, number>(),
@@ -227,7 +229,17 @@ export function OrderPurchaseDialog({
                     <span className={`mo-po-check${checked ? ' is-checked' : ''}`} aria-hidden="true">
                       {checked ? <Check size={11} strokeWidth={3} /> : null}
                     </span>
-                    <img className="mo-po-thumb" src={item.product.img} alt="" />
+                    <button
+                      type="button"
+                      className="mo-po-thumb-btn"
+                      aria-label="查看大图"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setPreviewImg(item.product.img);
+                      }}
+                    >
+                      <img className="mo-po-thumb" src={item.product.img} alt="" />
+                    </button>
                     <div className="mo-po-item-main">
                       <div className="mo-po-item-title" title={item.product.itemName}>
                         {item.product.itemName}
@@ -297,12 +309,22 @@ export function OrderPurchaseDialog({
               <div className="mo-po-merged-list">
                 {mergedGroups.map((group) => (
                   <div className="mo-po-merged-row" key={`${group.title}-${group.sku}`}>
-                    <div className="mo-po-merged-title">{group.title}</div>
-                    <div className="mo-po-merged-meta">
-                      SKU {group.sku} · 计划 {group.qty} 件 · 来源订单{' '}
-                      {Array.from(group.sourceOrders.entries())
-                        .map(([orderNo, qty]) => `${orderNo} × ${qty}`)
-                        .join('、')}
+                    <button
+                      type="button"
+                      className="mo-po-thumb-btn mo-po-merged-thumb-btn"
+                      aria-label="查看大图"
+                      onClick={() => setPreviewImg(group.img)}
+                    >
+                      <img className="mo-po-thumb mo-po-merged-thumb" src={group.img} alt="" />
+                    </button>
+                    <div className="mo-po-merged-info">
+                      <div className="mo-po-merged-title">{group.title}</div>
+                      <div className="mo-po-merged-meta">
+                        SKU {group.sku} · 计划 {group.qty} 件 · 来源订单{' '}
+                        {Array.from(group.sourceOrders.entries())
+                          .map(([orderNo, qty]) => `${orderNo} × ${qty}`)
+                          .join('、')}
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -367,6 +389,15 @@ export function OrderPurchaseDialog({
           </div>
         </div>
       </div>
+      {previewImg ? (
+        <div
+          className="mo-po-lightbox"
+          onMouseDown={(event) => event.stopPropagation()}
+          onClick={() => setPreviewImg(null)}
+        >
+          <img src={previewImg} alt="" />
+        </div>
+      ) : null}
     </div>
   );
 }
