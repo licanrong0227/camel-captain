@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { X } from 'lucide-react';
 import '../style.css';
 import PoDetailView from './PoDetailView';
 import type { PurchaseOrder } from '../data/purchaseManagement';
@@ -39,9 +40,19 @@ export function PoDetailDialog({
   return createPortal(
     <div className="pm-detail-dialog" role="dialog" aria-modal="true" aria-label={`采购单详情 ${po.no}`}>
       <div className="pm-detail-dialog__panel">
+        <div className="pm-detail-dialog__head">
+          <span className="pm-detail-dialog__title">采购单详情</span>
+          <button
+            type="button"
+            className="pm-detail-dialog__close"
+            aria-label="关闭采购单详情"
+            onClick={onClose}
+          >
+            <X size={18} />
+          </button>
+        </div>
         <PoDetailView
           po={po}
-          onBack={onClose}
           setOrders={setOrders}
           onInbound={onInbound}
           onOpenInbound={onOpenInbound}

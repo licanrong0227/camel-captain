@@ -531,7 +531,7 @@
   inset: 0;
   z-index: 900;
   display: flex;
-  background: #fff;
+  background: rgba(0, 0, 0, 0.45);
 }
 
 .pm-detail-dialog__panel {
@@ -541,7 +541,47 @@
   display: flex;
   flex-direction: column;
   background: #fff;
+  box-shadow: 0 10px 36px rgba(0, 0, 0, 0.18);
   overflow: hidden;
+}
+
+.pm-detail-dialog__head {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 52px;
+  padding: 0 20px;
+  border-bottom: 1px solid #ebeef5;
+  background: #fff;
+}
+
+.pm-detail-dialog__title {
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #303133;
+}
+
+.pm-detail-dialog__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #909399;
+  cursor: pointer;
+}
+
+.pm-detail-dialog__close:hover {
+  color: #ff781f;
+  background: #fff7f0;
 }
 
 .pm-detail {

@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowLeft,
   Copy,
   FileDown,
   FileUp,
@@ -98,7 +97,6 @@ function isPendingBackfillOnly(po: PurchaseOrder): boolean {
 
 export default function PoDetailView({
   po,
-  onBack,
   setOrders,
   onInbound,
   onOpenInbound,
@@ -106,7 +104,6 @@ export default function PoDetailView({
   onAutoOpenNextHandled,
 }: {
   po: PurchaseOrder;
-  onBack: () => void;
   setOrders: React.Dispatch<React.SetStateAction<PurchaseOrder[]>>;
   onInbound: (
     poId: number,
@@ -308,10 +305,6 @@ export default function PoDetailView({
       <div className="pm-detail__header">
         <div>
           <div className="pm-detail__title-row">
-            <button type="button" className="pm-back-btn" onClick={onBack}>
-              <ArrowLeft size={14} />
-              返回
-            </button>
             <button
               type="button"
               className="pt-copy-pill pm-detail__copy"
