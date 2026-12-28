@@ -299,6 +299,10 @@ export function canSyncExecution(exec: PurchaseExecution): boolean {
   return exec.type === 'online' && exec.status !== 'void' && !!exec.channelOrderNo.trim();
 }
 
+export function generateOnlineOrderNo(seed: number | string = Date.now()): string {
+  return `32469${String(seed).replace(/\D/g, '').slice(-8).padStart(8, '0')}`;
+}
+
 export function computePoTotals(po: PurchaseOrder): PoTotals {
   let goodsCost = 0;
   let planQty = 0;
@@ -669,22 +673,22 @@ export function buildSeedPurchaseOrders(): PurchaseOrder[] {
     });
   }
 
-  // 4 采购中 · 线上采购（待下单未绑定 + 异常）
+  // 4 采购中 · 线上采购（待付款 + 异常）
   {
     const l1 = makeLine(PRODUCTS.dadShoes, 6, [
       { orderNo: '324682047990', qty: 2 },
       { orderNo: '324648168515', qty: 4 },
     ]);
     const createdAt = '2026-12-26 09:20:00';
-    const e1 = makeExec('online', 'pending_order', '2026-12-26 09:35:00', [
+    const e1 = makeExec('online', 'pending_payment', '2026-12-26 09:35:00', [
       { line: l1, qty: 4, unitPrice: 45 },
     ], {
       channel: '1688',
       platform: '1688',
       account: '1688-测试账号A',
-      channelOrderNo: '',
+      channelOrderNo: '3246920261226',
       payStatus: 'unpaid',
-      remark: '已在 1688 加购，尚未回填订单号',
+      remark: '订单号已自动回填，待付款',
     });
     const e2 = makeExec('online', 'abnormal', '2026-12-26 10:10:00', [
       { line: l1, qty: 2, unitPrice: 46 },
@@ -702,13 +706,13 @@ export function buildSeedPurchaseOrders(): PurchaseOrder[] {
       method: 'online',
       creator: '林采购',
       createdAt,
-      remark: '一单未回填渠道单号，一单渠道关闭待重新下单',
+      remark: '一单待付款，一单渠道关闭待重新下单',
       source: 'order',
       lines: [l1],
       executions: [e1, e2],
       logs: [
         log(createdAt, '创建采购单', '线上采购，来源订单 324682047990、324648168515，计划采购 6 件'),
-        log('2026-12-26 09:35:00', '新增执行', '1688 平台，1688-测试账号A，待回填订单号，执行数量 4 件'),
+        log('2026-12-26 09:35:00', '新增执行', '1688 平台，1688-测试账号A，系统自动回填订单号 3246920261226，执行数量 4 件'),
         log('2026-12-26 10:10:00', '新增执行', '淘宝订单 3245002345679，执行数量 2 件'),
         log('2026-12-26 15:40:00', '渠道异常', '淘宝订单 3245002345679 交易关闭（买家已退款），不计入实际采购'),
       ],

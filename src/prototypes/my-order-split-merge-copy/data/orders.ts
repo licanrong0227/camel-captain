@@ -3,13 +3,14 @@ import toteImg from '../assets/order-tote.png';
 import chainImg from '../assets/order-chain.png';
 import clogsImg from '../assets/order-clogs.png';
 import burgundyImg from '../assets/order-burgundy.png';
-import type {
-  DetailLine,
-  ExecutionStatus,
-  ExecutionType,
-  PurchaseExecution,
-  PurchaseMethod,
-  PurchaseOrder,
+import {
+  generateOnlineOrderNo,
+  type DetailLine,
+  type ExecutionStatus,
+  type ExecutionType,
+  type PurchaseExecution,
+  type PurchaseMethod,
+  type PurchaseOrder,
 } from '../../purchase-order-tracking-copy/data/purchaseManagement';
 
 export const USD_CNY_RATE = 6.71;
@@ -445,7 +446,10 @@ export function buildOrderPurchaseOrder(orders: Order[], poNo: string): Purchase
       platform,
       supplier: method === 'online' ? undefined : supplier,
       account: method === 'online' ? '1688-测试账号A（已授权）' : undefined,
-      channelOrderNo: '',
+      channelOrderNo:
+        method === 'online' && status !== 'void'
+          ? generateOnlineOrderNo(`${poNo.replace(/\D/g, '')}${index + 1}`)
+          : '',
       payStatus: method === 'online' ? (status === 'pending_payment' ? 'unpaid' : 'paid') : 'na',
       status,
       shippingFee: 0,

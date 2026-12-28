@@ -27,6 +27,7 @@ import {
   countsAsActual,
   fmtMoney,
   formatNow,
+  generateOnlineOrderNo,
   round2,
   type DetailLine,
   type ExecutionLine,
@@ -122,7 +123,6 @@ export default function PoDetailView({
   const [noteOpen, setNoteOpen] = useState(false);
   const [voidPoOpen, setVoidPoOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
-  const [billExec, setBillExec] = useState<PurchaseExecution | null>(null);
   const [accountExec, setAccountExec] = useState<PurchaseExecution | null>(null);
   const [traceExec, setTraceExec] = useState<PurchaseExecution | null>(null);
   const [voidExec, setVoidExec] = useState<PurchaseExecution | null>(null);
@@ -372,7 +372,7 @@ export default function PoDetailView({
           {
             no: 2,
             label: po.method === 'online' ? '线上采购' : po.method === 'invite' ? '邀约供应商' : '手工回填',
-            desc: po.method === 'online' ? '新建执行并回填订单号' : po.method === 'invite' ? '发起邀约，可多次邀约不同供应商' : '导出采购表格，手动/导入回填',
+            desc: po.method === 'online' ? '新建执行并自动回填订单号' : po.method === 'invite' ? '发起邀约，可多次邀约不同供应商' : '导出采购表格，手动/导入回填',
           },
           { no: 3, label: '入库完成', desc: '登记入库，全部入库后完成' },
         ].map((step, index) => (
@@ -719,19 +719,6 @@ export default function PoDetailView({
                           ) : null}
                           {exec.type === 'online' && !isVoid ? (
                             <>
-                              {exec.status === 'pending_order' ? (
-                                <button
-                                  type="button"
-                                  className="pm-link-btn"
-                                  onClick={() => notify('info', `已打开 ${exec.platform || '1688'} 下单页（演示），下单后请回填渠道订单号`)}
-                                >
-                                  去下单
-                                </button>
-                              ) : null}
-                              {exec.status === 'pending_order' ? <span className="pm-op-sep" /> : null}
-                              <button type="button" className="pm-link-btn" onClick={() => setBillExec(exec)}>
-                                {exec.channelOrderNo ? '编辑订单号' : '回填订单号'}
-                              </button>
                               {canSyncExecution(exec) ? (
                                 <>
                                   <span className="pm-op-sep" />
@@ -927,7 +914,7 @@ export default function PoDetailView({
               executions: [...current.executions, execData],
               logs: appendLog(current, po.method === 'invite' ? '发起邀约' : '新增执行', summary),
             }));
-            notify('success', po.method === 'invite' ? '邀约已发送给供应商' : '采购执行已创建，请前往平台下单后回填订单号');
+            notify('success', po.method === 'invite' ? '邀约已发送给供应商' : '采购执行已创建，订单号已自动回填');
             setNewExecOpen(false);
           }}
         />
@@ -949,46 +936,13 @@ export default function PoDetailView({
         />
       ) : null}
 
-      {billExec ? (
-        <BillDialog
-          exec={billExec}
-          onClose={() => setBillExec(null)}
-          onSubmit={(channelOrderNo, payStatus) => {
-            const nextStatus = payStatus === 'paid' ? 'pending_ship' : 'pending_payment';
-            updatePo((current) => ({
-              ...current,
-              executions: current.executions.map((exec) =>
-                exec.id === billExec.id
-                  ? {
-                      ...exec,
-                      channelOrderNo,
-                      payStatus,
-                      status:
-                        exec.status === 'pending_order' || exec.status === 'pending_payment' || exec.status === 'pending_ship'
-                          ? nextStatus
-                          : exec.status,
-                    }
-                  : exec,
-              ),
-              logs: appendLog(
-                current,
-                billExec.channelOrderNo ? '编辑渠道订单号' : '回填渠道订单号',
-                `${billExec.platform || billExec.channel} 订单号 ${channelOrderNo}，付款状态${payStatus === 'paid' ? '已付款' : '未付款'}`,
-              ),
-            }));
-            notify('success', '渠道订单号已保存，实际采购数量已更新');
-            setBillExec(null);
-          }}
-        />
-      ) : null}
-
       {accountExec ? (
         <ChangeAccountDialog
           exec={accountExec}
           onClose={() => setAccountExec(null)}
           onSubmit={(nextAccount) => {
             const now = formatNow();
-            const newOrderNo = `32469${String(Date.now()).slice(-7)}`;
+            const newOrderNo = generateOnlineOrderNo();
             updatePo((current) => ({
               ...current,
               executions: current.executions.map((exec) =>
@@ -996,17 +950,17 @@ export default function PoDetailView({
                   ? {
                       ...exec,
                       account: nextAccount,
-                      channelOrderNo: exec.channelOrderNo ? newOrderNo : exec.channelOrderNo,
+                      channelOrderNo: newOrderNo,
                       payStatus: 'unpaid',
-                      status: exec.status === 'pending_order' ? 'pending_order' : 'pending_payment',
+                      status: 'pending_payment',
                       accountHistory: [
                         ...(exec.accountHistory || []),
                         {
                           from: exec.account || '-',
                           to: nextAccount,
                           time: now,
-                          oldOrderNo: exec.channelOrderNo,
-                          newOrderNo: exec.channelOrderNo ? newOrderNo : '待回填',
+                          oldOrderNo: exec.channelOrderNo || '无',
+                          newOrderNo,
                         },
                       ],
                     }
@@ -1015,10 +969,10 @@ export default function PoDetailView({
               logs: appendLog(
                 current,
                 '更换采购账号',
-                `原账号 ${accountExec.account || '-'} → ${nextAccount}，原订单号 ${accountExec.channelOrderNo || '无'} 已作废${accountExec.channelOrderNo ? `，新订单号 ${newOrderNo}` : ''}`,
+                `原账号 ${accountExec.account || '-'} → ${nextAccount}，原订单号 ${accountExec.channelOrderNo || '无'} 已作废，新订单号 ${newOrderNo}`,
               ),
             }));
-            notify('success', '采购账号已更换，请重新下单');
+            notify('success', '采购账号已更换，新订单号已自动生成');
             setAccountExec(null);
           }}
         />
@@ -1492,9 +1446,9 @@ function NewExecutionDialog({
       platform: isInvite ? undefined : platform,
       supplier: isInvite ? supplier : undefined,
       account: accountName,
-      channelOrderNo: isInvite ? `YQ${po.no.replace(/^PO/, '')}-${String(nextSeq).padStart(2, '0')}` : '',
+      channelOrderNo: isInvite ? `YQ${po.no.replace(/^PO/, '')}-${String(nextSeq).padStart(2, '0')}` : generateOnlineOrderNo(),
       payStatus: isInvite ? 'na' : 'unpaid',
-      status: isInvite ? 'pending_confirm' : 'pending_order',
+      status: isInvite ? 'pending_confirm' : 'pending_payment',
       shippingFee: 0,
       createdAt: now,
       remark,
@@ -1508,7 +1462,7 @@ function NewExecutionDialog({
     const totalQty = chosen.reduce((sum, line) => sum + Number(picked[line.id]), 0);
     const summary = isInvite
       ? `供应商 ${supplier}，邀约编号 ${exec.channelOrderNo}，邀约数量 ${totalQty} 件`
-      : `${platform} 平台，采购账号 ${accountName}，执行数量 ${totalQty} 件，待下单回填订单号`;
+      : `${platform} 平台，采购账号 ${accountName}，执行数量 ${totalQty} 件，系统自动回填订单号 ${exec.channelOrderNo}`;
     onSubmit(exec, summary);
   };
 
@@ -1555,7 +1509,7 @@ function NewExecutionDialog({
                   width={280}
                   onChange={(v) => setAccount(String(v))}
                 />
-                <div className="pm-field__hint">仅可选择已完成账号授权（系统 → 采购账号授权）的采购账号下单；未付款的执行可更换账号重新下单。</div>
+                <div className="pm-field__hint">仅可选择已完成账号授权（系统 → 采购账号授权）的采购账号下单；创建后系统自动回填渠道订单号，无需手动填写；未付款的执行可更换账号重新下单。</div>
               </div>
             </div>
           </>
@@ -1654,79 +1608,6 @@ function NoteDialog({ value, onClose, onSubmit }: { value: string; onClose: () =
           <label>备注</label>
           <div className="pm-field__control">
             <textarea className="pm-textarea" rows={4} placeholder="选填" value={text} onChange={(event) => setText(event.target.value)} />
-          </div>
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
-/* ---------- 回填/编辑订单号 ---------- */
-function BillDialog({
-  exec,
-  onClose,
-  onSubmit,
-}: {
-  exec: PurchaseExecution;
-  onClose: () => void;
-  onSubmit: (no: string, payStatus: 'paid' | 'unpaid') => void;
-}) {
-  const [value, setValue] = useState(exec.channelOrderNo);
-  const [payStatus, setPayStatus] = useState<'paid' | 'unpaid'>(exec.payStatus === 'paid' ? 'paid' : 'unpaid');
-  const [error, setError] = useState('');
-
-  return (
-    <Modal
-      title={exec.channelOrderNo ? '编辑渠道订单号' : '回填渠道订单号'}
-      width={520}
-      onClose={onClose}
-      footer={
-        <div>
-          <Btn onClick={onClose}>取消</Btn>
-          <Btn
-            type="primary"
-            onClick={() => {
-              const next = value.trim();
-              if (!next) {
-                setError('请填写渠道订单号');
-                return;
-              }
-              onSubmit(next, payStatus);
-            }}
-          >
-            保存
-          </Btn>
-        </div>
-      }
-    >
-      <div className="pm-modal-form">
-        <div className="pm-info-box">
-          平台：<b>{exec.platform || exec.channel}</b>　采购账号：<b>{exec.account || '-'}</b>
-        </div>
-        <div className="pm-field">
-          <label className="pm-required">渠道订单号</label>
-          <div className="pm-field__control">
-            <input
-              className={`pm-input${error ? ' is-error' : ''}`}
-              placeholder={`请输入 ${exec.platform || '平台'} 订单号`}
-              value={value}
-              onChange={(event) => { setValue(event.target.value); setError(''); }}
-            />
-            {error ? <div className="pm-field__error">{error}</div> : null}
-          </div>
-        </div>
-        <div className="pm-field">
-          <label>付款状态</label>
-          <div className="pm-field__control">
-            <div className="pm-radio-group">
-              {(['unpaid', 'paid'] as const).map((item) => (
-                <label key={item} className={`pm-radio${payStatus === item ? ' is-checked' : ''}`} onClick={() => setPayStatus(item)}>
-                  <span className="pm-radio__dot" />
-                  <span>{item === 'paid' ? '已付款' : '未付款'}</span>
-                </label>
-              ))}
-            </div>
-            <div className="pm-field__hint">回填订单号后，该执行数量计入实际采购；已付款的执行不可更换采购账号，通过接口同步数据。</div>
           </div>
         </div>
       </div>
