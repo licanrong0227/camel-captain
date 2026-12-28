@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Download, Info, Plus, Upload } from 'lucide-react';
+import { Copy, Download, Info, Plus, Upload } from 'lucide-react';
 import './purchase-management.css';
 import { TopBar } from './TopBar';
 import { Select, type SelectOption } from './Select';
@@ -581,14 +581,15 @@ export default function PoManagementPage({
                           <div className="pm-po-no">
                             <button
                               type="button"
-                              className="pm-link-btn pm-po-no__text"
+                              className="pt-inline-copy pm-po-no__text"
                               title="点击复制采购单号"
                               onClick={(event) => {
                                 event.stopPropagation();
                                 copyPoNo(po.no);
                               }}
                             >
-                              {po.no}
+                              <span className="pt-inline-copy__text">{po.no}</span>
+                              <Copy size={11} className="pt-inline-copy__icon" aria-hidden="true" />
                             </button>
                             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
                               <PoStatusTag po={po} />

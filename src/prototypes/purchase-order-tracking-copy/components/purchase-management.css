@@ -281,10 +281,22 @@
   margin-top: 3px;
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 4px 10px;
   font-size: 12px;
   color: #86909c;
   line-height: 1.4;
+}
+
+.pm-goods__meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+}
+
+.pm-goods__meta-label {
+  flex-shrink: 0;
 }
 
 .pm-goods__meta b {

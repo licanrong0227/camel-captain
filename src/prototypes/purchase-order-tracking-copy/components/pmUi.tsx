@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Copy } from 'lucide-react';
 import { Select, type SelectOption } from './Select';
 import {
   EXECUTION_STATUS_LABELS,
@@ -309,8 +310,8 @@ export function GoodsCell({
         </div>
         <div className="pm-goods__meta">
           {productCode ? (
-            <span>
-              编码{' '}
+            <span className="pm-goods__meta-item">
+              <span className="pm-goods__meta-label">编码</span>
               {onCopyProductCode ? (
                 <button
                   type="button"
@@ -322,6 +323,7 @@ export function GoodsCell({
                   }}
                 >
                   <span className="pt-inline-copy__text">{productCode}</span>
+                  <Copy size={11} className="pt-inline-copy__icon" aria-hidden="true" />
                 </button>
               ) : (
                 <b>{productCode}</b>
@@ -329,8 +331,9 @@ export function GoodsCell({
             </span>
           ) : null}
           {skuSpec ? (
-            <span>
-              SKU <b>{skuSpec}</b>
+            <span className="pm-goods__meta-item">
+              <span className="pm-goods__meta-label">SKU</span>
+              <b>{skuSpec}</b>
             </span>
           ) : null}
         </div>
