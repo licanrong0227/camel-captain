@@ -68,6 +68,7 @@ import {
   findOrderProduct,
   appendProductPurchase,
   buildOrderPurchaseRecords,
+  buildOrderPurchaseOrder,
   collectPurchaseNos,
   buildBlocks,
   summarizePurchase,
@@ -1128,6 +1129,20 @@ export default function MyOrderSplitMergePage() {
     openPurchaseForRows(rows, initialMethod);
   };
 
+  const openOrderPurchaseOrder = (poNo: string) => {
+    const existing = poDetailOrders.find((item) => item.no === poNo);
+    if (!existing) {
+      const built = buildOrderPurchaseOrder(orders, poNo);
+      if (!built) return;
+      setPoDetailOrders((prev) => [...prev, built]);
+      setPoDetailTarget({ poId: built.id, autoNext: false });
+    } else {
+      setPoDetailTarget({ poId: existing.id, autoNext: false });
+    }
+    setPurchaseTarget(null);
+    setDialogRequest(null);
+  };
+
   const handlePurchaseSubmit = (payload: {
     method: OrderPurchaseMethod;
     supplier: string;
@@ -1202,7 +1217,7 @@ export default function MyOrderSplitMergePage() {
     };
     setPurchaseDialog(null);
     setDialogRequest(null);
-    setPoDetailOrders([handoff]);
+    setPoDetailOrders((prev) => [...prev, handoff]);
     setPoDetailTarget({ poId: handoff.id, autoNext: true });
     notify('success', `采购单 ${result.poNo} 已创建，共 ${lines.length} 条采购明细`);
   };
@@ -2540,6 +2555,7 @@ export default function MyOrderSplitMergePage() {
           setDialogRequest(null);
         }}
         onStartPurchase={handleStartPurchaseFromInfo}
+        onOpenPurchaseOrder={openOrderPurchaseOrder}
       />
       {purchaseDialog ? (
         <OrderPurchaseDialog

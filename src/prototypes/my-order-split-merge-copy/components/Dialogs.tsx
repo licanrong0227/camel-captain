@@ -1099,122 +1099,17 @@ function buildPurchaseOrderRow(record: PurchaseRecord, index: number): PurchaseO
   };
 }
 
-function PurchaseOrderDetailDialog({
-  row,
-  product,
-  onClose,
-}: {
-  row: PurchaseOrderRow;
-  product: Product;
-  onClose: () => void;
-}) {
-  return (
-    <div className="mo-overlay" onMouseDown={onClose}>
-      <div
-        className="mo-dialog mo-purchase-dialog mo-purchase-detail-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-label="采购单详情"
-        onMouseDown={(event) => event.stopPropagation()}
-      >
-        <div className="mo-dialog-head">
-          <span className="mo-dialog-title">采购单详情</span>
-          <button type="button" className="mo-dialog-close" aria-label="关闭" onClick={onClose}>
-            <X size={18} />
-          </button>
-        </div>
-        <div className="mo-dialog-body mo-po-detail-body">
-          <div className="mo-po-detail-hero">
-            <div>
-              <div className="mo-po-detail-no">{row.poNo}</div>
-              <div className="mo-po-detail-time">创建时间：{row.createdAt}</div>
-            </div>
-            <span className={`o-tag o-tag--${row.tone}`}>{row.status}</span>
-          </div>
-          <div className="mo-po-detail-product">
-            <img src={product.img} alt="" />
-            <div className="mo-po-detail-product-info">
-              <div className="mo-po-detail-product-title">{product.itemName}</div>
-              <div className="prod-spec">
-                {product.attrs.map((attr) => (
-                  <span className="prod-attr" key={attr.label}>
-                    <em>{attr.label}：</em>
-                    {attr.value}
-                  </span>
-                ))}
-                <span className="prod-sep">|</span>
-                <span>SkuCode: {product.skuCode}</span>
-                <span className="prod-sep">|</span>
-                <span>线上产品编码：{product.itemCode}</span>
-              </div>
-            </div>
-          </div>
-          <div className="mo-po-detail-stats">
-            <div className="mo-po-detail-stat">
-              <span>计划数量</span>
-              <strong>{row.planQty}</strong>
-            </div>
-            <div className="mo-po-detail-stat">
-              <span>实际采购数量</span>
-              <strong>{row.actualQty}</strong>
-            </div>
-            <div className="mo-po-detail-stat">
-              <span>待采购数量</span>
-              <strong>{row.pendingQty}</strong>
-            </div>
-            <div className="mo-po-detail-stat">
-              <span>已入库数量</span>
-              <strong>{row.inboundQty}</strong>
-            </div>
-          </div>
-          <div className="mo-po-detail-grid">
-            <div className="mo-po-detail-item">
-              <span>采购方式</span>
-              <strong>{row.method}</strong>
-            </div>
-            <div className="mo-po-detail-item">
-              <span>供应商</span>
-              <strong>{row.supplier || '-'}</strong>
-            </div>
-            <div className="mo-po-detail-item">
-              <span>采购金额</span>
-              <strong>{row.amount}</strong>
-            </div>
-            <div className="mo-po-detail-item">
-              <span>来源订单</span>
-              <strong className="mo-po-detail-wrap">{row.sourceText || '-'}</strong>
-            </div>
-            <div className="mo-po-detail-item mo-po-detail-item--full">
-              <span>备注</span>
-              <strong className="mo-po-detail-wrap">{row.remark || '-'}</strong>
-            </div>
-          </div>
-          <div className="mo-po-detail-tip">
-            订单侧仅展示该订单商品关联的采购单信息，执行进度与入库情况以采购单管理为准。
-          </div>
-        </div>
-        <div className="mo-dialog-foot">
-          <div className="mo-dialog-actions mo-dialog-actions--right">
-            <button type="button" className="mo-btn" onClick={onClose}>
-              关闭
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export function PurchaseInfoDialog({
   product,
   onClose,
   onStartPurchase,
+  onOpenPurchaseOrder,
 }: {
   product: Product | null;
   onClose: () => void;
   onStartPurchase: () => void;
+  onOpenPurchaseOrder: (poNo: string) => void;
 }) {
-  const [detailRow, setDetailRow] = useState<PurchaseOrderRow | null>(null);
   if (!product) return null;
   const summary = summarizePurchase(product);
   const { state, ordered, purchased, remaining, records, hasActivePo } = summary;
@@ -1309,7 +1204,7 @@ export function PurchaseInfoDialog({
                           <button
                             type="button"
                             className="purchase-no-link"
-                            onClick={() => setDetailRow(row)}
+                            onClick={() => onOpenPurchaseOrder(row.poNo)}
                           >
                             {row.poNo}
                           </button>
@@ -1369,13 +1264,6 @@ export function PurchaseInfoDialog({
         </div>
       </div>
       </div>
-      {detailRow ? (
-        <PurchaseOrderDetailDialog
-          row={detailRow}
-          product={product}
-          onClose={() => setDetailRow(null)}
-        />
-      ) : null}
     </>
   );
 }

@@ -3,6 +3,14 @@ import toteImg from '../assets/order-tote.png';
 import chainImg from '../assets/order-chain.png';
 import clogsImg from '../assets/order-clogs.png';
 import burgundyImg from '../assets/order-burgundy.png';
+import type {
+  DetailLine,
+  ExecutionStatus,
+  ExecutionType,
+  PurchaseExecution,
+  PurchaseMethod,
+  PurchaseOrder,
+} from '../../purchase-order-tracking-copy/data/purchaseManagement';
 
 export const USD_CNY_RATE = 6.71;
 
@@ -308,6 +316,208 @@ export function buildOrderPurchaseRecords(input: {
     });
   });
   return { poNo, mergedLineCount: groups.size, records };
+}
+
+export function buildOrderPurchaseOrder(orders: Order[], poNo: string): PurchaseOrder | null {
+  const collected: { record: PurchaseRecord; product: Product; order: Order }[] = [];
+  const walk = (list: Order[]) => {
+    list.forEach((order) => {
+      order.products.forEach((product) => {
+        (product.purchases || []).forEach((record) => {
+          if (record.purchaseNo === poNo) collected.push({ record, product, order });
+        });
+      });
+      if (order.childOrders) walk(order.childOrders);
+    });
+  };
+  walk(orders);
+  if (!collected.length) return null;
+
+  const methodOf = (record: PurchaseRecord): PurchaseMethod => {
+    if (record.method) return record.method;
+    if (record.platform === '线下采购' || record.platform === '手工采购') return 'manual';
+    if (record.platform === '邀约采购') return 'invite';
+    return 'online';
+  };
+  const method = methodOf(collected[0].record);
+  const specOf = (product: Product) =>
+    product.skuCode || product.attrs.map((attr) => `${attr.label}:${attr.value}`).join(' ') || '-';
+  const productKey = (product: Product) => `${product.itemCode || product.id}||${specOf(product)}`;
+
+  const grouped = new Map<string, { product: Product; records: { record: PurchaseRecord; order: Order }[] }>();
+  collected.forEach(({ record, product, order }) => {
+    const key = productKey(product);
+    const group = grouped.get(key) || { product, records: [] };
+    group.records.push({ record, order });
+    grouped.set(key, group);
+  });
+
+  const lineIdByKey = new Map<string, string>();
+  const lines: DetailLine[] = Array.from(grouped.entries()).map(([key, group], index) => {
+    const lineId = `order-po-line-${poNo}-${index}`;
+    lineIdByKey.set(key, lineId);
+    const planQty = group.records.reduce((sum, { record }) => sum + (record.planQty ?? record.quantity), 0);
+    const closedQty = group.records.reduce((sum, { record }) => sum + (record.closedQty ?? 0), 0);
+    const explicitSource = group.records.flatMap(({ record }) => record.sourceOrders || []);
+    const sourceMap = new Map<string, number>();
+    if (explicitSource.length > 0) {
+      explicitSource.forEach((item) => {
+        sourceMap.set(item.orderNo, Math.max(sourceMap.get(item.orderNo) || 0, item.qty));
+      });
+    } else {
+      group.records.forEach(({ record, order }) => {
+        const qty = record.planQty ?? record.quantity;
+        sourceMap.set(order.platOrderNo, (sourceMap.get(order.platOrderNo) || 0) + qty);
+      });
+    }
+    const inboundQty = group.records.reduce((sum, { record }) => {
+      if (record.inboundQty !== undefined) return sum + record.inboundQty;
+      return sum + (record.status === '已入库' || record.status === '已出库' ? record.quantity : 0);
+    }, 0);
+    return {
+      id: lineId,
+      productCode: group.product.itemCode || group.product.id,
+      skuSpec: specOf(group.product),
+      title: group.product.itemName,
+      image: group.product.img,
+      sourceOrders: Array.from(sourceMap.entries()).map(([orderNo, qty]) => ({ orderNo, qty })),
+      planQty,
+      closedQty,
+      inboundQty,
+    };
+  });
+
+  const executionStatus = (record: PurchaseRecord): ExecutionStatus => {
+    if (record.method && record.poStatus) {
+      if (record.poStatus === 'void') return 'void';
+      const actual = record.actualQty ?? 0;
+      const inbound = record.inboundQty ?? 0;
+      if (actual > 0 && inbound >= actual) return 'inbound';
+      if (actual > 0) return 'pending_inbound';
+      if (method === 'manual') return 'pending_backfill';
+      if (method === 'invite') return 'pending_confirm';
+      return 'pending_payment';
+    }
+    switch (record.status) {
+      case '已拒绝':
+      case '已作废':
+        return 'void';
+      case '待确认':
+        return method === 'manual' ? 'pending_backfill' : method === 'invite' ? 'pending_confirm' : 'pending_payment';
+      case '待发货':
+        return 'pending_ship';
+      case '运输中':
+        return 'in_transit';
+      case '已签收待入库':
+        return 'pending_inbound';
+      case '已入库':
+      case '已出库':
+        return 'inbound';
+      default:
+        return method === 'manual' ? 'pending_backfill' : method === 'invite' ? 'pending_confirm' : 'pending_payment';
+    }
+  };
+  const execType: ExecutionType = method === 'online' ? 'online' : method === 'invite' ? 'invite' : 'manual';
+
+  const executions: PurchaseExecution[] = [];
+  collected.forEach(({ record, product }, index) => {
+    const legacy = !record.method || !record.poStatus;
+    const actualQty = legacy
+      ? record.status === '已拒绝' || record.status === '已作废'
+        ? 0
+        : record.quantity
+      : record.actualQty ?? 0;
+    const status = executionStatus(record);
+    if (actualQty <= 0 && status !== 'void') return;
+    const lineId = lineIdByKey.get(productKey(product));
+    if (!lineId) return;
+    const execQty = actualQty > 0 ? actualQty : record.planQty ?? record.quantity;
+    const unitPrice =
+      record.totalAmount && actualQty > 0 ? Math.round((record.totalAmount / actualQty) * 100) / 100 : 0;
+    const supplier = record.supplier && record.supplier !== '-' ? record.supplier : undefined;
+    const platform = method === 'online' ? (record.platform === '1688' ? '1688' : '其他平台') : undefined;
+    const voidReason =
+      status === 'void' ? (record.status === '已拒绝' ? '供应商已拒绝' : '执行已作废') : undefined;
+    executions.push({
+      id: `order-po-exec-${poNo}-${index}`,
+      type: execType,
+      channel: method === 'manual' ? '手工采购' : method === 'invite' ? '供应商邀约' : platform || '1688',
+      platform,
+      supplier: method === 'online' ? undefined : supplier,
+      account: method === 'online' ? '1688-测试账号A（已授权）' : undefined,
+      channelOrderNo: '',
+      payStatus: method === 'online' ? (status === 'pending_payment' ? 'unpaid' : 'paid') : 'na',
+      status,
+      shippingFee: 0,
+      remark: record.remark,
+      createdAt: record.createdAt,
+      voidReason,
+      lines: [
+        {
+          id: `order-po-exec-line-${poNo}-${index}`,
+          detailLineId: lineId,
+          qty: execQty,
+          unitPrice,
+          voided: status === 'void' || undefined,
+          voidReason: status === 'void' ? '执行已作废' : undefined,
+        },
+      ],
+    });
+  });
+
+  const totalPlanQty = lines.reduce((sum, line) => sum + line.planQty, 0);
+  const dateDigits = poNo.replace(/\D/g, '').slice(-9);
+  const id = Number(dateDigits) || Date.now();
+  const voidRecord = collected.find(
+    ({ record }) => record.poStatus === 'void' || (!record.poStatus && record.status === '已作废'),
+  );
+  const voided = Boolean(voidRecord);
+  const archived =
+    !voided && collected.some(({ record }) => record.poStatus === 'archived');
+  const createdAt = collected[0].record.createdAt;
+  const methodLabel = ORDER_PURCHASE_METHOD_LABELS[method];
+  const supplierName =
+    collected.find(({ record }) => record.supplier && record.supplier !== '-')?.record.supplier || undefined;
+  const remark = collected.find(({ record }) => record.remark)?.record.remark || '';
+  const logs: PurchaseOrder['logs'] = [];
+  if (voided) {
+    logs.push({
+      id: `order-po-log-${poNo}-void`,
+      time: createdAt,
+      action: '作废采购单',
+      content: voidRecord?.record.remark || '采购单已作废',
+    });
+  } else if (archived) {
+    logs.push({
+      id: `order-po-log-${poNo}-archived`,
+      time: createdAt,
+      action: '归档采购单',
+      content: '手工采购单已归档',
+    });
+  }
+  logs.push({
+    id: `order-po-log-${poNo}-created`,
+    time: createdAt,
+    action: '创建采购单',
+    content: `${methodLabel}，计划采购 ${totalPlanQty} 件${supplierName ? `，供应商 ${supplierName}` : ''}`,
+  });
+  return {
+    id,
+    no: poNo,
+    method,
+    creator: '订单采购',
+    createdAt,
+    remark,
+    supplierName: method === 'manual' ? supplierName : undefined,
+    source: 'order',
+    voided,
+    voidReason: voided ? voidRecord?.record.remark || '采购单已作废' : undefined,
+    archived,
+    archivedAt: archived ? createdAt : undefined,
+    lines,
+    executions,
+    logs,
+  };
 }
 
 export interface ProductSource {
