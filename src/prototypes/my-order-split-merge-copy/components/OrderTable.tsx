@@ -71,7 +71,7 @@ interface RowProps {
   onViewPurchase: (orderId: number, productIndex: number) => void;
   onApplyWaybill: (row: OrderRowRef) => void;
   onSpecifyWaybill: (row: OrderRowRef) => void;
-  onDaifaPurchase: (row: OrderRowRef) => void;
+  onStartPurchase: (row: OrderRowRef, productIndex?: number) => void;
   onMarkCompleted: (row: OrderRowRef) => void;
   onSubmitToPlatform: (row: OrderRowRef) => void;
   onApplyMoney: (row: OrderRowRef) => void;
@@ -225,7 +225,7 @@ function OrderRowItem({
   onViewPurchase,
   onApplyWaybill,
   onSpecifyWaybill,
-  onDaifaPurchase,
+  onStartPurchase,
   onMarkCompleted,
   onSubmitToPlatform,
   onApplyMoney,
@@ -273,7 +273,9 @@ function OrderRowItem({
   const hasDelivery = order.logistics.deliveryNos.some(Boolean);
   const showRouteAudit = !isOrig && status === 'new' && order.times.audit === '-' && !isUnpaid;
   const showApplyTrackNo = !isOrig && ['picking', 'warehouse', 'shipping'].includes(status);
-  const showDaifaPurchase = !isChild && ['picking', 'warehouse', 'shipping', 'completed'].includes(status);
+  const hasUnpurchased = order.products.some((product) => summarizePurchase(product).remaining > 0);
+  const showDaifaPurchase =
+    !isChild && ['picking', 'warehouse', 'shipping', 'completed'].includes(status) && hasUnpurchased;
   const showMarkCompleted = status === 'shipping' && !isChild;
   const showSubmitToPlatform = !isOrig && ['picking', 'warehouse', 'shipping'].includes(status);
   const showApplyMoney = status === 'completed' && !isChild && !order.applyRequested;
@@ -498,14 +500,27 @@ function OrderRowItem({
                   <SourceButton product={product} />
                   {(() => {
                     const purchase = summarizePurchase(product);
-                    if (purchase.state === '未采购') {
-                      return <span className="prod-purchase prod-purchase--none">未采购</span>;
+                    if (purchase.state === '未采购' && !purchase.hasActivePo) {
+                      return (
+                        <button
+                          type="button"
+                          className="prod-purchase prod-purchase--none"
+                          title="发起采购"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onStartPurchase(row, index);
+                          }}
+                        >
+                          未采购
+                        </button>
+                      );
                     }
+                    const label = purchase.state === '未采购' ? '采购中' : purchase.state;
                     return (
                       <button
                         type="button"
                         className={`prod-purchase prod-purchase--${
-                          purchase.state === '部分采购' ? 'partial' : 'done'
+                          purchase.state === '已采购' ? 'done' : 'partial'
                         }`}
                         title="查看采购信息"
                         onClick={(event) => {
@@ -513,7 +528,7 @@ function OrderRowItem({
                           onViewPurchase(order.id, index);
                         }}
                       >
-                        {purchase.state}
+                        {label}
                         <ChevronRight size={12} />
                       </button>
                     );
@@ -671,11 +686,11 @@ function OrderRowItem({
               className="row-action"
               onClick={(event) => {
                 event.stopPropagation();
-                onDaifaPurchase(row);
+                onStartPurchase(row);
               }}
             >
               <Package size={14} />
-              <span>代发采购</span>
+              <span>发起采购</span>
             </button>
           ) : null}
           <button
@@ -930,7 +945,7 @@ export function OrderTable({
   onViewPurchase,
   onApplyWaybill,
   onSpecifyWaybill,
-  onDaifaPurchase,
+  onStartPurchase,
   onMarkCompleted,
   onSubmitToPlatform,
   onApplyMoney,
@@ -964,7 +979,7 @@ export function OrderTable({
   onViewPurchase: (orderId: number, productIndex: number) => void;
   onApplyWaybill: (row: OrderRowRef) => void;
   onSpecifyWaybill: (row: OrderRowRef) => void;
-  onDaifaPurchase: (row: OrderRowRef) => void;
+  onStartPurchase: (row: OrderRowRef, productIndex?: number) => void;
   onMarkCompleted: (row: OrderRowRef) => void;
   onSubmitToPlatform: (row: OrderRowRef) => void;
   onApplyMoney: (row: OrderRowRef) => void;
@@ -1057,7 +1072,7 @@ export function OrderTable({
                         onViewPurchase={onViewPurchase}
                         onApplyWaybill={onApplyWaybill}
                         onSpecifyWaybill={onSpecifyWaybill}
-                        onDaifaPurchase={onDaifaPurchase}
+                        onStartPurchase={onStartPurchase}
                         onMarkCompleted={onMarkCompleted}
                         onSubmitToPlatform={onSubmitToPlatform}
                         onApplyMoney={onApplyMoney}

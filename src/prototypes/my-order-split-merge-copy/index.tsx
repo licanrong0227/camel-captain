@@ -2,7 +2,12 @@
  * @name 我的订单 · 拆单合单
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnnotationViewer, useProtoDevState, type AnnotationSourceDocument } from '@axhub/annotation';
+import {
+  AnnotationViewer,
+  useProtoDevState,
+  type AnnotationDirectoryRouteNode,
+  type AnnotationSourceDocument,
+} from '@axhub/annotation';
 import annotationSourceDocument from './annotation-source.json';
 import {
   ArrowDownUp,
@@ -22,6 +27,7 @@ import {
   Search,
   Send,
   Settings,
+  ShoppingCart,
   Truck,
   Upload,
   UserPen,
@@ -31,15 +37,15 @@ import './style.css';
 import { TopBar } from './components/TopBar';
 import { OrderTable, MARK_TAGS } from './components/OrderTable';
 import { SelectBox } from './components/SelectBox';
-import { SplitDialog } from './components/SplitDialog';
-import { MergeDialog, type MergeTrackChoice } from './components/MergeDialog';
+import { SplitDialog, type SplitInitialScenario } from './components/SplitDialog';
+import { MergeDialog, type MergeInitialScenario, type MergeTrackChoice } from './components/MergeDialog';
 import { SplitOriginDialog, PackageDialog, RowPromptDialog, RouteAuditDialog, ApplyWaybillDialog, ChannelDialog, ZipDialog, PurchaseInfoDialog, ImportSourceDialog } from './components/Dialogs';
-import { DaifaPurchaseDialog } from './components/DaifaPurchaseDialog';
+import { OrderPurchaseDialog, type OrderPurchaseItem } from './components/OrderPurchaseDialog';
 import UnifiedExportDialog from '../common/UnifiedExportDialog';
 import { EXPORT_PAGE_KEYS, type ExportSourcePage } from '../common/unified-export-data';
 import ExportCreatedDialog from '../common/ExportCreatedDialog';
-import { OrderDetailDialog } from './components/OrderDetailDialog';
-import { BatchDeclareDialog } from '../my-order-batch-declare/BatchDeclareDialog';
+import { OrderDetailDialog, type OrderDetailInitialDialog } from './components/OrderDetailDialog';
+import { BatchDeclareDialog, type BatchDeclareInitialDialog } from '../my-order-batch-declare/BatchDeclareDialog';
 import {
   ActiveFiltersBar,
   AdvancedFilterDialog,
@@ -59,6 +65,8 @@ import {
   createInitialOrders,
   findOrderProduct,
   appendProductPurchase,
+  buildOrderPurchaseRecords,
+  collectPurchaseNos,
   buildBlocks,
   summarizePurchase,
   isHighRiskOrder,
@@ -80,8 +88,9 @@ import {
   type Order,
   type OrderBlock,
   type OrderRowRef,
+  type OrderPurchaseMethod,
+  type OrderPurchaseSelection,
   type Product,
-  type PurchaseRecord,
   type TabKey,
 } from './data/orders';
 
@@ -156,16 +165,18 @@ const PAYMENT_STAGE_KEYS: Record<string, string> = {
 function blockPurchaseStage(block: OrderBlock): string {
   let purchased = 0;
   let remaining = 0;
+  let hasActivePo = false;
   block.rows.forEach((row) => {
     row.order.products.forEach((product) => {
       const summary = summarizePurchase(product);
       purchased += summary.purchased;
       remaining += summary.remaining;
+      if (summary.hasActivePo) hasActivePo = true;
     });
   });
-  if (purchased <= 0) return 'none';
-  if (remaining > 0) return 'doing';
-  return 'done';
+  if (remaining <= 0) return 'done';
+  if (purchased > 0 || hasActivePo) return 'doing';
+  return 'none';
 }
 
 function classifySubStatus(tab: TabKey, block: OrderBlock): string {
@@ -285,6 +296,8 @@ export default function MyOrderSplitMergePage() {
   const exportSourcePage = resolveExportSourcePage(protoState.export_source_page);
   const [exportOpen, setExportOpen] = useState(false);
   const [exportCreatedOpen, setExportCreatedOpen] = useState(false);
+  const [dialogRequest, setDialogRequest] = useState<{ dialog: string; token: number } | null>(null);
+  const dialogTokenRef = useRef(0);
 
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [expandedId, setExpandedId] = useState<number | null>(null);
@@ -330,11 +343,10 @@ export default function MyOrderSplitMergePage() {
   const purchaseProduct = purchaseTarget
     ? findOrderProduct(orders, purchaseTarget.orderId, purchaseTarget.productIndex)
     : null;
-  const [daifaOrderId, setDaifaOrderId] = useState<number | null>(null);
-  const daifaOrder = useMemo(
-    () => (daifaOrderId != null ? findOrderEverywhere(orders, daifaOrderId) : null),
-    [daifaOrderId, orders],
-  );
+  const [purchaseDialog, setPurchaseDialog] = useState<{
+    items: OrderPurchaseItem[];
+    initialMethod?: OrderPurchaseMethod;
+  } | null>(null);
   const syncTimer = useRef<number | null>(null);
 
   const notify = useCallback((type: ToastType, text: string) => {
@@ -683,6 +695,7 @@ export default function MyOrderSplitMergePage() {
       return next;
     });
     setSplitOrder(null);
+    setDialogRequest(null);
     setExpandedId(null);
     clearSelection();
     notify('success', '拆包成功');
@@ -763,9 +776,43 @@ export default function MyOrderSplitMergePage() {
     setOrders((prev) => patchOrderTree(prev, orderId, updater));
   }, []);
 
+  const openPurchaseForOrder = (order: Order, initialMethod?: OrderPurchaseMethod) => {
+    const items: OrderPurchaseItem[] = order.products.map((product, productIndex) => ({
+      order,
+      product,
+      productIndex,
+    }));
+    if (!items.some((item) => summarizePurchase(item.product).remaining > 0)) {
+      notify('warning', '当前订单商品均已采购完成，无需发起采购');
+      return;
+    }
+    setPurchaseDialog({ items, initialMethod });
+  };
+
+  const openPurchaseForRows = (rows: OrderRowRef[], initialMethod?: OrderPurchaseMethod) => {
+    const expanded = expandRowsForPackage(rows);
+    const seen = new Set<string>();
+    const items: OrderPurchaseItem[] = [];
+    expanded.forEach((row) => {
+      row.order.products.forEach((product, productIndex) => {
+        const key = `${row.order.id}-${productIndex}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        items.push({ order: row.order, product, productIndex });
+      });
+    });
+    if (!items.some((item) => summarizePurchase(item.product).remaining > 0)) {
+      notify('warning', '所选订单商品均已采购完成，无需发起采购');
+      return;
+    }
+    setPurchaseDialog({ items, initialMethod });
+  };
+
   const handleOpenPurchaseFromDetail = (orderId: number) => {
     setDetailRow(null);
-    setDaifaOrderId(orderId);
+    const order = findOrderEverywhere(orders, orderId);
+    if (!order) return;
+    openPurchaseForOrder(order);
   };
 
   const handleOpenOrigin = (row: OrderRowRef) => {
@@ -773,8 +820,8 @@ export default function MyOrderSplitMergePage() {
   };
 
   // ----- 合包 -----
-  const handleBatchMerge = () => {
-    const rows = selectedRows;
+  const handleBatchMerge = (rowsOverride?: OrderRowRef[]) => {
+    const rows = rowsOverride || selectedRows;
     if (rows.length === 0) return;
     const err = validateMergePackageRows(rows);
     if (err) {
@@ -805,6 +852,7 @@ export default function MyOrderSplitMergePage() {
       }),
     );
     setMergeRows([]);
+    setDialogRequest(null);
     setExpandedId(null);
     clearSelection();
     notify('success', '合包成功');
@@ -834,8 +882,9 @@ export default function MyOrderSplitMergePage() {
     notify('success', '解除合包成功');
   };
 
-  const handleBatchUnmerge = () => {
-    const mergedSelected = selectedRows.filter(isOrderMergedRow);
+  const handleBatchUnmerge = (rowsOverride?: OrderRowRef[]) => {
+    const rows = rowsOverride || selectedRows;
+    const mergedSelected = rows.filter(isOrderMergedRow);
     if (mergedSelected.length === 0) {
       notify('warning', '请选择已合包的订单');
       return;
@@ -1048,20 +1097,110 @@ export default function MyOrderSplitMergePage() {
     });
   };
 
-  const handleDaifaPurchase = (row: OrderRowRef) => {
-    setDaifaOrderId(row.order.id);
+  const handleStartPurchase = (row: OrderRowRef, productIndex?: number) => {
+    if (productIndex == null) {
+      openPurchaseForOrder(row.order);
+      return;
+    }
+    const product = row.order.products[productIndex];
+    if (!product) {
+      openPurchaseForOrder(row.order);
+      return;
+    }
+    if (summarizePurchase(product).remaining <= 0) {
+      notify('warning', '当前商品已采购完成，无需发起采购');
+      return;
+    }
+    setPurchaseDialog({
+      items: [{ order: row.order, product, productIndex }],
+    });
   };
 
-  const handleDaifaConfirm = (
-    orderId: number,
-    items: { productIndex: number; record: PurchaseRecord }[],
-  ) => {
+  const handleBatchStartPurchase = (rows: OrderRowRef[], initialMethod?: OrderPurchaseMethod) => {
+    if (rows.length === 0) return;
+    openPurchaseForRows(rows, initialMethod);
+  };
+
+  const handlePurchaseSubmit = (payload: {
+    method: OrderPurchaseMethod;
+    supplier: string;
+    remark: string;
+    selections: OrderPurchaseSelection[];
+  }) => {
+    const result = buildOrderPurchaseRecords({
+      method: payload.method,
+      supplier: payload.supplier,
+      remark: payload.remark,
+      selections: payload.selections,
+      existingNos: collectPurchaseNos(orders),
+    });
     setOrders((prev) =>
-      items.reduce(
-        (next, item) => appendProductPurchase(next, orderId, item.productIndex, item.record),
+      result.records.reduce(
+        (next, item) => appendProductPurchase(next, item.orderId, item.productIndex, item.record),
         prev,
       ),
     );
+    const createdAt = nowText();
+    const handoffId = Date.now();
+    const methodLabel = payload.method === 'online' ? '线上采购' : payload.method === 'invite' ? '邀约采购' : '手工采购';
+    const lineMap = new Map<
+      string,
+      { product: OrderPurchaseSelection['product']; skuSpec: string; planQty: number; sourceOrders: Map<string, number> }
+    >();
+    payload.selections.forEach((selection) => {
+      const spec =
+        selection.product.skuCode ||
+        selection.product.attrs.map((attr) => `${attr.label}:${attr.value}`).join(' ') ||
+        '-';
+      const key = `${selection.product.itemCode || selection.product.id}||${spec}`;
+      const group =
+        lineMap.get(key) ||
+        { product: selection.product, skuSpec: spec, planQty: 0, sourceOrders: new Map<string, number>() };
+      group.planQty += selection.qty;
+      group.sourceOrders.set(selection.orderNo, (group.sourceOrders.get(selection.orderNo) || 0) + selection.qty);
+      lineMap.set(key, group);
+    });
+    const lines = Array.from(lineMap.values()).map((group, index) => ({
+      id: `handoff-line-${handoffId}-${index}`,
+      productCode: group.product.itemCode || group.product.id,
+      skuSpec: group.skuSpec,
+      title: group.product.itemName,
+      image: group.product.img,
+      sourceOrders: Array.from(group.sourceOrders.entries()).map(([orderNo, qty]) => ({ orderNo, qty })),
+      planQty: group.planQty,
+      closedQty: 0,
+      inboundQty: 0,
+    }));
+    const totalPlanQty = lines.reduce((sum, line) => sum + line.planQty, 0);
+    const sourceOrderNos = Array.from(new Set(payload.selections.map((item) => item.orderNo))).join('、');
+    const handoff = {
+      id: handoffId,
+      no: result.poNo,
+      method: payload.method,
+      creator: '订单采购',
+      createdAt,
+      remark: payload.remark,
+      supplierName: payload.method === 'manual' ? payload.supplier || undefined : undefined,
+      source: 'order',
+      lines,
+      executions: [],
+      logs: [
+        {
+          id: `handoff-log-${handoffId}`,
+          time: createdAt,
+          action: '创建采购单',
+          content: `${methodLabel}，来源订单 ${sourceOrderNos}，计划采购 ${totalPlanQty} 件${payload.supplier ? `，供应商 ${payload.supplier}` : ''}`,
+        },
+      ],
+    };
+    try {
+      window.localStorage.setItem('po-handoff-v2', JSON.stringify(handoff));
+    } catch (error) {
+      // 本地存储不可用时仍进入采购单管理
+    }
+    setPurchaseDialog(null);
+    setDialogRequest(null);
+    window.location.href = '../purchase-order-tracking-copy/?page=purchase-order-management&handoff=1';
   };
 
   const handleMarkCompleted = (row: OrderRowRef) => {
@@ -1213,10 +1352,22 @@ export default function MyOrderSplitMergePage() {
     setPurchaseTarget({ orderId, productIndex });
   };
 
-  const handlePurchase = (record: PurchaseRecord) => {
+  const handleStartPurchaseFromInfo = () => {
     if (!purchaseTarget) return;
     const target = purchaseTarget;
-    setOrders((prev) => appendProductPurchase(prev, target.orderId, target.productIndex, record));
+    const order = findOrderEverywhere(orders, target.orderId);
+    const product = purchaseProduct;
+    setPurchaseTarget(null);
+    setDialogRequest(null);
+    if (!order || !product) return;
+    if (summarizePurchase(product).remaining <= 0) {
+      notify('warning', '当前商品已采购完成，无需发起采购');
+      return;
+    }
+    setPurchaseDialog({
+      items: [{ order, product, productIndex: target.productIndex }],
+      initialMethod: 'online',
+    });
   };
 
   // ----- 批量动作 -----
@@ -1269,8 +1420,8 @@ export default function MyOrderSplitMergePage() {
     notify('success', `已修改 ${rows.length} 个订单的买家邮编`);
   };
 
-  const handleBatchDelete = () => {
-    const rows = selectedRows;
+  const handleBatchDelete = (rowsOverride?: OrderRowRef[]) => {
+    const rows = rowsOverride || selectedRows;
     const count = rows.length;
     setMoreOpen(false);
     if (count === 0) return;
@@ -1314,6 +1465,429 @@ export default function MyOrderSplitMergePage() {
       (r) => ids.has(r.order.id) || (isOrderMergedRow(r) && Boolean(r.order.packageNo) && pkgNos.has(r.order.packageNo as string)),
     );
   };
+
+  const closeAllDialogs = () => {
+    setAdvOpen(false);
+    setConfigOpen(false);
+    setImportSourceOpen(false);
+    setExportOpen(false);
+    setExportCreatedOpen(false);
+    setConfirmState(null);
+    setApplyWaybillState(null);
+    setRowPrompt(null);
+    setRouteAuditRow(null);
+    setSplitOrder(null);
+    setMergeRows([]);
+    setDetailRow(null);
+    setPackageDialogNo(null);
+    setPackageDialogStacked(false);
+    setDeclareOpen(false);
+    setOriginParentId(null);
+    setChannelTarget(null);
+    setZipOpen(false);
+    setPurchaseTarget(null);
+    setPurchaseDialog(null);
+    setSelectedIds(new Set());
+    setSortOpen(false);
+    setMoreOpen(false);
+    setBatchMarkOpen(false);
+  };
+
+  const handleDirectoryRoute = (node: AnnotationDirectoryRouteNode) => {
+    const raw = typeof node.route === 'string' ? node.route.trim() : '';
+    if (!raw) return;
+    const [pageId, dialogId = ''] = raw.split(':');
+    if (pageId !== 'my-order-split-merge') return;
+    if (!dialogId) {
+      closeAllDialogs();
+      setDialogRequest(null);
+      return;
+    }
+    dialogTokenRef.current += 1;
+    setDialogRequest({ dialog: dialogId, token: dialogTokenRef.current });
+  };
+
+  useEffect(() => {
+    if (!dialogRequest) return;
+    const dialogId = dialogRequest.dialog;
+    closeAllDialogs();
+    const rowOf = (orderId: number) => allRows.find((r) => r.order.id === orderId);
+    switch (dialogId) {
+      case 'advanced-filter':
+        setAdvOpen(true);
+        break;
+      case 'order-config':
+        setConfigOpen(true);
+        break;
+      case 'import-source':
+        setImportSourceOpen(true);
+        break;
+      case 'export':
+      case 'export-manage':
+      case 'export-create-template':
+        setExportOpen(true);
+        break;
+      case 'export-created':
+      case 'task-manager':
+        setExportCreatedOpen(true);
+        break;
+      case 'split':
+      case 'split-qty-over':
+      case 'split-qty-remaining':
+      case 'split-less-packages':
+      case 'split-track-unassigned': {
+        const order = orders.find((o) => o.id === 80111);
+        if (order) setSplitOrder(order);
+        else notify('warning', '未找到可拆包的演示订单');
+        break;
+      }
+      case 'split-child': {
+        const row = rowOf(80251);
+        if (row) handleSplitClick(row);
+        break;
+      }
+      case 'split-merged': {
+        const row = rowOf(80102);
+        if (row) handleSplitClick(row);
+        break;
+      }
+      case 'split-already': {
+        const parent = orders.find((o) => o.id === 80099);
+        if (parent) handleSplitClick({ key: 'order-80099', order: parent, kind: 'normal' });
+        break;
+      }
+      case 'split-shipped': {
+        const row = rowOf(80106);
+        if (row) handleSplitClick(row);
+        break;
+      }
+      case 'split-outbound': {
+        const row = rowOf(80111);
+        if (row) {
+          handleSplitClick({
+            ...row,
+            order: {
+              ...row.order,
+              statusKey: 'warehouse',
+              times: { ...row.order.times, outbound: '2026-12-26 10:00:00' },
+            },
+          });
+        }
+        break;
+      }
+      case 'split-track-submitted': {
+        const row = rowOf(80111);
+        if (row) {
+          handleSplitClick({
+            ...row,
+            order: {
+              ...row.order,
+              logistics: { ...row.order.logistics, trackSubmitted: true },
+            },
+          });
+        }
+        break;
+      }
+      case 'split-not-enough': {
+        const row = rowOf(80104);
+        if (row) handleSplitClick(row);
+        break;
+      }
+      case 'merge': {
+        const rows = [rowOf(80109), rowOf(80111)].filter(Boolean) as OrderRowRef[];
+        if (rows.length === 2) setMergeRows(rows);
+        else notify('warning', '未找到可合包的演示订单');
+        break;
+      }
+      case 'merge-channel-diff': {
+        const rows = [rowOf(80104), rowOf(80105)].filter(Boolean) as OrderRowRef[];
+        if (rows.length === 2) setMergeRows(rows);
+        else notify('warning', '未找到可合包的演示订单');
+        break;
+      }
+      case 'merge-channel-missing': {
+        const rows = [rowOf(80104), rowOf(80118)].filter(Boolean) as OrderRowRef[];
+        if (rows.length === 2) setMergeRows(rows);
+        else notify('warning', '未找到可合包的演示订单');
+        break;
+      }
+      case 'merge-track-diff': {
+        const rows = [rowOf(80106), rowOf(80107)].filter(Boolean) as OrderRowRef[];
+        if (rows.length === 2) setMergeRows(rows);
+        else notify('warning', '未找到可合包的演示订单');
+        break;
+      }
+      case 'merge-less-checked': {
+        const rows = [rowOf(80109), rowOf(80111)].filter(Boolean) as OrderRowRef[];
+        if (rows.length === 2) setMergeRows(rows);
+        break;
+      }
+      case 'merge-less-two': {
+        const rows = [rowOf(80109)].filter(Boolean) as OrderRowRef[];
+        setSelectedIds(new Set(rows.map((r) => r.order.id)));
+        handleBatchMerge(rows);
+        break;
+      }
+      case 'merge-split-child': {
+        const rows = [rowOf(80251), rowOf(80104)].filter(Boolean) as OrderRowRef[];
+        setSelectedIds(new Set(rows.map((r) => r.order.id)));
+        handleBatchMerge(rows);
+        break;
+      }
+      case 'merge-split-origin': {
+        const parent = orders.find((o) => o.id === 80099);
+        const other = rowOf(80104);
+        if (parent && other) {
+          const parentRow: OrderRowRef = { key: 'order-80099', order: parent, kind: 'normal' };
+          setSelectedIds(new Set([80104]));
+          handleBatchMerge([parentRow, other]);
+        }
+        break;
+      }
+      case 'merge-already-merged': {
+        const rows = [rowOf(80102), rowOf(80104)].filter(Boolean) as OrderRowRef[];
+        setSelectedIds(new Set(rows.map((r) => r.order.id)));
+        handleBatchMerge(rows);
+        break;
+      }
+      case 'merge-address': {
+        const rows = [rowOf(80104), rowOf(80112)].filter(Boolean) as OrderRowRef[];
+        setSelectedIds(new Set(rows.map((r) => r.order.id)));
+        handleBatchMerge(rows);
+        break;
+      }
+      case 'merge-contact': {
+        const base = rowOf(80104);
+        const other = rowOf(80118);
+        if (base && other) {
+          const changed: OrderRowRef = {
+            ...base,
+            order: {
+              ...base.order,
+              buyer: { ...base.order.buyer, contactName: '其他联系人', mobile: '+33 1 5559999' },
+            },
+          };
+          setSelectedIds(new Set([80104, 80118]));
+          handleBatchMerge([changed, other]);
+        }
+        break;
+      }
+      case 'merge-store': {
+        const rows = [rowOf(80112), rowOf(80110)].filter(Boolean) as OrderRowRef[];
+        setSelectedIds(new Set(rows.map((r) => r.order.id)));
+        handleBatchMerge(rows);
+        break;
+      }
+      case 'merge-track-submitted': {
+        const base = rowOf(80104);
+        const other = rowOf(80118);
+        if (base && other) {
+          const submitted: OrderRowRef = {
+            ...base,
+            order: {
+              ...base.order,
+              logistics: { ...base.order.logistics, trackSubmitted: true },
+            },
+          };
+          setSelectedIds(new Set([80104, 80118]));
+          handleBatchMerge([submitted, other]);
+        }
+        break;
+      }
+      case 'cancel-split': {
+        const parent = orders.find((o) => o.id === 80099);
+        if (parent) handleCancelSplit(parent);
+        break;
+      }
+      case 'unmerge':
+        handleUnmergePackage('261119M73NMH');
+        break;
+      case 'unmerge-batch': {
+        const rows = [rowOf(80114), rowOf(80115), rowOf(80116), rowOf(80117)].filter(Boolean) as OrderRowRef[];
+        setSelectedIds(new Set(rows.map((r) => r.order.id)));
+        handleBatchUnmerge(rows);
+        break;
+      }
+      case 'unmerge-none': {
+        const rows = [rowOf(80104), rowOf(80118)].filter(Boolean) as OrderRowRef[];
+        setSelectedIds(new Set(rows.map((r) => r.order.id)));
+        handleBatchUnmerge(rows);
+        break;
+      }
+      case 'unmerge-submitted-batch': {
+        const rows = [rowOf(80116), rowOf(80119)].filter(Boolean) as OrderRowRef[];
+        setSelectedIds(new Set(rows.map((r) => r.order.id)));
+        handleBatchUnmerge(rows);
+        break;
+      }
+      case 'unmerge-submitted-package':
+        setPackageDialogNo('261224P8T5K');
+        handleUnmergePackage('261224P8T5K');
+        break;
+      case 'merged-void': {
+        const row = rowOf(80102);
+        if (row) handleVoid(row);
+        break;
+      }
+      case 'merged-delete': {
+        const row = rowOf(80102);
+        if (row) handleDeleteRow(row);
+        break;
+      }
+      case 'merged-batch-delete': {
+        const rows = [rowOf(80102), rowOf(80104)].filter(Boolean) as OrderRowRef[];
+        setSelectedIds(new Set(rows.map((r) => r.order.id)));
+        handleBatchDelete(rows);
+        break;
+      }
+      case 'detail':
+      case 'detail-edit':
+      case 'detail-purchase-cost':
+      case 'detail-other-cost':
+      case 'detail-apply-track':
+      case 'detail-confirm-again':
+      case 'detail-alert':
+      case 'detail-image': {
+        const row = rowOf(80111);
+        if (row) setDetailRow(row);
+        else notify('warning', '未找到订单详情演示数据');
+        break;
+      }
+      case 'origin':
+        setOriginParentId(80099);
+        break;
+      case 'package':
+        setPackageDialogStacked(false);
+        setPackageDialogNo('261119M73NMH');
+        break;
+      case 'route-audit': {
+        const row = rowOf(80102);
+        if (row) setRouteAuditRow(row);
+        break;
+      }
+      case 'apply-waybill': {
+        const row = rowOf(80102);
+        if (row) handleApplyWaybill(row);
+        break;
+      }
+      case 'specify-waybill': {
+        const row = rowOf(80102);
+        if (row) handleSpecifyWaybill(row);
+        break;
+      }
+      case 'channel': {
+        const rows = [rowOf(80104), rowOf(80102)].filter(Boolean) as OrderRowRef[];
+        if (rows.length > 0) {
+          setChannelTarget({
+            rows,
+            current: rows[0].order.logistics.provider || '',
+            hasMerged: rows.some(isOrderMergedRow),
+            hasIndependent: rows.some((r) => !isOrderMergedRow(r)),
+          });
+        }
+        break;
+      }
+      case 'zip':
+        setSelectedIds(new Set([80104, 80105]));
+        setZipOpen(true);
+        break;
+      case 'daifa-purchase':
+      case 'daifa-edit':
+      case 'purchase-create':
+      case 'purchase-compare': {
+        const row = rowOf(80108) || allRows[0];
+        if (row) openPurchaseForOrder(row.order, requestDialog === 'purchase-compare' ? 'online' : 'online');
+        break;
+      }
+      case 'purchase-info':
+        setPurchaseTarget({ orderId: 80111, productIndex: 0 });
+        break;
+      case 'back-order': {
+        const row = rowOf(80106);
+        if (row) handleBackOrder(row);
+        break;
+      }
+      case 'reissue': {
+        const row = rowOf(80110);
+        if (row) handleReissue(row);
+        break;
+      }
+      case 'void': {
+        const row = rowOf(80106);
+        if (row) handleVoid(row);
+        break;
+      }
+      case 'delete-batch': {
+        const rows = [rowOf(80104), rowOf(80105)].filter(Boolean) as OrderRowRef[];
+        if (rows.length > 0) handleBatchDelete(rows);
+        break;
+      }
+      case 'batch-declare':
+      case 'declare-import':
+      case 'declare-batch-name':
+      case 'declare-feature':
+      case 'declare-hs-code':
+      case 'declare-refresh-channel':
+      case 'declare-preview':
+        setDeclareOpen(true);
+        break;
+      default:
+        notify('warning', '原型中未找到该弹窗');
+        break;
+    }
+  }, [dialogRequest]);
+
+  const requestDialog = dialogRequest?.dialog;
+  const detailInitialDialog: OrderDetailInitialDialog | undefined =
+    requestDialog === 'detail-edit'
+      ? 'edit'
+      : requestDialog === 'detail-purchase-cost'
+        ? 'purchase-cost'
+        : requestDialog === 'detail-other-cost'
+          ? 'other-cost'
+          : requestDialog === 'detail-apply-track'
+            ? 'apply-track'
+            : requestDialog === 'detail-confirm-again'
+              ? 'confirm-again'
+              : requestDialog === 'detail-alert'
+                ? 'alert'
+                : requestDialog === 'detail-image'
+                  ? 'preview-image'
+                  : undefined;
+  const exportInitialDialog =
+    requestDialog === 'export-manage'
+      ? 'manage'
+      : requestDialog === 'export-create-template'
+        ? 'create-template'
+        : undefined;
+  const exportCreatedInitialTask =
+    requestDialog === 'task-manager' ? true : requestDialog === 'export-created' ? false : undefined;
+  const declareInitialDialog: BatchDeclareInitialDialog | undefined =
+    requestDialog === 'declare-import'
+      ? 'import'
+      : requestDialog === 'declare-batch-name'
+        ? 'batch-name'
+        : requestDialog === 'declare-feature'
+          ? 'batch-feature'
+          : requestDialog === 'declare-hs-code'
+            ? 'hs-code'
+            : requestDialog === 'declare-refresh-channel'
+                ? 'refresh-channel'
+                : requestDialog === 'declare-preview'
+                  ? 'preview'
+                  : undefined;
+  const splitInitialScenario: SplitInitialScenario | undefined =
+    requestDialog === 'split-qty-over'
+      ? 'qty-over'
+      : requestDialog === 'split-qty-remaining'
+        ? 'qty-remaining'
+        : requestDialog === 'split-less-packages'
+          ? 'less-packages'
+          : requestDialog === 'split-track-unassigned'
+            ? 'track-unassigned'
+            : undefined;
+  const mergeInitialScenario: MergeInitialScenario | undefined =
+    requestDialog === 'merge-less-checked' ? 'less-than-2' : undefined;
 
   return (
     <div className="hd-page mo-page">
@@ -1563,7 +2137,7 @@ export default function MyOrderSplitMergePage() {
             onViewPurchase={handleViewPurchase}
             onApplyWaybill={handleApplyWaybill}
             onSpecifyWaybill={handleSpecifyWaybill}
-            onDaifaPurchase={handleDaifaPurchase}
+            onStartPurchase={handleStartPurchase}
             onMarkCompleted={handleMarkCompleted}
             onSubmitToPlatform={handleSubmitToPlatform}
             onApplyMoney={handleApplyMoney}
@@ -1585,7 +2159,7 @@ export default function MyOrderSplitMergePage() {
               type="button"
               className="batch-btn"
               disabled={batchDisabled}
-              onClick={handleBatchMerge}
+              onClick={() => handleBatchMerge()}
             >
               <PackagePlus size={13} />
               <span>合包</span>
@@ -1594,10 +2168,19 @@ export default function MyOrderSplitMergePage() {
               type="button"
               className="batch-btn"
               disabled={batchDisabled}
-              onClick={handleBatchUnmerge}
+              onClick={() => handleBatchUnmerge()}
             >
               <PackageMinus size={13} />
               <span>解除合包</span>
+            </button>
+            <button
+              type="button"
+              className="batch-btn"
+              disabled={batchDisabled}
+              onClick={() => handleBatchStartPurchase(selectedRows)}
+            >
+              <ShoppingCart size={13} />
+              <span>发起采购</span>
             </button>
             <button
               type="button"
@@ -1728,21 +2311,11 @@ export default function MyOrderSplitMergePage() {
                   >
                     同步订单详情
                   </button>
-                  <button
-                    type="button"
-                    className="batch-popover-item"
-                    onClick={() => {
-                      setMoreOpen(false);
-                      notify('success', `已向 ${selectedCount} 个订单发起邀约采购`);
-                    }}
-                  >
-                    邀约采购
-                  </button>
                   <div className="batch-popover-divider" />
                   <button
                     type="button"
                     className="batch-popover-item batch-popover-item--danger"
-                    onClick={handleBatchDelete}
+                    onClick={() => handleBatchDelete()}
                   >
                     删除
                   </button>
@@ -1828,26 +2401,41 @@ export default function MyOrderSplitMergePage() {
       <SplitDialog
         open={!!splitOrder}
         order={splitOrder}
-        onClose={() => setSplitOrder(null)}
+        onClose={() => {
+          setSplitOrder(null);
+          setDialogRequest(null);
+        }}
         onConfirm={handleSplitConfirm}
         notify={notify}
+        initialScenario={splitInitialScenario}
+        scenarioToken={dialogRequest?.token}
       />
       <MergeDialog
         open={mergeRows.length > 0}
         orders={mergeRows.map((r) => r.order)}
-        onClose={() => setMergeRows([])}
+        onClose={() => {
+          setMergeRows([]);
+          setDialogRequest(null);
+        }}
         onConfirm={handleMergeConfirm}
         notify={notify}
+        initialScenario={mergeInitialScenario}
+        scenarioToken={dialogRequest?.token}
       />
       <OrderDetailDialog
         row={liveDetailRow}
-        onClose={() => setDetailRow(null)}
+        onClose={() => {
+          setDetailRow(null);
+          setDialogRequest(null);
+        }}
         onCopy={handleCopy}
         notify={notify}
         onUpdateOrder={handleUpdateOrder}
         onUpdatePackage={handleUpdatePackage}
         packageOrders={liveDetailPackage}
         onOpenPurchase={handleOpenPurchaseFromDetail}
+        initialDialog={detailInitialDialog}
+        dialogToken={dialogRequest?.token}
       />
       <SplitOriginDialog
         parent={originParent}
@@ -1943,18 +2531,37 @@ export default function MyOrderSplitMergePage() {
       />
       <PurchaseInfoDialog
         product={purchaseProduct}
-        onClose={() => setPurchaseTarget(null)}
-        onPurchase={handlePurchase}
-        notify={notify}
+        onClose={() => {
+          setPurchaseTarget(null);
+          setDialogRequest(null);
+        }}
+        onStartPurchase={handleStartPurchaseFromInfo}
       />
-      <DaifaPurchaseDialog
-        order={daifaOrder}
-        onClose={() => setDaifaOrderId(null)}
-        onConfirm={handleDaifaConfirm}
-        notify={notify}
-      />
+      {purchaseDialog ? (
+        <OrderPurchaseDialog
+          key={`${purchaseDialog.initialMethod || 'online'}-${purchaseDialog.items
+            .map((item) => `${item.order.id}-${item.productIndex}`)
+            .join('|')}`}
+          items={purchaseDialog.items}
+          initialMethod={purchaseDialog.initialMethod}
+          onClose={() => {
+            setPurchaseDialog(null);
+            setDialogRequest(null);
+          }}
+          onSubmit={handlePurchaseSubmit}
+          notify={notify}
+        />
+      ) : null}
       {declareOpen ? (
-        <BatchDeclareDialog onClose={() => setDeclareOpen(false)} annotationIds={false} />
+        <BatchDeclareDialog
+          onClose={() => {
+            setDeclareOpen(false);
+            setDialogRequest(null);
+          }}
+          annotationIds={false}
+          initialDialog={declareInitialDialog}
+          dialogToken={dialogRequest?.token}
+        />
       ) : null}
       {advOpen ? (
         <AdvancedFilterDialog
@@ -1991,14 +2598,29 @@ export default function MyOrderSplitMergePage() {
         open={exportOpen}
         sourcePage={exportSourcePage}
         annotationId="export-dialog-mapped"
-        onClose={() => setExportOpen(false)}
+        initialDialog={exportInitialDialog}
+        dialogToken={dialogRequest?.token}
+        onClose={() => {
+          setExportOpen(false);
+          setDialogRequest(null);
+        }}
         onExported={() => {
           setExportOpen(false);
+          setDialogRequest(null);
           setExportCreatedOpen(true);
         }}
         onNotify={notify}
       />
-      {exportCreatedOpen ? <ExportCreatedDialog onClose={() => setExportCreatedOpen(false)} /> : null}
+      {exportCreatedOpen ? (
+        <ExportCreatedDialog
+          initialTaskOpen={exportCreatedInitialTask}
+          dialogToken={dialogRequest?.token}
+          onClose={() => {
+            setExportCreatedOpen(false);
+            setDialogRequest(null);
+          }}
+        />
+      ) : null}
       <AnnotationViewer
         source={annotationSourceDocument as unknown as AnnotationSourceDocument}
         options={{
@@ -2008,6 +2630,7 @@ export default function MyOrderSplitMergePage() {
           showThemeToggle: true,
           showColorFilter: true,
           emptyWhenNoData: true,
+          onDirectoryRoute: handleDirectoryRoute,
         }}
       />
     </div>

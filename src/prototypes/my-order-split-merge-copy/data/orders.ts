@@ -29,6 +29,7 @@ export interface ProductAttr {
 }
 
 export type PurchaseStatus =
+  | '待采购'
   | '待确认'
   | '待发货'
   | '运输中'
@@ -38,14 +39,38 @@ export type PurchaseStatus =
   | '已拒绝'
   | '已作废';
 
+export type OrderPurchaseMethod = 'online' | 'invite' | 'manual';
+
+export type OrderPoStatus = 'pending' | 'purchasing' | 'completed' | 'archived' | 'void';
+
+export const ORDER_PURCHASE_METHOD_LABELS: Record<OrderPurchaseMethod, string> = {
+  online: '线上采购',
+  invite: '邀约采购',
+  manual: '手工采购',
+};
+
+export interface PurchaseSourceOrder {
+  orderNo: string;
+  qty: number;
+}
+
 export interface PurchaseRecord {
   purchaseNo: string;
-  platform: '1688' | '线下采购' | '其他平台';
+  platform: '1688' | '线下采购' | '其他平台' | '线上采购' | '邀约采购' | '手工采购';
   supplier: string;
   quantity: number;
   status: PurchaseStatus;
   createdAt: string;
   totalAmount?: number;
+  method?: OrderPurchaseMethod;
+  planQty?: number;
+  totalPlanQty?: number;
+  actualQty?: number;
+  closedQty?: number;
+  inboundQty?: number;
+  poStatus?: OrderPoStatus;
+  sourceOrders?: PurchaseSourceOrder[];
+  remark?: string;
 }
 
 export interface VirtualPurchaseRecord {
@@ -94,6 +119,7 @@ export interface PurchaseSummary {
   purchased: number;
   remaining: number;
   records: PurchaseRecord[];
+  hasActivePo: boolean;
 }
 
 export function isCountedPurchase(record: PurchaseRecord): boolean {
@@ -106,7 +132,10 @@ export function summarizePurchase(product: Product): PurchaseSummary {
   const purchased = Math.min(countedQty, product.quantity);
   const remaining = Math.max(0, product.quantity - purchased);
   const state: PurchaseState = purchased <= 0 ? '未采购' : remaining > 0 ? '部分采购' : '已采购';
-  return { state, ordered: product.quantity, purchased, remaining, records };
+  const hasActivePo = records.some(
+    (record) => !!record.method && (record.poStatus === 'pending' || record.poStatus === 'purchasing'),
+  );
+  return { state, ordered: product.quantity, purchased, remaining, records, hasActivePo };
 }
 
 function purchase(
@@ -185,6 +214,100 @@ export function appendProductPurchase(
     return changed ? next : list;
   };
   return updateList(orders);
+}
+
+export function collectPurchaseNos(orders: Order[]): string[] {
+  const result: string[] = [];
+  const walk = (list: Order[]) => {
+    list.forEach((order) => {
+      order.products.forEach((product) => (product.purchases || []).forEach((record) => result.push(record.purchaseNo)));
+      if (order.childOrders) walk(order.childOrders);
+    });
+  };
+  walk(orders);
+  return result;
+}
+
+export interface OrderPurchaseSelection {
+  orderId: number;
+  orderNo: string;
+  productIndex: number;
+  product: Product;
+  qty: number;
+}
+
+export function buildOrderPurchaseRecords(input: {
+  method: OrderPurchaseMethod;
+  supplier?: string;
+  remark?: string;
+  selections: OrderPurchaseSelection[];
+  existingNos: string[];
+}): { poNo: string; mergedLineCount: number; records: { orderId: number; productIndex: number; record: PurchaseRecord }[] } {
+  const now = new Date();
+  const pad = (value: number, length = 2) => String(value).padStart(length, '0');
+  const datePart = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
+  const prefix = `PO${datePart}`;
+  let maxSeq = 0;
+  input.existingNos.forEach((no) => {
+    if (no.startsWith(prefix)) {
+      const tail = no.slice(prefix.length);
+      if (/^\d+$/.test(tail)) maxSeq = Math.max(maxSeq, parseInt(tail, 10));
+    }
+  });
+  const poNo = `${prefix}${String(maxSeq + 1).padStart(6, '0')}`;
+  const createdAt = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+
+  const groups = new Map<
+    string,
+    {
+      selections: OrderPurchaseSelection[];
+      sourceOrders: PurchaseSourceOrder[];
+      totalPlanQty: number;
+    }
+  >();
+  input.selections.forEach((selection) => {
+    const { product } = selection;
+    const spec = product.skuCode || product.attrs.map((attr) => `${attr.label}:${attr.value}`).join(' ');
+    const key = `${product.itemCode || product.id}||${spec}`;
+    const group = groups.get(key) || { selections: [], sourceOrders: [], totalPlanQty: 0 };
+    group.selections.push(selection);
+    const source = group.sourceOrders.find((item) => item.orderNo === selection.orderNo);
+    if (source) source.qty += selection.qty;
+    else group.sourceOrders.push({ orderNo: selection.orderNo, qty: selection.qty });
+    group.totalPlanQty += selection.qty;
+    groups.set(key, group);
+  });
+
+  const platform: PurchaseRecord['platform'] =
+    input.method === 'manual' ? '手工采购' : input.method === 'invite' ? '邀约采购' : '线上采购';
+  const records: { orderId: number; productIndex: number; record: PurchaseRecord }[] = [];
+  groups.forEach((group) => {
+    group.selections.forEach((selection) => {
+      records.push({
+        orderId: selection.orderId,
+        productIndex: selection.productIndex,
+        record: {
+          purchaseNo: poNo,
+          platform,
+          method: input.method,
+          supplier: input.method === 'manual' ? input.supplier || '' : '-',
+          quantity: 0,
+          actualQty: 0,
+          planQty: selection.qty,
+          totalPlanQty: group.totalPlanQty,
+          closedQty: 0,
+          inboundQty: 0,
+          poStatus: 'pending',
+          status: '待采购',
+          createdAt,
+          totalAmount: 0,
+          sourceOrders: group.sourceOrders.map((item) => ({ ...item })),
+          remark: input.remark,
+        },
+      });
+    });
+  });
+  return { poNo, mergedLineCount: groups.size, records };
 }
 
 export interface ProductSource {

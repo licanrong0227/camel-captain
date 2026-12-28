@@ -316,3 +316,18 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+.pr-source-tag--online {
+  background: #e8f3ff;
+  color: #2c7bfc;
+}
+
+.pr-source-tag--invite {
+  background: #f0edff;
+  color: #6b4eff;
+}
+
+.pr-source-tag--manual {
+  background: #fff1e3;
+  color: #ff7d29;
+}

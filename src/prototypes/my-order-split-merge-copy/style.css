@@ -1763,6 +1763,12 @@ input {
 .prod-purchase--none {
   background: #f2f3f5;
   color: #86909c;
+  cursor: pointer;
+}
+
+.prod-purchase--none:hover {
+  background: #e8e9ec;
+  color: #4e5969;
 }
 
 .prod-purchase--partial {
@@ -3970,6 +3976,12 @@ input {
 }
 
 .purchase-no-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
   color: #ff7d29;
   font-weight: 500;
   text-decoration: none;

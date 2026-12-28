@@ -83,18 +83,24 @@ function QtyInput({ value, max, onChange }: { value: number; max: number; onChan
   );
 }
 
+export type SplitInitialScenario = 'qty-over' | 'qty-remaining' | 'less-packages' | 'track-unassigned';
+
 export function SplitDialog({
   open,
   order,
   onClose,
   onConfirm,
   notify,
+  initialScenario,
+  scenarioToken,
 }: {
   open: boolean;
   order: Order | null;
   onClose: () => void;
   onConfirm: (packages: PackageDraft[]) => void;
   notify: (type: ToastType, text: string) => void;
+  initialScenario?: SplitInitialScenario;
+  scenarioToken?: number;
 }) {
   const [qtys, setQtys] = useState<number[][]>([]);
   const [assignments, setAssignments] = useState<number[]>([]);
@@ -122,7 +128,45 @@ export function SplitDialog({
       setQtys(order.products.map(() => [0]));
       setAssignments(order.logistics.deliveryNos.map(() => -1));
     }
-  }, [open, order?.id]);
+  }, [open, order?.id, scenarioToken]);
+
+  useEffect(() => {
+    if (!open || !order || !initialScenario) return;
+    const draft = order.products.map(() => [0, 0]);
+    if (initialScenario === 'qty-over') {
+      if (draft[0] && order.products[0]) draft[0][0] = order.products[0].quantity + 1;
+      setQtys(draft);
+      setAssignments(order.logistics.deliveryNos.map(() => -1));
+      setTrackError([]);
+      notify('error', '包裹数量之和不能超过原订单数量');
+    } else if (initialScenario === 'qty-remaining') {
+      if (draft[0] && order.products[0]) draft[0][0] = 1;
+      setQtys(draft);
+      setAssignments(order.logistics.deliveryNos.map(() => -1));
+      setTrackError([]);
+      notify('warning', '请将所有商品数量分配到包裹中，剩余数量须为 0');
+    } else if (initialScenario === 'less-packages') {
+      order.products.forEach((product, ri) => {
+        draft[ri][0] = product.quantity;
+      });
+      setQtys(draft);
+      setAssignments(order.logistics.deliveryNos.map(() => -1));
+      setTrackError([]);
+      notify('warning', '至少需要拆成 2 个有商品的包裹');
+    } else if (initialScenario === 'track-unassigned') {
+      if (order.products[0]) {
+        draft[0][0] = Math.max(1, order.products[0].quantity - 1);
+        draft[0][1] = 1;
+      }
+      order.products.slice(1).forEach((product, idx) => {
+        draft[idx + 1][1] = product.quantity;
+      });
+      setQtys(draft);
+      setAssignments(order.logistics.deliveryNos.map(() => -1));
+      setTrackError(order.logistics.deliveryNos.length > 0 ? [0] : []);
+      notify('warning', `请为运单号 ${order.logistics.deliveryNos[0] || ''} 指定所属包裹`);
+    }
+  }, [open, order?.id, initialScenario, scenarioToken]);
 
   useEffect(
     () => () => {

@@ -93,15 +93,9 @@
         "icon": "",
         "children": [
           {
-            "title": "采购单跟踪",
+            "title": "采购单管理",
             "path": "",
             "icon": "email",
-            "children": []
-          },
-          {
-            "title": "补录采购单",
-            "path": "",
-            "icon": "shopping",
             "children": []
           },
           {

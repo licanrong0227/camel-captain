@@ -17,6 +17,7 @@ import type { DeclareRow, Order, OrderCosts, OrderDelivery, OrderRowRef, OtherCo
 import {
   USD_CNY_RATE,
   VIRTUAL_PURCHASES,
+  ORDER_PURCHASE_METHOD_LABELS,
   isCountedPurchase,
   isMergedOrder,
   money,
@@ -43,7 +44,7 @@ const DETAIL_TABS: { key: DetailTab; label: string }[] = [
   { key: 'remark', label: '备注' },
   { key: 'time', label: '时间' },
   { key: 'log', label: '日志跟踪' },
-  { key: 'logistics', label: '代发包裹' },
+  { key: 'logistics', label: '采购单' },
   { key: 'international', label: '国际物流' },
 ];
 
@@ -332,6 +333,7 @@ interface OtherCostDraft {
 }
 
 const PURCHASE_STATUS_TONE: Record<string, string> = {
+  待采购: 'warn',
   待确认: 'warn',
   待发货: 'warn',
   运输中: 'blue',
@@ -367,6 +369,21 @@ function PurchaseCostDialog({ order, onClose }: { order: Order; onClose: () => v
       .filter(Boolean)
       .join(' ');
     (product.purchases || []).forEach((record, recordIndex) => {
+      const poStatusLabels: Record<string, string> = {
+        pending: '待采购',
+        purchasing: '采购中',
+        completed: '已完成',
+        archived: '已归档',
+        void: '已作废',
+      };
+      const poTone: Record<string, string> = {
+        pending: 'warn',
+        purchasing: 'blue',
+        completed: 'success',
+        archived: 'gray',
+        void: 'gray',
+      };
+      const hasMethod = !!record.method && !!record.poStatus;
       rows.push({
         key: `${product.id}-${record.purchaseNo}-${recordIndex}`,
         purchaseNo: record.purchaseNo,
@@ -374,14 +391,16 @@ function PurchaseCostDialog({ order, onClose }: { order: Order; onClose: () => v
         img: product.img,
         productName: product.itemName,
         skuText: `SkuCode: ${product.skuCode || '-'}${spec ? ` · ${spec}` : ''}`,
-        platform: record.platform,
+        platform: record.method ? ORDER_PURCHASE_METHOD_LABELS[record.method] : record.platform,
         supplier: record.supplier,
-        quantity: String(record.quantity),
-        status: record.status,
-        statusTone: PURCHASE_STATUS_TONE[record.status] || 'gray',
+        quantity: hasMethod ? String(record.actualQty ?? 0) : String(record.quantity),
+        status: hasMethod ? poStatusLabels[record.poStatus as string] || record.status : record.status,
+        statusTone: hasMethod
+          ? poTone[record.poStatus as string] || 'gray'
+          : PURCHASE_STATUS_TONE[record.status] || 'gray',
         createdAt: record.createdAt,
         amount: record.totalAmount || 0,
-        counted: isCountedPurchase(record),
+        counted: hasMethod ? record.poStatus !== 'void' : isCountedPurchase(record),
       });
     });
   });
@@ -456,7 +475,7 @@ function PurchaseCostDialog({ order, onClose }: { order: Order; onClose: () => v
                 <tr>
                   <th>采购单号</th>
                   <th>商品/SKU</th>
-                  <th>采购平台/供应商</th>
+                  <th>采购方式/供应商</th>
                   <th>数量</th>
                   <th>状态</th>
                   <th>采购时间</th>
@@ -472,7 +491,7 @@ function PurchaseCostDialog({ order, onClose }: { order: Order; onClose: () => v
                       ) : (
                         <a
                           className="purchase-no-link"
-                          href={`/prototypes/purchase-order-tracking/?searchType=platformOrderNo&searchValue=${encodeURIComponent(row.purchaseNo)}`}
+                          href="/prototypes/purchase-order-tracking-copy/?page=purchase-order-management"
                           target="_blank"
                           rel="noopener noreferrer"
                         >
@@ -780,6 +799,15 @@ interface LogEntry {
 
 const LOG_PAGE_SIZE = 10;
 
+export type OrderDetailInitialDialog =
+  | 'edit'
+  | 'purchase-cost'
+  | 'other-cost'
+  | 'apply-track'
+  | 'confirm-again'
+  | 'alert'
+  | 'preview-image';
+
 export function OrderDetailDialog({
   row,
   onClose,
@@ -789,6 +817,8 @@ export function OrderDetailDialog({
   onOpenPurchase,
   packageOrders = [],
   onUpdatePackage,
+  initialDialog,
+  dialogToken,
 }: {
   row: OrderRowRef | null;
   onClose: () => void;
@@ -798,6 +828,8 @@ export function OrderDetailDialog({
   onOpenPurchase: (orderId: number, productIndex: number) => void;
   packageOrders?: Order[];
   onUpdatePackage?: (packageNo: string, updater: (order: Order) => Order) => void;
+  initialDialog?: OrderDetailInitialDialog;
+  dialogToken?: number;
 }) {
   if (!row) return null;
   return (
@@ -811,6 +843,8 @@ export function OrderDetailDialog({
       onOpenPurchase={onOpenPurchase}
       packageOrders={packageOrders}
       onUpdatePackage={onUpdatePackage}
+      initialDialog={initialDialog}
+      dialogToken={dialogToken}
     />
   );
 }
@@ -824,6 +858,8 @@ function OrderDetailContent({
   onOpenPurchase,
   packageOrders = [],
   onUpdatePackage,
+  initialDialog,
+  dialogToken,
 }: {
   row: OrderRowRef;
   onClose: () => void;
@@ -833,6 +869,8 @@ function OrderDetailContent({
   onOpenPurchase: (orderId: number, productIndex: number) => void;
   packageOrders?: Order[];
   onUpdatePackage?: (packageNo: string, updater: (order: Order) => Order) => void;
+  initialDialog?: OrderDetailInitialDialog;
+  dialogToken?: number;
 }) {
   const order = row.order;
   const [tab, setTab] = useState<DetailTab>('basic');
@@ -1060,10 +1098,22 @@ function OrderDetailContent({
   }
   order.products.forEach((product) => {
     (product.purchases || []).forEach((record) => {
+      if (record.method) {
+        const methodLabel = ORDER_PURCHASE_METHOD_LABELS[record.method];
+        const planQty = record.totalPlanQty ?? record.planQty ?? 0;
+        logs.push({
+          time: record.createdAt,
+          title: '发起采购',
+          content: `创建采购单 ${record.purchaseNo}，${methodLabel}，计划采购 ${planQty} 件`,
+          account: '采购员',
+        });
+        return;
+      }
+      const legacyMethod = record.platform === '线下采购' ? '手工采购' : '线上采购';
       logs.push({
         time: record.createdAt,
-        title: '代发采购',
-        content: `采购平台订单号 ${record.purchaseNo}，供应商 ${record.supplier || '-'}，采购数量 ${record.quantity}`,
+        title: '发起采购',
+        content: `采购单 ${record.purchaseNo}，${legacyMethod}，采购数量 ${record.quantity}`,
         account: '采购员',
       });
     });
@@ -1114,28 +1164,48 @@ function OrderDetailContent({
     }, 320);
   };
 
-  // ---- 代发包裹 ----
+  // ---- 采购单 ----
   const packageRows = order.products.flatMap((product, productIndex) =>
-    (product.purchases || []).map((record, recordIndex) => ({
-      key: `${product.id}-${productIndex}-${recordIndex}-${record.purchaseNo}`,
-      img: product.img,
-      purchaseNo: record.purchaseNo,
-      amount: money(product.price * 0.3 * record.quantity),
-      fee: '0',
-      buyerAccount: record.platform === '线下采购' ? '-' : '骆驼队长1688采购',
-      supplier: record.supplier || '-',
-      status: ['运输中', '已签收待入库', '已入库', '已出库'].includes(record.status) ? '已发货' : '未发货',
-      createdAt: slashTime(record.createdAt),
-    })),
+    (product.purchases || []).map((record, recordIndex) => {
+      const poStatusLabels: Record<string, string> = {
+        pending: '待采购',
+        purchasing: '采购中',
+        completed: '已完成',
+        archived: '已归档',
+        void: '已作废',
+      };
+      const hasMethod = !!record.method && !!record.poStatus;
+      return {
+        key: `${product.id}-${productIndex}-${recordIndex}-${record.purchaseNo}`,
+        img: product.img,
+        purchaseNo: record.purchaseNo,
+        amount: hasMethod ? money(record.totalAmount || 0) : money(product.price * 0.3 * record.quantity),
+        fee: '0',
+        buyerAccount: hasMethod
+          ? record.method === 'online'
+            ? '骆驼队长1688采购'
+            : '-'
+          : record.platform === '线下采购'
+            ? '-'
+            : '骆驼队长1688采购',
+        supplier: record.supplier || '-',
+        status: hasMethod
+          ? poStatusLabels[record.poStatus as string] || record.status
+          : ['运输中', '已签收待入库', '已入库', '已出库'].includes(record.status)
+            ? '已发货'
+            : '未发货',
+        createdAt: slashTime(record.createdAt),
+      };
+    }),
   );
 
   const openPurchaseTracking = (purchaseNo: string) => {
     if (!purchaseNo || purchaseNo === '-') {
-      notify('warning', '暂无采购平台订单号');
+      notify('warning', '暂无采购单号');
       return;
     }
     window.open(
-      `/prototypes/purchase-order-tracking/?searchType=platformOrderNo&searchValue=${encodeURIComponent(purchaseNo)}`,
+      '/prototypes/purchase-order-tracking-copy/?page=purchase-order-management',
       '_blank',
       'noopener,noreferrer',
     );
@@ -1304,7 +1374,7 @@ function OrderDetailContent({
     footerActions.push({ key: 'complete', label: '标记已完成', onClick: handleMarkComplete });
   }
   if (order.statusKey === 'picking') {
-    footerActions.push({ key: 'daifa', label: '代发采购', onClick: handleDaifaPurchase });
+    footerActions.push({ key: 'purchase', label: '发起采购', onClick: handleDaifaPurchase });
   }
   if (['picking', 'warehouse', 'shipping'].includes(order.statusKey)) {
     footerActions.push({
@@ -1319,6 +1389,31 @@ function OrderDetailContent({
   if (order.statusKey === 'completed') {
     footerActions.push({ key: 'sync', label: '同步请款状态', onClick: handleSyncMoney });
   }
+
+  useEffect(() => {
+    if (!initialDialog) return;
+    setPrompt(null);
+    setOtherCostEdit(null);
+    setPurchaseCostOpen(false);
+    setConfirmAgainNo(null);
+    setAlertText(null);
+    setPreviewImg(null);
+    if (initialDialog === 'edit') {
+      openFieldEdit('名称', buyer.contactName || '', (value) => updateBuyer({ contactName: value }));
+    } else if (initialDialog === 'purchase-cost') {
+      setPurchaseCostOpen(true);
+    } else if (initialDialog === 'other-cost') {
+      setOtherCostEdit([...otherCostItems]);
+    } else if (initialDialog === 'apply-track') {
+      openTrackPrompt();
+    } else if (initialDialog === 'confirm-again') {
+      setConfirmAgainNo(deliveryNo || 'LP425834280CN');
+    } else if (initialDialog === 'alert') {
+      setAlertText('请款申请已提交，请前往请款记录查看详细结果');
+    } else if (initialDialog === 'preview-image') {
+      setPreviewImg(order.products[0]?.img || '');
+    }
+  }, [dialogToken]);
 
   return (
     <>
@@ -2432,13 +2527,13 @@ function OrderDetailContent({
                       <tr>
                         <th style={{ width: 54 }}>序号</th>
                         <th style={{ width: 84 }}>图片</th>
-                        <th style={{ minWidth: 176 }}>采购平台订单号</th>
+                        <th style={{ minWidth: 176 }}>采购单号</th>
                         <th style={{ minWidth: 140 }}>运单号</th>
                         <th style={{ width: 96 }}>采购金额</th>
                         <th style={{ width: 90 }}>采购运费</th>
                         <th style={{ minWidth: 110 }}>买手号</th>
                         <th style={{ minWidth: 150 }}>供应商</th>
-                        <th style={{ width: 88 }}>物流状态</th>
+                        <th style={{ width: 88 }}>采购状态</th>
                         <th style={{ width: 150 }}>创建时间</th>
                         <th style={{ width: 70 }}>操作</th>
                       </tr>

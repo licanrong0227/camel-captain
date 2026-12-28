@@ -91,8 +91,9 @@ function parseSearchTerms(value: string): string[] {
 
 const SOURCE_FILTER_OPTIONS: SelectOption[] = [
   { label: '全部', value: '' },
-  { label: '系统采购单', value: 'system' },
-  { label: '补录采购单', value: 'virtual' },
+  { label: '线上采购', value: 'online' },
+  { label: '邀约采购', value: 'invite' },
+  { label: '手工采购', value: 'manual' },
 ];
 
 const PAGE_SIZE_OPTIONS: SelectOption[] = [
@@ -101,7 +102,7 @@ const PAGE_SIZE_OPTIONS: SelectOption[] = [
   { label: '50条/页', value: 50 },
 ];
 
-const SOURCE_ORDER: ReportSource[] = ['system', 'virtual'];
+const SOURCE_ORDER: ReportSource[] = ['online', 'invite', 'manual'];
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
 function amountText(value: number, zeroAsDash = true): string {
@@ -685,7 +686,7 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
                     <thead>
                       <tr>
                         <th>采购单号</th>
-                        <th>数据来源</th>
+                        <th>采购方式</th>
                         <th>线上产品编码</th>
                         <th>SKU规格型号</th>
                         <th>采购渠道</th>
@@ -763,7 +764,7 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
                       <tr>
                         <th>平台单号</th>
                         <th>采购单号</th>
-                        <th>数据来源</th>
+                        <th>采购方式</th>
                         <th>采购渠道</th>
                         <th className="is-right">采购数量</th>
                         <th className="is-right">商品成本（RMB）</th>
@@ -817,7 +818,7 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
           <thead>
             <tr>
               <th>采购单号</th>
-              <th>数据来源</th>
+              <th>采购方式</th>
               <th>平台单号</th>
               <th>线上产品编码</th>
               <th>SKU规格型号</th>
@@ -856,7 +857,7 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
             <tr>
               <th className="pr-expand-th" />
               <th>采购单号</th>
-              <th>数据来源</th>
+              <th>采购方式</th>
               <th>供应商名称</th>
               <th>采购渠道</th>
               <SortableTh label="采购时间" sortKey="purchaseTime" align="left" />
@@ -890,7 +891,7 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
             <tr>
               <th className="pr-expand-th" />
               <th>平台单号</th>
-              <th>数据来源</th>
+              <th>采购方式</th>
               <SortableTh label="采购单数" sortKey="purchaseCount" />
               <SortableTh label="SKU数" sortKey="skuCount" />
               <SortableTh label="采购数量" sortKey="purchaseQty" />
@@ -922,7 +923,7 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
             <th className="pr-expand-th" />
             <th>SKU规格型号</th>
             <th>线上产品编码</th>
-            <th>数据来源</th>
+            <th>采购方式</th>
             <SortableTh label="平台订单数" sortKey="orderCount" />
             <SortableTh label="采购单数" sortKey="purchaseCount" />
             <SortableTh label="采购数量" sortKey="purchaseQty" />
@@ -1016,7 +1017,7 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
                         </div>
                       </div>
                       <div className="pt-query-item">
-                        <span className="pt-query-label">数据来源</span>
+                        <span className="pt-query-label">采购方式</span>
                         <Select
                           value={source}
                           options={SOURCE_FILTER_OPTIONS}

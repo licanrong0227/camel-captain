@@ -41,6 +41,7 @@ function sourceMock(product: Product): SourceMock {
 }
 
 const HISTORY_STATUS_TEXT: Record<PurchaseStatus, string> = {
+  待采购: '待采购',
   待确认: '待确认',
   待发货: '已确认',
   运输中: '已发货',
@@ -145,11 +146,15 @@ export function DaifaPurchaseDialog({
   onClose,
   onConfirm,
   notify,
+  initialDialog,
+  dialogToken,
 }: {
   order: Order | null;
   onClose: () => void;
   onConfirm: (orderId: number, items: { productIndex: number; record: PurchaseRecord }[]) => void;
   notify: (type: 'warning' | 'error' | 'success', text: string) => void;
+  initialDialog?: 'edit';
+  dialogToken?: number;
 }) {
   const [activeTab, setActiveTab] = useState<TabKey>('all');
   const [rows, setRows] = useState<DaifaRowState[]>([]);
@@ -178,8 +183,12 @@ export function DaifaPurchaseDialog({
     if (statuses.some((status) => status.key === 'unpurchased')) setActiveTab('unpurchased');
     else if (statuses.some((status) => status.key === 'partial')) setActiveTab('partial');
     else setActiveTab('all');
-    setEditTarget(null);
-  }, [orderId]);
+    setEditTarget(
+      initialDialog === 'edit' && nextRows.length > 0
+        ? { productIndex: 0, initialQty: Math.max(1, nextRows[0].confirmQty) }
+        : null,
+    );
+  }, [orderId, initialDialog, dialogToken]);
 
   const statusMap = useMemo(() => {
     const map: Record<number, RowStatus> = {};

@@ -10,18 +10,24 @@ export interface MergeTrackChoice {
   provider?: string;
 }
 
+export type MergeInitialScenario = 'less-than-2';
+
 export function MergeDialog({
   open,
   orders,
   onClose,
   onConfirm,
   notify,
+  initialScenario,
+  scenarioToken,
 }: {
   open: boolean;
   orders: Order[];
   onClose: () => void;
   onConfirm: (selectedOrders: Order[], choice: MergeTrackChoice) => void;
   notify: (type: ToastType, text: string) => void;
+  initialScenario?: MergeInitialScenario;
+  scenarioToken?: number;
 }) {
   const [checkedIds, setCheckedIds] = useState<Set<number>>(new Set());
   const [selectedTrackNo, setSelectedTrackNo] = useState<string>('__reapply__');
@@ -42,7 +48,13 @@ export function MergeDialog({
     setCheckedIds(new Set(orders.map((o) => o.id)));
     setSelectedTrackNo(trackOptions[0] || '__reapply__');
     setSelectedChannel('');
-  }, [open, idsKey]);
+  }, [open, idsKey, scenarioToken]);
+
+  useEffect(() => {
+    if (!open || initialScenario !== 'less-than-2' || orders.length < 2) return;
+    setCheckedIds(new Set([orders[0].id]));
+    notify('warning', '请至少勾选 2 个订单进行合包');
+  }, [open, idsKey, initialScenario, scenarioToken]);
 
   if (!open) return null;
 

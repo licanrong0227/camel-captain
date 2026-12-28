@@ -1,5 +1,5 @@
 /**
- * @name 采购单跟踪
+ * @name 采购模块 V2.0
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, CircleAlert, Copy, ImageOff, Pencil, X } from 'lucide-react';
@@ -8,8 +8,16 @@ import { AnnotationViewer, useProtoDevState, type AnnotationSourceDocument } fro
 import annotationSourceDocument from './annotation-source.json';
 import { TopBar } from './components/TopBar';
 import AddressPage from './components/AddressPage';
-import VirtualPurchasePage from './components/VirtualPurchasePage';
 import ReportPage from './components/ReportPage';
+import PoManagementPage from './components/PoManagementPage';
+import InboundOutboundPage from './components/InboundOutboundPage';
+import {
+  buildSeedInOutRecords,
+  clonePurchaseOrders,
+  registerInbound,
+  type InOutRecord,
+  type PurchaseOrder,
+} from './data/purchaseManagement';
 import { Select, type SelectOption } from './components/Select';
 import { DateRange } from './components/DateRange';
 import {
@@ -33,13 +41,15 @@ import ordersJson from './data/orders.json';
 
 const ROUTE = defineHashPageRoute(
   [
-    { id: 'purchase-order-tracking', title: '采购单跟踪' },
-    { id: 'virtual-purchase-orders', title: '补录采购单' },
+    { id: 'purchase-order-management', title: '采购单管理' },
+    { id: 'inbound-outbound-management', title: '出入库管理' },
     { id: 'shipping-address-management', title: '收货地址管理' },
     { id: 'purchase-report', title: '采购报表' },
   ],
-  { defaultPageId: 'purchase-order-tracking' },
+  { defaultPageId: 'purchase-order-management' },
 );
+
+const PO_HANDOFF_KEY = 'po-handoff-v2';
 
 type Row = Record<string, any>;
 type ToastType = 'success' | 'warning' | 'error' | 'info';
@@ -226,7 +236,7 @@ function normalizeAdjustments(list: any): NormalizedAdjustment[] {
   return list
     .map((item: any) => ({
       name: String(item && item.name ? item.name : '').trim(),
-      mode: item && item.mode === 'minus' ? 'minus' : 'add',
+      mode: (item && item.mode === 'minus' ? 'minus' : 'add') as 'add' | 'minus',
       value: roundMoney(item && item.value),
     }))
     .filter((item) => item.name || item.value);
@@ -642,30 +652,117 @@ export default function PurchaseOrderTrackingPage() {
     return undefined;
   }, []);
 
+  const handoffRef = useRef<PurchaseOrder | null>(null);
+  const [orders, setOrders] = useState<PurchaseOrder[]>(() => {
+    const seed = clonePurchaseOrders();
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = window.localStorage.getItem(PO_HANDOFF_KEY);
+        if (raw) {
+          window.localStorage.removeItem(PO_HANDOFF_KEY);
+          const po = JSON.parse(raw) as PurchaseOrder;
+          if (po && typeof po.id === 'number' && po.no && Array.isArray(po.lines)) {
+            handoffRef.current = po;
+            return [po, ...seed.filter((item) => item.no !== po.no && item.id !== po.id)];
+          }
+        }
+      } catch (error) {
+        // 忽略无效的跨原型建单数据
+      }
+    }
+    return seed;
+  });
+  const [records, setRecords] = useState<InOutRecord[]>(() => buildSeedInOutRecords(clonePurchaseOrders()));
+  const [detailPoId, setDetailPoId] = useState<number | null>(() => handoffRef.current?.id ?? null);
+  const [autoNextPoId, setAutoNextPoId] = useState<number | null>(() => handoffRef.current?.id ?? null);
+  const protoState = useProtoDevState<Record<string, unknown>>();
+  const exportSourcePage = resolveExportSourcePage(protoState.export_source_page);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportCreatedOpen, setExportCreatedOpen] = useState(false);
+
   const handleNavigate = (title: string) => {
+    setDetailPoId(null);
+    setAutoNextPoId(null);
     if (title === '收货地址管理') setPage('shipping-address-management');
-    else if (title === '补录采购单') setPage('virtual-purchase-orders');
     else if (title === '采购报表') setPage('purchase-report');
-    else if (title === '采购单跟踪') setPage('purchase-order-tracking');
+    else if (title === '出入库管理') setPage('inbound-outbound-management');
+    else if (
+      title === '补录采购单'
+      || title === '手工采购单'
+      || title === '采购单跟踪'
+      || title === '采购单管理'
+      || title === '采购管理'
+      || title === '采购'
+    ) {
+      setPage('purchase-order-management');
+    }
+  };
+
+  const handleInbound = (
+    poId: number,
+    entries: { lineId: string; qty: number; remark: string }[],
+    source: '手动登记' | '扫码入库',
+    operator: string,
+  ) => {
+    const result = registerInbound(orders, records, poId, entries, source, operator);
+    setOrders(result.orders);
+    setRecords(result.records);
+  };
+
+  const openPoDetailFromOther = (poId: number) => {
+    setPage('purchase-order-management');
+    setDetailPoId(poId);
   };
 
   return (
     <>
       {page === 'shipping-address-management' ? (
         <AddressPage onNavigate={handleNavigate} />
-      ) : page === 'virtual-purchase-orders' ? (
-        <VirtualPurchasePage onNavigate={handleNavigate} />
       ) : page === 'purchase-report' ? (
         <ReportPage onNavigate={handleNavigate} />
+      ) : page === 'inbound-outbound-management' ? (
+        <InboundOutboundPage
+          orders={orders}
+          records={records}
+          setOrders={setOrders}
+          setRecords={setRecords}
+          onOpenPo={openPoDetailFromOther}
+          onNavigate={handleNavigate}
+        />
       ) : (
-        <TrackingPage onNavigate={handleNavigate} />
+        <PoManagementPage
+          mode="all"
+          orders={orders}
+          setOrders={setOrders}
+          onNavigate={handleNavigate}
+          onOpenDetail={(poId) => setDetailPoId(poId)}
+          detailPoId={detailPoId}
+          onBackDetail={() => setDetailPoId(null)}
+          onInbound={handleInbound}
+          onOpenInbound={() => handleNavigate('出入库管理')}
+          onOpenExport={() => setExportOpen(true)}
+          autoOpenNextPoId={autoNextPoId}
+          onAutoOpenNextHandled={() => setAutoNextPoId(null)}
+        />
       )}
+      <UnifiedExportDialog
+        open={exportOpen}
+        sourcePage={exportSourcePage}
+        annotationId="export-dialog-mapped"
+        onClose={() => setExportOpen(false)}
+        onExported={() => {
+          setExportOpen(false);
+          setExportCreatedOpen(true);
+        }}
+      />
+      {exportCreatedOpen ? <ExportCreatedDialog onClose={() => setExportCreatedOpen(false)} /> : null}
       <AnnotationViewer
         source={annotationSourceDocument as unknown as AnnotationSourceDocument}
         options={{
           currentPageId: page,
           onDirectoryRoute: (node) => {
             if (typeof node.route === 'string' && /^[a-z0-9-]+$/u.test(node.route)) {
+              setDetailPoId(null);
               setPage(node.route);
             }
           },
