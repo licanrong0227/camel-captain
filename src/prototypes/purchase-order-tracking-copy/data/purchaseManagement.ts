@@ -27,6 +27,22 @@ export interface ExecutionLine {
   voidReason?: string;
 }
 
+export interface AmountAdjustment {
+  name: string;
+  mode: 'add' | 'minus';
+  value: number;
+}
+
+export function computeAdjustmentNet(adjustments?: AmountAdjustment[]): number {
+  if (!Array.isArray(adjustments)) return 0;
+  return round2(
+    adjustments.reduce((sum, item) => {
+      const value = Number(item?.value) || 0;
+      return sum + (item?.mode === 'minus' ? -value : value);
+    }, 0),
+  );
+}
+
 export interface PurchaseExecution {
   id: string;
   type: ExecutionType;
@@ -46,7 +62,7 @@ export interface PurchaseExecution {
   shippingFee: number;
   refundAmount?: number;
   shippingRefund?: number;
-  adjustmentAmount?: number;
+  adjustments?: AmountAdjustment[];
   remark?: string;
   createdAt: string;
   exportedAt?: string;
@@ -284,7 +300,7 @@ export function computeExecutionCost(exec: PurchaseExecution): ExecutionCost {
   const shippingFee = round2(exec.shippingFee || 0);
   const refundAmount = round2(exec.refundAmount || 0);
   const shippingRefund = round2(exec.shippingRefund || 0);
-  const adjustmentAmount = round2(exec.adjustmentAmount || 0);
+  const adjustmentAmount = computeAdjustmentNet(exec.adjustments);
   return {
     goodsCost,
     shippingFee,
@@ -331,7 +347,7 @@ export function computePoTotals(po: PurchaseOrder): PoTotals {
       shippingFee += exec.shippingFee || 0;
       refundAmount += exec.refundAmount || 0;
       shippingRefund += exec.shippingRefund || 0;
-      adjustmentAmount += exec.adjustmentAmount || 0;
+      adjustmentAmount += computeAdjustmentNet(exec.adjustments);
     });
   }
   return {

@@ -15,8 +15,21 @@ function CloseIcon() {
  * 导出任务创建成功弹窗：可直接打开任务管理器（导出页签）查看进度并下载。
  * 任务管理器使用已抽离的 TaskManagerDialog，直接嵌入当前页面，不跳转原型。
  */
-export default function ExportCreatedDialog({ onClose }: { onClose: () => void }) {
-  const [taskOpen, setTaskOpen] = useState(false);
+export default function ExportCreatedDialog({
+  onClose,
+  initialTaskOpen,
+  dialogToken,
+}: {
+  onClose: () => void;
+  initialTaskOpen?: boolean;
+  dialogToken?: number;
+}) {
+  const [taskOpen, setTaskOpen] = useState(Boolean(initialTaskOpen));
+
+  useEffect(() => {
+    if (initialTaskOpen === undefined) return;
+    setTaskOpen(initialTaskOpen);
+  }, [dialogToken]);
 
   useEffect(() => {
     if (taskOpen) return undefined;

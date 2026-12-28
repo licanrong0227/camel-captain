@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-26T07:55:19.295Z",
+  "updatedAt": "2026-12-28T10:25:01.846Z",
   "prototypes": [
     {
       "id": "folder-1798271686843-q7buml",
@@ -37,6 +37,12 @@
           "kind": "item",
           "title": "我的订单 V2.0",
           "itemKey": "prototypes/my-order-split-merge-copy"
+        },
+        {
+          "id": "item:prototypes:my-order-split-merge-copy2",
+          "kind": "item",
+          "title": "我的订单 V3.0",
+          "itemKey": "prototypes/my-order-split-merge-copy2"
         }
       ]
     },

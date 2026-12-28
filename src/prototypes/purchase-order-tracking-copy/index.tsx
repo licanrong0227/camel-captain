@@ -11,6 +11,7 @@ import AddressPage from './components/AddressPage';
 import ReportPage from './components/ReportPage';
 import PoManagementPage from './components/PoManagementPage';
 import InboundOutboundPage from './components/InboundOutboundPage';
+import PoDetailDialog from './components/PoDetailDialog';
 import {
   buildSeedInOutRecords,
   clonePurchaseOrders,
@@ -710,9 +711,12 @@ export default function PurchaseOrderTrackingPage() {
   };
 
   const openPoDetailFromOther = (poId: number) => {
-    setPage('purchase-order-management');
     setDetailPoId(poId);
   };
+
+  const externalDetailPo = page !== 'purchase-order-management' && detailPoId != null
+    ? orders.find((item) => item.id === detailPoId)
+    : undefined;
 
   return (
     <>
@@ -745,6 +749,16 @@ export default function PurchaseOrderTrackingPage() {
           onAutoOpenNextHandled={() => setAutoNextPoId(null)}
         />
       )}
+      {externalDetailPo ? (
+        <PoDetailDialog
+          key={externalDetailPo.id}
+          po={externalDetailPo}
+          onClose={() => setDetailPoId(null)}
+          setOrders={setOrders}
+          onInbound={handleInbound}
+          onOpenInbound={() => handleNavigate('出入库管理')}
+        />
+      ) : null}
       <UnifiedExportDialog
         open={exportOpen}
         sourcePage={exportSourcePage}

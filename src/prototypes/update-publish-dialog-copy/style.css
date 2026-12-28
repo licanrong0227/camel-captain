@@ -1326,6 +1326,36 @@
   background: #ffffff;
 }
 
+/* 超长自动裁剪提示 */
+.up-increment__notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid #ffd9b8;
+  border-radius: 4px;
+  background: #fff7f1;
+  color: var(--up-text-regular);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.up-increment__notice-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  border-radius: 50%;
+  background: var(--up-primary);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+}
+
 .up-seg-cards {
   display: grid;
   grid-template-columns: 1fr 1fr;

@@ -1108,12 +1108,24 @@ function useSharedDeclareRows() {
 
 export type { DeclareRow };
 
+export type BatchDeclareInitialDialog =
+  | 'import'
+  | 'batch-name'
+  | 'batch-feature'
+  | 'hs-code'
+  | 'refresh-channel'
+  | 'preview';
+
 export function BatchDeclareDialog({
   onClose,
   annotationIds = true,
+  initialDialog,
+  dialogToken,
 }: {
   onClose?: () => void;
   annotationIds?: boolean;
+  initialDialog?: BatchDeclareInitialDialog;
+  dialogToken?: number;
 }) {
 
   const [rows, setRows] = useSharedDeclareRows();
@@ -1309,6 +1321,36 @@ export function BatchDeclareDialog({
     }
     closeHsDialog();
   };
+
+  useEffect(() => {
+    if (!initialDialog) return;
+    setImportOpen(false);
+    setPrompt(null);
+    setChannelPrompt(null);
+    setPreview(null);
+    setHsDialog((current) => ({ ...current, open: false }));
+    if (initialDialog === 'import') {
+      setImportOpen(true);
+    } else if (initialDialog === 'batch-name') {
+      openPrompt({
+        title: '批量修改英文名',
+        placeholder: '请输入批量修改的英文名',
+        pattern: /\S+/,
+        errorText: '请输入有效的英文名',
+        onConfirm: (value) => applyBatchValue('nameEn', value, '批量修改英文名成功'),
+      });
+    } else if (initialDialog === 'batch-feature') {
+      openPrompt({ kind: 'feature', title: '批量修改特征', onConfirm: applyBatchFeature });
+    } else if (initialDialog === 'hs-code') {
+      openHsForBatch();
+    } else if (initialDialog === 'refresh-channel') {
+      const missing = new Set(rows.filter((row) => !row.channel).map((row) => row.orderNo));
+      setChannelPrompt({ count: Math.max(1, missing.size) });
+    } else if (initialDialog === 'preview') {
+      const img = rows.find((row) => row.img)?.img;
+      if (img) setPreview(img);
+    }
+  }, [initialDialog, dialogToken]);
 
   const downloadTemplate = () => {
     const filled = rows.filter((row) => row.nspid.trim() || row.spid.trim() || row.mpid.trim());

@@ -25,6 +25,8 @@ export interface UnifiedExportDialogProps {
   onExported?: () => void;
   /** 需要给标注锚点时传入，会写到弹窗根节点 data-annotation-id */
   annotationId?: string;
+  initialDialog?: 'manage' | 'create-template';
+  dialogToken?: number;
 }
 
 type ExportTemplateScope = 'public' | 'sub';
@@ -222,6 +224,8 @@ export default function UnifiedExportDialog({
   onNotify,
   onExported,
   annotationId,
+  initialDialog,
+  dialogToken,
 }: UnifiedExportDialogProps) {
   const config = EXPORT_PAGE_CONFIGS[sourcePage];
   const pageName = config.pageName;
@@ -266,6 +270,18 @@ export default function UnifiedExportDialog({
     setSaveScope('public');
     setSaveError('');
   }, [open, sourcePage]);
+
+  useEffect(() => {
+    if (!open || !initialDialog) return;
+    if (initialDialog === 'manage') {
+      setSaveOpen(false);
+      setManageOpen(true);
+    } else {
+      setManageOpen(false);
+      setSaveMode('create');
+      setSaveOpen(true);
+    }
+  }, [open, sourcePage, initialDialog, dialogToken]);
 
   useEffect(() => {
     if (!open) return undefined;

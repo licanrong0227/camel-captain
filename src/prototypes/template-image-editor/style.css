@@ -218,6 +218,122 @@
   min-height: 0;
 }
 
+/* 标注-图片工具的添加入口：图标+文字，点击打开共用图标弹窗 */
+.tie-fie-wrap .FIE_image-tool-add-option-button {
+  width: auto;
+  min-width: 0;
+  height: 32px;
+  max-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--tie-border);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--tie-text-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  box-shadow: none;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.tie-fie-wrap .FIE_image-tool-add-option-button:hover {
+  border-color: var(--tie-brand-2);
+  background: #fff8f3;
+  color: var(--tie-brand-active);
+}
+
+.tie-fie-wrap .FIE_image-tool-add-option-button .SfxButton-Body {
+  display: contents;
+}
+
+.tie-fie-wrap .FIE_image-tool-add-option-button .SfxButton-Label {
+  display: inline;
+  font-size: 13px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.tie-fie-wrap .FIE_image-tool-add-option-button::before {
+  content: '';
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* 纯图标的功能入口统一补上文字标签（取 title 文案） */
+.tie-fie-wrap .FIE_annotation-option-triggerer {
+  width: auto;
+  min-width: 0;
+  height: 32px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 4px;
+}
+
+.tie-fie-wrap .FIE_annotation-option-triggerer::after {
+  content: attr(title);
+  font-size: 12px;
+  line-height: 1;
+  color: var(--tie-text-2);
+  white-space: nowrap;
+}
+
+.tie-fie-wrap .FIE_annotation-option-triggerer:hover::after {
+  color: var(--tie-brand-active);
+}
+
+/* 顶栏纯图标按钮：查看原图 / 重置 / 撤销 / 重做 */
+.tie-fie-wrap .FIE_topbar-reset-button,
+.tie-fie-wrap .FIE_topbar-undo-button,
+.tie-fie-wrap .FIE_topbar-redo-button,
+.tie-fie-wrap .FIE_topbar button[title='查看原图'] {
+  width: auto;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.tie-fie-wrap .FIE_topbar button[title='查看原图'] {
+  height: 30px;
+}
+
+.tie-fie-wrap .FIE_topbar-reset-button::after,
+.tie-fie-wrap .FIE_topbar-undo-button::after,
+.tie-fie-wrap .FIE_topbar-redo-button::after,
+.tie-fie-wrap .FIE_topbar button[title='查看原图']::after {
+  font-size: 12px;
+  line-height: 1;
+  color: inherit;
+  white-space: nowrap;
+}
+
+.tie-fie-wrap .FIE_topbar-reset-button::after {
+  content: '重置';
+}
+
+.tie-fie-wrap .FIE_topbar-undo-button::after {
+  content: '撤销';
+}
+
+.tie-fie-wrap .FIE_topbar-redo-button::after {
+  content: '重做';
+}
+
+.tie-fie-wrap .FIE_topbar button[title='查看原图']::after {
+  content: '查看原图';
+}
+
 /* 左侧页签整体下移，给最顶部的 AI编辑 入口留出位置 */
 .tie-fie-container .FIE_tabs {
   padding-top: 98px !important;

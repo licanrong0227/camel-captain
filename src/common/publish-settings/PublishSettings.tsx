@@ -1040,6 +1040,10 @@ const IncrementGroup = ({ value, onChange, annotationId }: { value: IncrementVal
 
   return (
     <div className="up-increment" data-annotation-id={annotationId}>
+      <div className="up-increment__notice" role="note">
+        <span className="up-increment__notice-icon" aria-hidden="true">!</span>
+        <span>插入前缀或后缀后，如果标题字符数超过 140，将自动对标题进行裁剪。</span>
+      </div>
       <div className="up-seg-cards">
         <SegmentCard
           title="前缀"

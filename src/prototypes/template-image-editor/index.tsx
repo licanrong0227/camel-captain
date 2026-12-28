@@ -17,8 +17,10 @@ import {
   X,
 } from 'lucide-react';
 import CreditTip from '../edit-product-dialog-v2/components/CreditTip';
+import IconPickerDialog from '../common/IconPickerDialog';
+import { toTransparentIcon } from '../common/IconPickerDialog';
 import { AI_COST_TEXT, AI_QUICK_OPTIONS, SYSTEM_IMAGE_GROUPS } from './editorConfig';
-import { buildFilerobotConfig, fitDesignStateToViewport, loadFilerobot, loadImageSize } from './filerobot';
+import { buildFilerobotConfig, estimateShownImageDimensions, fitDesignStateToViewport, loadFilerobot, loadImageSize } from './filerobot';
 import './style.css';
 
 type SystemImage = {
@@ -42,6 +44,7 @@ type EditorStageProps = {
   initialDesignState: any;
   aiMode?: boolean;
   onFieTabClick?: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
   onSaved: (payload: PendingSave) => void;
   onClosed: (reason: string) => void;
   onFailed: (message: string) => void;
@@ -61,20 +64,35 @@ const AI_QUICK_ICONS: Record<string, any> = {
 
 const AI_PROCESS_DURATION = 2600;
 
+function loadImageElement(src: string) {
+  return new Promise<HTMLImageElement>((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'Anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('图标加载失败'));
+    img.src = src;
+  });
+}
+
 function EditorStage({
   source,
   initialDesignState,
   aiMode,
   onFieTabClick,
+  onDirtyChange,
   onSaved,
   onClosed,
   onFailed,
   children,
 }: EditorStageProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const instanceRef = useRef<any>(null);
   const [phase, setPhase] = useState<'loading' | 'ready'>('loading');
-  const handlersRef = useRef({ onSaved, onClosed, onFailed, onFieTabClick });
-  handlersRef.current = { onSaved, onClosed, onFailed, onFieTabClick };
+  const [iconPickerOpen, setIconPickerOpen] = useState(false);
+  const [pickedIcon, setPickedIcon] = useState('');
+  const [pickedBg, setPickedBg] = useState<'white' | 'transparent'>('white');
+  const handlersRef = useRef({ onSaved, onClosed, onFailed, onFieTabClick, onDirtyChange });
+  handlersRef.current = { onSaved, onClosed, onFailed, onFieTabClick, onDirtyChange };
 
   useEffect(() => {
     let disposed = false;
@@ -85,11 +103,19 @@ function EditorStage({
 
     const handleHostClick = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
-      if (target && target.closest('.FIE_tab')) {
+      if (!target) return;
+      if (target.closest('.FIE_image-tool-add-option-button')) {
+        // 拦截编辑器自带的添加图片菜单，改为打开共用图标弹窗
+        event.preventDefault();
+        event.stopPropagation();
+        setIconPickerOpen(true);
+        return;
+      }
+      if (target.closest('.FIE_tab')) {
         handlersRef.current.onFieTabClick?.();
       }
     };
-    host.addEventListener('click', handleHostClick);
+    host.addEventListener('click', handleHostClick, true);
 
     const safeTerminate = () => {
       if (terminated) return;
@@ -100,6 +126,7 @@ function EditorStage({
         // 忽略销毁阶段的异常，继续清理容器
       }
       instance = null;
+      instanceRef.current = null;
       if (host) host.innerHTML = '';
     };
 
@@ -115,7 +142,13 @@ function EditorStage({
         mountEl.innerHTML = '';
         const fittedState = fitDesignStateToViewport(initialDesignState, mountEl, natural);
         const config = buildFilerobotConfig(Filerobot, source, fittedState);
+        // 跟踪编辑器内是否有未保存的调整，用于切换图片前询问是否保存
+        config.onModify = (nextState: any) => {
+          if (disposed) return;
+          handlersRef.current.onDirtyChange?.(!!(nextState && nextState.haveNotSavedChanges));
+        };
         instance = new Filerobot(mountEl, config);
+        instanceRef.current = instance;
         instance.render({
           onSave: (imageData: any, designState: any) => {
             const dataUrl =
@@ -147,10 +180,55 @@ function EditorStage({
 
     return () => {
       disposed = true;
-      host.removeEventListener('click', handleHostClick);
+      host.removeEventListener('click', handleHostClick, true);
       safeTerminate();
     };
   }, [source, initialDesignState]);
+
+  const handleIconConfirm = async (src: string, bg: 'white' | 'transparent' | null) => {
+    setIconPickerOpen(false);
+    setPickedIcon(src);
+    setPickedBg(bg === 'transparent' ? 'transparent' : 'white');
+    const inst = instanceRef.current;
+    const host = containerRef.current;
+    if (!inst || !host) return;
+    try {
+      const finalSrc = bg === 'transparent' ? await toTransparentIcon(src) : src;
+      const img = await loadImageElement(finalSrc);
+      const naturalW = img.naturalWidth || img.width;
+      const naturalH = img.naturalHeight || img.height;
+      if (!naturalW || !naturalH) return;
+      const shown = estimateShownImageDimensions(host, { width: naturalW, height: naturalH }) || {
+        width: naturalW,
+        height: naturalH,
+      };
+      const ratio = Math.min(1, shown.width / (naturalW * 1.15), shown.height / (naturalH * 1.15));
+      const width = naturalW * ratio;
+      const height = naturalH * ratio;
+      const id = `icon-${Date.now()}`;
+      inst.updateState({
+        annotations: {
+          [id]: {
+            id,
+            name: 'Image',
+            image: img,
+            x: (shown.width - width) / 2,
+            y: (shown.height - height) / 2,
+            width,
+            height,
+            scaleX: 1,
+            scaleY: 1,
+            rotation: 0,
+            opacity: 1,
+            strokeWidth: 0,
+          },
+        },
+      });
+      handlersRef.current.onDirtyChange?.(true);
+    } catch {
+      // 图标加载失败时保持编辑器当前状态
+    }
+  };
 
   return (
     <div className={`tie-fie-wrap${aiMode ? ' is-ai-mode' : ''}`}>
@@ -162,6 +240,13 @@ function EditorStage({
         </div>
       )}
       {children}
+      <IconPickerDialog
+        open={iconPickerOpen}
+        value={pickedIcon}
+        bg={pickedBg}
+        onClose={() => setIconPickerOpen(false)}
+        onConfirm={handleIconConfirm}
+      />
     </div>
   );
 }
@@ -179,6 +264,9 @@ export default function TemplateImageEditor() {
   const [aiPrompt, setAiPrompt] = useState('');
   const [aiBusy, setAiBusy] = useState(false);
   const [aiTask, setAiTask] = useState('');
+  const [dirty, setDirty] = useState(false);
+  const [pendingSwitchId, setPendingSwitchId] = useState<string | null>(null);
+  const [switchAfterSave, setSwitchAfterSave] = useState<string | null>(null);
   const [imageSizes, setImageSizes] = useState<Record<string, { w: number; h: number }>>({});
 
   const didSaveRef = useRef(false);
@@ -215,14 +303,38 @@ export default function TemplateImageEditor() {
     setStage('editing');
   };
 
-  const switchImage = (id: string) => {
-    if (id === activeId) return;
+  const doSwitchImage = (id: string) => {
     didSaveRef.current = false;
     setActiveId(id);
     setSavedDesignState(null);
+    setDirty(false);
     setEditorError('');
     setEditorSession((value) => value + 1);
     setStage('editing');
+  };
+
+  const switchImage = (id: string) => {
+    if (id === activeId) return;
+    if (dirty) {
+      setPendingSwitchId(id);
+      return;
+    }
+    doSwitchImage(id);
+  };
+
+  const discardAndSwitch = () => {
+    const target = pendingSwitchId;
+    setPendingSwitchId(null);
+    if (target) doSwitchImage(target);
+  };
+
+  const saveAndSwitch = () => {
+    const target = pendingSwitchId;
+    setPendingSwitchId(null);
+    if (!target) return;
+    setSwitchAfterSave(target);
+    const saveButton = document.querySelector<HTMLElement>('.tie-fie-wrap .FIE_topbar-save-button');
+    saveButton?.click();
   };
 
   const handleSaved = (payload: PendingSave) => {
@@ -243,18 +355,28 @@ export default function TemplateImageEditor() {
 
   const cancelReplace = () => {
     setPendingSave(null);
+    setSwitchAfterSave(null);
+    setDirty(true);
     reopenEditor();
   };
 
   const confirmReplace = () => {
     if (!pendingSave) return;
     const dataUrl = pendingSave.dataUrl;
+    const nextId = switchAfterSave;
     setImages((list) => list.map((item) => (item.id === activeId ? { ...item, src: dataUrl } : item)));
     setPendingSave(null);
+    setSwitchAfterSave(null);
     setSavedDesignState(null);
     setEditorError('');
+    if (nextId) {
+      doSwitchImage(nextId);
+      setToast('已保存，已切换图片');
+      return;
+    }
     setEditorSession((value) => value + 1);
     setStage('editing');
+    setDirty(false);
     setToast('已替换原图');
   };
 
@@ -273,6 +395,7 @@ export default function TemplateImageEditor() {
       aiTimerRef.current = null;
       setAiBusy(false);
       setAiTask('');
+      setDirty(true);
       setToast('AI 编辑完成，已应用到当前图片');
     }, AI_PROCESS_DURATION);
   };
@@ -291,6 +414,7 @@ export default function TemplateImageEditor() {
                 initialDesignState={savedDesignState}
                 aiMode={aiOpen}
                 onFieTabClick={() => setAiOpen(false)}
+                onDirtyChange={setDirty}
                 onSaved={handleSaved}
                 onClosed={handleClosed}
                 onFailed={handleEditorFailed}
@@ -410,6 +534,43 @@ export default function TemplateImageEditor() {
                   </div>
                 </div>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {pendingSwitchId && (
+        <div className="tie-ai-layer">
+          <div className="tie-confirm-dialog" role="dialog" aria-modal="true" aria-label="保存修改">
+            <div className="tie-confirm-head">
+              <span className="tie-confirm-title">
+                <AlertCircle size={17} />
+                保存修改？
+              </span>
+              <button
+                type="button"
+                className="tie-icon-btn"
+                aria-label="关闭"
+                onClick={() => setPendingSwitchId(null)}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="tie-confirm-body">
+              <p className="tie-confirm-text">
+                当前图片有未保存的修改，切换图片后修改将丢失，是否先保存？
+              </p>
+            </div>
+            <div className="tie-confirm-foot">
+              <button type="button" className="tie-btn tie-btn--outline" onClick={() => setPendingSwitchId(null)}>
+                取消
+              </button>
+              <button type="button" className="tie-btn tie-btn--outline" onClick={discardAndSwitch}>
+                不保存
+              </button>
+              <button type="button" className="tie-btn tie-btn--primary" onClick={saveAndSwitch}>
+                保存
+              </button>
             </div>
           </div>
         </div>

@@ -1,0 +1,640 @@
+{
+  "documentVersion": 1,
+  "format": "axhub-annotation-source",
+  "presentation": {
+    "layerSelectors": []
+  },
+  "directory": {
+    "nodes": [
+      {
+        "type": "folder",
+        "id": "directory-my-order",
+        "title": "我的订单",
+        "defaultExpanded": true,
+        "children": [
+          {
+            "type": "route",
+            "id": "route-my-order",
+            "title": "订单列表",
+            "route": "my-order-split-merge"
+          },
+          {
+            "type": "folder",
+            "id": "directory-my-order-dialogs",
+            "title": "弹窗",
+            "defaultExpanded": true,
+            "children": [
+              {
+                "type": "folder",
+                "id": "directory-mo-page",
+                "title": "页面与配置",
+                "defaultExpanded": true,
+                "children": [
+                  {
+                    "type": "route",
+                    "id": "route-my-order-advanced-filter",
+                    "title": "高级筛选",
+                    "route": "my-order-split-merge:advanced-filter"
+                  },
+                  {
+                    "type": "route",
+                    "id": "route-my-order-order-config",
+                    "title": "订单配置项",
+                    "route": "my-order-split-merge:order-config"
+                  },
+                  {
+                    "type": "route",
+                    "id": "route-my-order-import-source",
+                    "title": "导入货源",
+                    "route": "my-order-split-merge:import-source"
+                  },
+                  {
+                    "type": "route",
+                    "id": "route-my-order-export",
+                    "title": "统一导出",
+                    "route": "my-order-split-merge:export"
+                  },
+                  {
+                    "type": "route",
+                    "id": "route-my-order-export-manage",
+                    "title": "管理模版",
+                    "route": "my-order-split-merge:export-manage"
+                  },
+                  {
+                    "type": "route",
+                    "id": "route-my-order-export-create-template",
+                    "title": "创建模版",
+                    "route": "my-order-split-merge:export-create-template"
+                  },
+                  {
+                    "type": "route",
+                    "id": "route-my-order-export-created",
+                    "title": "导出任务已创建",
+                    "route": "my-order-split-merge:export-created"
+                  },
+                  {
+                    "type": "route",
+                    "id": "route-my-order-task-manager",
+                    "title": "任务管理器",
+                    "route": "my-order-split-merge:task-manager"
+                  }
+                ]
+              },
+              {
+                "type": "folder",
+                "id": "directory-mo-split-merge",
+                "title": "拆包合包",
+                "defaultExpanded": true,
+                "children": [
+                  {
+                    "type": "folder",
+                    "id": "directory-mo-sm-split",
+                    "title": "拆包",
+                    "defaultExpanded": true,
+                    "children": [
+                      {
+                        "type": "route",
+                        "id": "route-my-order-split",
+                        "title": "拆包弹窗",
+                        "route": "my-order-split-merge:split"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-origin",
+                        "title": "原订单信息",
+                        "route": "my-order-split-merge:origin"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-split-child",
+                        "title": "子单不支持拆包",
+                        "route": "my-order-split-merge:split-child"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-split-merged",
+                        "title": "已合包订单不能拆包",
+                        "route": "my-order-split-merge:split-merged"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-split-already",
+                        "title": "已拆包无法再次拆包",
+                        "route": "my-order-split-merge:split-already"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-split-shipped",
+                        "title": "货品已发出无法拆包",
+                        "route": "my-order-split-merge:split-shipped"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-split-outbound",
+                        "title": "订单已出库无法拆包",
+                        "route": "my-order-split-merge:split-outbound"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-split-track-submitted",
+                        "title": "运单号已提交平台无法拆包",
+                        "route": "my-order-split-merge:split-track-submitted"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-split-not-enough",
+                        "title": "商品不足无法拆包",
+                        "route": "my-order-split-merge:split-not-enough"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-split-qty-over",
+                        "title": "包裹数量超过原数量",
+                        "route": "my-order-split-merge:split-qty-over"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-split-qty-remaining",
+                        "title": "剩余数量不为0",
+                        "route": "my-order-split-merge:split-qty-remaining"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-split-less-packages",
+                        "title": "有效包裹不足2个",
+                        "route": "my-order-split-merge:split-less-packages"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-split-track-unassigned",
+                        "title": "运单号未指定包裹",
+                        "route": "my-order-split-merge:split-track-unassigned"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "folder",
+                    "id": "directory-mo-sm-cancel-split",
+                    "title": "取消拆包",
+                    "defaultExpanded": true,
+                    "children": [
+                      {
+                        "type": "route",
+                        "id": "route-my-order-cancel-split",
+                        "title": "取消拆包确认",
+                        "route": "my-order-split-merge:cancel-split"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "folder",
+                    "id": "directory-mo-sm-merge",
+                    "title": "合包",
+                    "defaultExpanded": true,
+                    "children": [
+                      {
+                        "type": "route",
+                        "id": "route-my-order-merge",
+                        "title": "合包弹窗",
+                        "route": "my-order-split-merge:merge"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-package",
+                        "title": "包裹信息",
+                        "route": "my-order-split-merge:package"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-merge-channel-diff",
+                        "title": "物流渠道不一致",
+                        "route": "my-order-split-merge:merge-channel-diff"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-merge-channel-missing",
+                        "title": "部分订单未选渠道",
+                        "route": "my-order-split-merge:merge-channel-missing"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-merge-track-diff",
+                        "title": "不同运单号选择",
+                        "route": "my-order-split-merge:merge-track-diff"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-merge-less-checked",
+                        "title": "勾选不足2个订单",
+                        "route": "my-order-split-merge:merge-less-checked"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-merge-less-two",
+                        "title": "选中不足2个订单",
+                        "route": "my-order-split-merge:merge-less-two"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-merge-split-child",
+                        "title": "含拆包子单",
+                        "route": "my-order-split-merge:merge-split-child"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-merge-split-origin",
+                        "title": "含已拆包原单",
+                        "route": "my-order-split-merge:merge-split-origin"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-merge-already-merged",
+                        "title": "含已合包订单",
+                        "route": "my-order-split-merge:merge-already-merged"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-merge-address",
+                        "title": "收货地址不一致",
+                        "route": "my-order-split-merge:merge-address"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-merge-contact",
+                        "title": "收件人/联系方式不一致",
+                        "route": "my-order-split-merge:merge-contact"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-merge-store",
+                        "title": "不属于同一店铺",
+                        "route": "my-order-split-merge:merge-store"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-merge-track-submitted",
+                        "title": "已提交平台运单号",
+                        "route": "my-order-split-merge:merge-track-submitted"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "folder",
+                    "id": "directory-mo-sm-unmerge",
+                    "title": "解除合包",
+                    "defaultExpanded": true,
+                    "children": [
+                      {
+                        "type": "route",
+                        "id": "route-my-order-unmerge",
+                        "title": "解除合包确认（包裹）",
+                        "route": "my-order-split-merge:unmerge"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-unmerge-batch",
+                        "title": "批量解除合包确认",
+                        "route": "my-order-split-merge:unmerge-batch"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-unmerge-none",
+                        "title": "请选择已合包订单",
+                        "route": "my-order-split-merge:unmerge-none"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-unmerge-submitted-batch",
+                        "title": "含已提交平台合包",
+                        "route": "my-order-split-merge:unmerge-submitted-batch"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-unmerge-submitted-package",
+                        "title": "包裹已提交平台",
+                        "route": "my-order-split-merge:unmerge-submitted-package"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "folder",
+                    "id": "directory-mo-sm-merged-block",
+                    "title": "已合包订单拦截",
+                    "defaultExpanded": true,
+                    "children": [
+                      {
+                        "type": "route",
+                        "id": "route-my-order-merged-void",
+                        "title": "作废拦截",
+                        "route": "my-order-split-merge:merged-void"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-merged-delete",
+                        "title": "删除拦截",
+                        "route": "my-order-split-merge:merged-delete"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-merged-batch-delete",
+                        "title": "批量删除拦截",
+                        "route": "my-order-split-merge:merged-batch-delete"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "folder",
+                "id": "directory-mo-order-actions",
+                "title": "订单操作",
+                "defaultExpanded": true,
+                "children": [
+                  {
+                    "type": "route",
+                    "id": "route-my-order-detail",
+                    "title": "订单详情",
+                    "route": "my-order-split-merge:detail"
+                  },
+                  {
+                    "type": "route",
+                    "id": "route-my-order-route-audit",
+                    "title": "线路审核",
+                    "route": "my-order-split-merge:route-audit"
+                  },
+                  {
+                    "type": "route",
+                    "id": "route-my-order-apply-waybill",
+                    "title": "申请运单号",
+                    "route": "my-order-split-merge:apply-waybill"
+                  },
+                  {
+                    "type": "route",
+                    "id": "route-my-order-specify-waybill",
+                    "title": "指定运单号",
+                    "route": "my-order-split-merge:specify-waybill"
+                  },
+                  {
+                    "type": "route",
+                    "id": "route-my-order-purchase-info",
+                    "title": "采购信息",
+                    "route": "my-order-split-merge:purchase-info"
+                  },
+                  {
+                    "type": "route",
+                    "id": "route-my-order-daifa-purchase",
+                    "title": "代发采购",
+                    "route": "my-order-split-merge:daifa-purchase"
+                  },
+                  {
+                    "type": "route",
+                    "id": "route-my-order-back-order",
+                    "title": "退回上一级",
+                    "route": "my-order-split-merge:back-order"
+                  },
+                  {
+                    "type": "route",
+                    "id": "route-my-order-reissue",
+                    "title": "补发订单",
+                    "route": "my-order-split-merge:reissue"
+                  },
+                  {
+                    "type": "route",
+                    "id": "route-my-order-void",
+                    "title": "作废订单",
+                    "route": "my-order-split-merge:void"
+                  },
+                  {
+                    "type": "route",
+                    "id": "route-my-order-delete-batch",
+                    "title": "删除订单",
+                    "route": "my-order-split-merge:delete-batch"
+                  }
+                ]
+              },
+              {
+                "type": "folder",
+                "id": "directory-mo-batch-actions",
+                "title": "批量操作",
+                "defaultExpanded": true,
+                "children": [
+                  {
+                    "type": "route",
+                    "id": "route-my-order-channel",
+                    "title": "修改物流渠道",
+                    "route": "my-order-split-merge:channel"
+                  },
+                  {
+                    "type": "route",
+                    "id": "route-my-order-zip",
+                    "title": "修改买家邮编",
+                    "route": "my-order-split-merge:zip"
+                  },
+                  {
+                    "type": "route",
+                    "id": "route-my-order-batch-declare",
+                    "title": "批处理申报信息",
+                    "route": "my-order-split-merge:batch-declare"
+                  },
+                  {
+                    "type": "route",
+                    "id": "route-my-order-declare-import",
+                    "title": "导入Pid码",
+                    "route": "my-order-split-merge:declare-import"
+                  },
+                  {
+                    "type": "route",
+                    "id": "route-my-order-declare-batch-name",
+                    "title": "批量修改英文名",
+                    "route": "my-order-split-merge:declare-batch-name"
+                  },
+                  {
+                    "type": "route",
+                    "id": "route-my-order-declare-feature",
+                    "title": "批量修改特征",
+                    "route": "my-order-split-merge:declare-feature"
+                  },
+                  {
+                    "type": "route",
+                    "id": "route-my-order-declare-hs-code",
+                    "title": "查询海关编码",
+                    "route": "my-order-split-merge:declare-hs-code"
+                  },
+                  {
+                    "type": "route",
+                    "id": "route-my-order-declare-refresh-channel",
+                    "title": "按渠道刷新Pid码",
+                    "route": "my-order-split-merge:declare-refresh-channel"
+                  },
+                  {
+                    "type": "route",
+                    "id": "route-my-order-declare-preview",
+                    "title": "图片预览（申报）",
+                    "route": "my-order-split-merge:declare-preview"
+                  }
+                ]
+              },
+              {
+                "type": "folder",
+                "id": "directory-mo-detail-dialogs",
+                "title": "订单详情内弹窗",
+                "defaultExpanded": true,
+                "children": [
+                  {
+                    "type": "route",
+                    "id": "route-my-order-detail-edit",
+                    "title": "编辑",
+                    "route": "my-order-split-merge:detail-edit"
+                  },
+                  {
+                    "type": "route",
+                    "id": "route-my-order-detail-purchase-cost",
+                    "title": "采购成本明细",
+                    "route": "my-order-split-merge:detail-purchase-cost"
+                  },
+                  {
+                    "type": "route",
+                    "id": "route-my-order-detail-other-cost",
+                    "title": "编辑其他成本",
+                    "route": "my-order-split-merge:detail-other-cost"
+                  },
+                  {
+                    "type": "route",
+                    "id": "route-my-order-detail-apply-track",
+                    "title": "申请运单号（详情）",
+                    "route": "my-order-split-merge:detail-apply-track"
+                  },
+                  {
+                    "type": "route",
+                    "id": "route-my-order-detail-confirm-again",
+                    "title": "再次申请确认",
+                    "route": "my-order-split-merge:detail-confirm-again"
+                  },
+                  {
+                    "type": "route",
+                    "id": "route-my-order-detail-alert",
+                    "title": "提示",
+                    "route": "my-order-split-merge:detail-alert"
+                  },
+                  {
+                    "type": "route",
+                    "id": "route-my-order-detail-image",
+                    "title": "图片预览（详情）",
+                    "route": "my-order-split-merge:detail-image"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "assetMap": {},
+  "markdownMap": {
+    "order-dispute-refund": "**纠纷退款标识：接口与判断口径**\n\n- 获取订单退款信息：`dh.order.refund.list$1.0 / 1.1`，读取响应 `orderRefundList[]`\n- 纠纷退款判断：`refundType = 0025`（纠纷退款）；非 0025 的退款不显示本标识\n- 全额 / 部分：`fullorparital` 为 `0` 显示「纠纷全额退款」，为 `1` 显示「纠纷部分退款」\n- 退款金额：取 `allRefund`（字符串，美元金额），悬停显示「退款金额：USD xx.xx」\n- 纠纷详情（按订单号查）：`dh.dispute.detail.get$1.0`，返回 `disputeType`（协议纠纷 / 平台纠纷）、`firstReasonName`、`secondReasonName`、`disputeSolution`、`disputeStatus`、`disputeResult`、`refundAmount`、`orderAmount`、`cancelDisputeTime`；`refundAmount` 与 `orderAmount` 的比例用于核对全额 / 部分，金额口径待联调确认\n- 纠纷列表补充：`dh.dispute.processing.list$1.0` / `closed.list$1.0` / `cancelled.list$1.0` 的 `disputeList[]` 同样返回 `refundAmount`、`finalSolution`（如「全额退款」）、`finalResultFirstReason`、`finalResultSecondReason`\n- 纠纷状态列表：`dh.order.disputeopen.list$2.0` / `disputeclose.list$2.0`，入参 `disputeType` 可取 `1` 协议纠纷、`2` 平台纠纷、`3` 售后纠纷",
+    "export-dialog-mapped": "## 超级导出弹窗（公共弹窗映射）\n\n我的订单的「导出」弹窗直接引用公共的「统一导出」弹窗（与我的商品、采购单跟踪、国际物流轨迹、订单明细报表共用同一弹窗组件与 6 个来源共 167 个导出字段），不是单独实现。\n\n### 来源页面状态切换\n\n- 点击弹窗左上角标注点，在标注面板的「状态」中切换「来源页面」，可快速查看我的商品、我的订单、采购单跟踪、国际物流轨迹、订单明细报表 5 个页面打开时的弹窗样式（默认我的订单）\n- 也可在下方「本页面状态」查看我的订单的具体差异\n\n### 本页面状态\n\n- 标题：「统一导出 - 当前来源: 我的订单」\n- 提示文案：「导出将以 我的订单 的当前筛选条件为准」\n- 主键字段：平台订单号（默认选中、右栏带「主键」标记且不可移除）\n- 来源排序：我的订单 → 认领中心 → 我的商品 → 采购单跟踪 → 订单明细报表 → 国际物流轨迹\n\n### 交互说明\n\n- 字段选择、分组/来源全选、拖拽排序、模版管理均与公共弹窗一致；5 个页面状态的完整对照见原型「超级导出弹窗」\n- 其他相关交互说明见原型「超级导出弹窗」的标注\n- 「确认导出」关闭导出弹窗并弹出「导出任务已创建」弹窗，可点「打开任务管理器」在当前页打开任务管理器并定位到导出页签",
+    "export-field-renames": "## 字段调整\n\n### 命名调整\n\n以下字段名称已调整（修改前 → 修改后）：\n\n#### 我的订单 · 产品信息\n\n- skucode → sku编码\n- options → sku规格型号\n- 在线产品编码 → 线上产品编码\n- 货品采购源 → 采购源链接\n\n#### 我的订单 · 基础信息\n\n- 订单号 → 平台订单号\n\n#### 采购单跟踪 · 基础信息\n\n- 采购平台订单号 → 采购单号\n\n#### 采购单跟踪 · 金额信息\n\n- 货品总额 → 采购总额\n\n#### 采购单跟踪 · 采购信息\n\n- 采购平台 → 采购渠道\n\n### 新增字段\n\n#### 采购单跟踪 · 基础信息\n\n- 新增：备注\n\n#### 采购单跟踪 · 采购信息\n\n- 新增：供应商名称、采购数量、采购产品规格\n\n\n### 本次补充字段\n\n对照「采购单跟踪」导出模板补齐字段库：\n\n#### 采购单跟踪 · 基础信息\n\n- 新增：线上产品编码、SKU规格型号（排在平台订单号后）\n\n#### 采购单跟踪 · 金额信息\n\n- 新增：商品成本（排在采购总额后）\n- 新增：退款金额、运费退费（排在采购运费后）\n\n#### 采购单跟踪 · 采购信息\n\n- 新增：采购源链接（排在采购渠道后）\n\n系统模板「采购单数据导入模板」同步补齐为与导出模板一致的 18 个字段；采购单跟踪来源由 33 个字段增至 39 个，字段库合计由 161 个增至 167 个。"
+  },
+  "data": {
+    "version": 2,
+    "prototypeName": "my-order-split-merge",
+    "pageId": "my-order-split-merge",
+    "nodes": [
+      {
+        "id": "order-dispute-refund",
+        "index": 1,
+        "title": "纠纷退款标识 · 接口与判断口径",
+        "pageId": "my-order-split-merge",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"order-dispute-refund\"]"
+          ],
+          "fingerprint": "span|data-annotation-id=order-dispute-refund",
+          "path": []
+        },
+        "aiPrompt": "根据纠纷退款标识的标注实现订单退款接口对接：用 refundType 判断纠纷退款，用 fullorparital 判断全额或部分，并用 allRefund 展示悬停退款金额。",
+        "annotationText": "",
+        "hasMarkdown": true,
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1798012800000,
+        "updatedAt": 1798012800000
+      },
+      {
+        "id": "export-dialog-mapped",
+        "index": 2,
+        "title": "超级导出弹窗（公共弹窗映射）",
+        "pageId": "my-order-split-merge",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"export-dialog-mapped\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=export-dialog-mapped",
+          "path": []
+        },
+        "aiPrompt": "超级导出为公共弹窗，我的订单直接映射同一公共弹窗；用「来源页面」状态可切换查看 5 个页面的弹窗样式。",
+        "annotationText": "我的订单的导出弹窗直接映射公共「统一导出」弹窗（6 个来源共 167 个导出字段与其他页面完全一致）。用「来源页面」状态可快速切换查看 5 个页面打开时的弹窗样式。",
+        "hasMarkdown": true,
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1798103767606,
+        "updatedAt": 1798103767606,
+        "controls": [
+          {
+            "type": "select",
+            "attributeId": "export_source_page",
+            "displayName": "来源页面",
+            "info": "切换弹窗由哪个页面打开：标题、提示文案、左栏来源排序与主键字段随之变化，导出字段库不变；我的订单默认选中本页面。",
+            "placeholder": "我的订单",
+            "initialValue": "my-order",
+            "options": [
+              {
+                "label": "我的商品",
+                "value": "my-products"
+              },
+              {
+                "label": "我的订单",
+                "value": "my-order"
+              },
+              {
+                "label": "采购单跟踪",
+                "value": "procurement-logistics"
+              },
+              {
+                "label": "国际物流轨迹",
+                "value": "international"
+              },
+              {
+                "label": "订单明细报表",
+                "value": "report-order"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "export-field-renames",
+        "index": 3,
+        "title": "字段调整",
+        "pageId": "my-order-split-merge",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"export-field-renames\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=export-field-renames",
+          "path": []
+        },
+        "aiPrompt": "超级导出弹窗「可选字段（按来源分组）」处的字段调整说明：部分字段名称已调整，并对照采购单跟踪导出模板补充了商品成本、退款金额、运费退费、线上产品编码、SKU规格型号、采购源链接等字段。",
+        "annotationText": "命名调整\n\n以下字段名称已调整（修改前 → 修改后）：\n我的订单 · 产品信息\n- skucode → sku编码\n- options → sku规格型号\n- 在线产品编码 → 线上产品编码\n- 货品采购源 → 采购源链接\n我的订单 · 基础信息\n- 订单号 → 平台订单号\n采购单跟踪 · 基础信息\n- 采购平台订单号 → 采购单号\n采购单跟踪 · 金额信息\n- 货品总额 → 采购总额\n采购单跟踪 · 采购信息\n- 采购平台 → 采购渠道\n\n新增字段\n采购单跟踪 · 基础信息\n- 新增：备注\n采购单跟踪 · 采购信息\n- 新增：供应商名称、采购数量、采购产品规格\n\n本次补充字段（对照采购单跟踪导出模板补齐）\n采购单跟踪 · 基础信息\n- 新增：线上产品编码、SKU规格型号（排在平台订单号后）\n采购单跟踪 · 金额信息\n- 新增：商品成本（排在采购总额后）\n- 新增：退款金额、运费退费（排在采购运费后）\n采购单跟踪 · 采购信息\n- 新增：采购源链接（排在采购渠道后）\n系统模板「采购单数据导入模板」同步补齐为与导出模板一致的 18 个字段；采购单跟踪来源由 33 个字段增至 39 个，字段库合计由 161 个增至 167 个。",
+        "hasMarkdown": true,
+        "color": "#722ED1",
+        "images": [],
+        "controls": [],
+        "createdAt": 1798107255610,
+        "updatedAt": 1798107255610
+      }
+    ],
+    "updatedAt": 1798107255610
+  }
+}

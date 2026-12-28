@@ -96,7 +96,7 @@ export function loadImageSize(src) {
  * 推算 Filerobot 画布内图片的展示尺寸（与库内 shownImageDimensions 计算方式一致）。
  * 窄屏（≤760px）下编辑器会切换为移动布局，留白不同，此时不做换算。
  */
-function estimateShownImageDimensions(container, natural) {
+export function estimateShownImageDimensions(container, natural) {
   if (!container || !natural || !natural.width || !natural.height) return null;
   if (typeof window === 'undefined' || window.innerWidth <= 760) return null;
   const rect = container.getBoundingClientRect();
