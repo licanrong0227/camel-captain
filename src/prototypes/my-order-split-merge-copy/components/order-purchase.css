@@ -249,61 +249,9 @@
   color: var(--mo-text-2);
 }
 
-.mo-po-stepper {
-  display: inline-flex;
-  align-items: center;
-  height: 30px;
-  border: 1px solid var(--mo-border);
-  border-radius: 6px;
-  background: #fff;
-  overflow: hidden;
-}
-
-.mo-po-stepper:focus-within {
-  border-color: #ff7d29;
-  box-shadow: 0 0 0 2px rgba(255, 125, 41, 0.12);
-}
-
-.mo-po-step-btn {
-  width: 26px;
-  height: 28px;
-  padding: 0;
-  border: none;
-  background: #fff;
-  color: var(--mo-text-2);
-  font-size: 15px;
-  line-height: 1;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.mo-po-step-btn:hover:not(:disabled) {
-  background: #fff8f3;
-  color: var(--mo-primary);
-}
-
-.mo-po-step-btn:disabled {
-  background: #f7f8fa;
-  color: #c9cdd4;
-  cursor: not-allowed;
-}
-
-.mo-po-qty-input {
-  width: 44px;
-  height: 28px;
-  padding: 0 4px;
-  border: none;
-  border-left: 1px solid var(--mo-border);
-  border-right: 1px solid var(--mo-border);
-  border-radius: 0;
-  outline: none;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--mo-text);
-  text-align: center;
-  background: #fff;
+.mo-po-qty .pt-amount-stepper {
+  flex: none;
+  width: 104px;
 }
 
 .mo-po-merged {

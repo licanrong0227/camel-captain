@@ -2951,6 +2951,48 @@ input {
   border-color: #ff781f;
 }
 
+.pt-amount-stepper.is-error {
+  border-color: #f56c6c;
+}
+
+.pt-amount-stepper.is-readonly,
+.pt-amount-stepper.is-disabled {
+  background: #f5f7fa;
+  border-color: #e4e7ed;
+}
+
+.pt-amount-stepper.is-readonly .pt-amount-step-input,
+.pt-amount-stepper.is-disabled .pt-amount-step-input {
+  color: #909399;
+  cursor: not-allowed;
+}
+
+.pt-amount-stepper.is-readonly .pt-amount-step-btn,
+.pt-amount-stepper.is-disabled .pt-amount-step-btn,
+.pt-amount-stepper.is-readonly .pt-amount-step-unit,
+.pt-amount-stepper.is-disabled .pt-amount-step-unit {
+  background: #f5f7fa;
+  color: #c0c4cc;
+}
+
+.pt-amount-stepper--sm {
+  height: 28px;
+}
+
+.pt-amount-stepper--sm .pt-amount-step-btn {
+  width: 24px;
+  font-size: 14px;
+}
+
+.pt-amount-stepper--sm .pt-amount-step-input {
+  font-size: 12px;
+}
+
+.pt-amount-stepper--sm .pt-amount-step-unit {
+  padding: 0 6px;
+  font-size: 12px;
+}
+
 .pt-amount-step-btn {
   flex: none;
   width: 30px;

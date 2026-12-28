@@ -7,6 +7,7 @@ import {
   type OrderPurchaseSelection,
 } from '../data/orders';
 import './order-purchase.css';
+import NumberInput from '../../purchase-order-tracking-copy/components/NumberInput';
 
 export interface OrderPurchaseItem {
   order: Order;
@@ -119,15 +120,7 @@ export function OrderPurchaseDialog({
   };
 
   const patchQty = (key: string, raw: string) => {
-    const digits = raw.replace(/[^\d]/g, '');
-    setQtyMap((prev) => ({ ...prev, [key]: digits }));
-    setError('');
-  };
-
-  const stepQty = (key: string, remaining: number, delta: number) => {
-    const current = Math.floor(Number(qtyMap[key]) || 0);
-    const next = current <= 0 ? 1 : Math.min(remaining, Math.max(1, current + delta));
-    setQtyMap((prev) => ({ ...prev, [key]: String(next) }));
+    setQtyMap((prev) => ({ ...prev, [key]: raw }));
     setError('');
   };
 
@@ -262,33 +255,14 @@ export function OrderPurchaseDialog({
                     {checked ? (
                       <div className="mo-po-qty" onClick={(event) => event.stopPropagation()}>
                         <span>计划数量</span>
-                        <div className="mo-po-stepper">
-                          <button
-                            type="button"
-                            className="mo-po-step-btn"
-                            aria-label="减少计划数量"
-                            disabled={(Number(qtyMap[key]) || 0) <= 1}
-                            onClick={() => stepQty(key, summary.remaining, -1)}
-                          >
-                            −
-                          </button>
-                          <input
-                            className="mo-po-qty-input"
-                            value={qtyMap[key] ?? ''}
-                            inputMode="numeric"
-                            aria-label="计划数量"
-                            onChange={(event) => patchQty(key, event.target.value)}
-                          />
-                          <button
-                            type="button"
-                            className="mo-po-step-btn"
-                            aria-label="增加计划数量"
-                            disabled={(Number(qtyMap[key]) || 0) >= summary.remaining}
-                            onClick={() => stepQty(key, summary.remaining, 1)}
-                          >
-                            +
-                          </button>
-                        </div>
+                        <NumberInput
+                          compact
+                          value={qtyMap[key] ?? ''}
+                          min={1}
+                          max={summary.remaining}
+                          ariaLabel="计划数量"
+                          onChange={(value) => patchQty(key, value)}
+                        />
                         <span>件</span>
                       </div>
                     ) : null}

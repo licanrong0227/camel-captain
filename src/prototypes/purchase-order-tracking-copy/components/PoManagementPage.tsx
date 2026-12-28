@@ -7,6 +7,7 @@ import { DateRange } from './DateRange';
 import { Modal, Btn, BatchSearchDialog } from './Dialogs';
 import { Checkbox, EmptyBlock, GoodsCell, MethodTag, Pagination, PoStatusTag, Toast, useToast } from './pmUi';
 import PoDetailDialog from './PoDetailDialog';
+import NumberInput from './NumberInput';
 import { downloadVirtualTemplate } from './virtualPurchaseTemplate';
 import {
   ONLINE_PLATFORMS,
@@ -1067,13 +1068,14 @@ function CreatePurchaseDialog({
                     </div>
                     {checked ? (
                       <div className="pm-pick-row__qty" onClick={(event) => event.stopPropagation()}>
-                        <input
-                          className="pm-input"
-                          value={picked[item.key]}
-                          inputMode="numeric"
-                          onChange={(event) => {
-                            const raw = event.target.value.replace(/[^\d]/g, '');
-                            setPicked((prev) => ({ ...prev, [item.key]: raw === '' ? 0 : Number(raw) }));
+                        <NumberInput
+                          compact
+                          value={String(picked[item.key] ?? '')}
+                          min={1}
+                          max={item.availableQty}
+                          ariaLabel="计划数量"
+                          onChange={(value) => {
+                            setPicked((prev) => ({ ...prev, [item.key]: value === '' ? 0 : Number(value) }));
                             setError('');
                           }}
                         />

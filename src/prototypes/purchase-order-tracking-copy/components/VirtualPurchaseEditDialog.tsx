@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Modal, Btn, filterAmountInput } from './Dialogs';
+import { Modal, Btn } from './Dialogs';
+import NumberInput from './NumberInput';
 import { SYSTEM_SUPPLIERS } from './purchasePlatforms';
 import { validateAmountText, validateQtyText } from './virtualPurchaseTemplate';
 import { virtualRowKey, type VirtualPurchaseRow } from '../data/virtualOrders';
@@ -452,29 +453,32 @@ function VirtualFormDialog({
               onChange={(next) => patch(key, next)}
             />
           ) : options?.amount ? (
-            <div className="pt-input-group">
-              <input
-                className={className}
-                placeholder={placeholder}
-                aria-label={label}
-                value={form[key]}
-                onChange={(event) => patch(key, filterAmountInput(event.target.value))}
-                onBlur={(event) => {
-                  if (event.target.value.endsWith('.')) patch(key, event.target.value.slice(0, -1));
-                }}
-              />
-              <span className="pt-input-group__suffix">RMB</span>
-            </div>
+            <NumberInput
+              mode="amount"
+              min={0}
+              unit="RMB"
+              placeholder={placeholder}
+              ariaLabel={label}
+              error={Boolean(errors[key])}
+              value={form[key]}
+              onChange={(next) => patch(key, next)}
+            />
+          ) : options?.qty ? (
+            <NumberInput
+              min={1}
+              placeholder={placeholder}
+              ariaLabel={label}
+              error={Boolean(errors[key])}
+              value={form[key]}
+              onChange={(next) => patch(key, next)}
+            />
           ) : (
             <input
               className={className}
               placeholder={placeholder}
               aria-label={label}
               value={form[key]}
-              onChange={(event) => {
-                const value = options?.qty ? event.target.value.replace(/[^\d]/g, '') : event.target.value;
-                patch(key, value);
-              }}
+              onChange={(event) => patch(key, event.target.value)}
             />
           )}
           {errors[key] ? <div className="vp-field-error">{errors[key]}</div> : null}

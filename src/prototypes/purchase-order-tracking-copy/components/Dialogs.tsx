@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { animate } from 'animejs';
 import { Select, type SelectOption } from './Select';
+import NumberInput from './NumberInput';
 import { COST_TEMPLATE_HEADERS, downloadCostTemplate } from './costTemplate';
 import { PURCHASE_ACCOUNTS, PURCHASE_PLATFORMS, SYSTEM_SUPPLIERS } from './purchasePlatforms';
 import ordersJson from '../data/orders.json';
@@ -255,16 +256,6 @@ const FORMULA_FIELD_META: Record<FormulaFieldKey, { title: string; label: string
 const round2 = (value: number) => Math.round(value * 100) / 100;
 const formatMoney = (value: number) => round2(value).toFixed(2);
 
-export function filterAmountInput(raw: any): string {
-  let text = String(raw === null || raw === undefined ? '' : raw).replace(/[^\d.]/g, '');
-  const dot = text.indexOf('.');
-  if (dot !== -1) {
-    text = text.slice(0, dot + 1) + text.slice(dot + 1).replace(/\./g, '').slice(0, 2);
-  }
-  if (text.startsWith('.')) text = `0${text}`;
-  return text;
-}
-
 function statusTagTone(statusText: string): string {
   const map: Record<string, string> = {
     待确认: 'warn',
@@ -440,30 +431,11 @@ export function EditDialog({
     setFieldEdit(null);
   };
 
-  const stepFieldValue = (delta: number) => {
-    setFieldEdit((prev) => {
-      if (!prev) return prev;
-      const meta = FORMULA_FIELD_META[prev.key];
-      const raw = Math.max(0, (Number(prev.value) || 0) + delta);
-      return { ...prev, value: String(meta.integer ? Math.round(raw) : round2(raw)) };
-    });
-  };
-
   const openAdjustEdit = () => {
     setAdjustEdit(
       adjustments.length
         ? adjustments.map((item) => ({ ...item }))
         : [{ name: '', mode: 'add', value: '' }],
-    );
-  };
-
-  const stepAdjustValue = (index: number, delta: number) => {
-    setAdjustEdit((prev) =>
-      (prev || []).map((row, i) => {
-        if (i !== index) return row;
-        const next = Math.max(0, round2((Number(row.value) || 0) + delta));
-        return { ...row, value: String(next) };
-      }),
     );
   };
 
@@ -906,51 +878,24 @@ export function EditDialog({
             <div className="pt-sub-body">
               {(() => {
                 const meta = FORMULA_FIELD_META[fieldEdit.key];
-                const input = (
-                  <input
-                    className="pt-amount-step-input"
-                    autoFocus
-                    placeholder="请输入"
-                    value={fieldEdit.value}
-                    onChange={(event) =>
-                      setFieldEdit({
-                        key: fieldEdit.key,
-                        value: meta.integer
-                          ? event.target.value.replace(/[^\d]/g, '')
-                          : filterAmountInput(event.target.value),
-                      })
-                    }
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') confirmFieldEdit();
-                    }}
-                  />
-                );
                 return (
                   <>
                     <div className="pt-form-item pr-sub-form-item">
                       <label>{meta.label}</label>
                       <div className="pt-form-control">
-                        <div className="pt-amount-stepper">
-                          <button
-                            type="button"
-                            className="pt-amount-step-btn"
-                            aria-label={`减少${meta.label}`}
-                            disabled={(Number(fieldEdit.value) || 0) <= 0}
-                            onClick={() => stepFieldValue(-1)}
-                          >
-                            −
-                          </button>
-                          {input}
-                          {meta.unit ? <span className="pt-amount-step-unit">{meta.unit}</span> : null}
-                          <button
-                            type="button"
-                            className="pt-amount-step-btn"
-                            aria-label={`增加${meta.label}`}
-                            onClick={() => stepFieldValue(1)}
-                          >
-                            +
-                          </button>
-                        </div>
+                        <NumberInput
+                          mode={meta.integer ? 'integer' : 'amount'}
+                          min={0}
+                          unit={meta.unit}
+                          autoFocus
+                          placeholder="请输入"
+                          ariaLabel={meta.label}
+                          value={fieldEdit.value}
+                          onChange={(value) => setFieldEdit({ key: fieldEdit.key, value })}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter') confirmFieldEdit();
+                          }}
+                        />
                       </div>
                     </div>
                     {fieldEdit.key === 'unitPrice' && typeof data.lastPurchasePrice === 'number' ? (
@@ -1034,46 +979,19 @@ export function EditDialog({
                       />
                     </div>
                     <div className="amount-adjust-value">
-                      <div className="pt-amount-stepper">
-                        <button
-                          type="button"
-                          className="pt-amount-step-btn"
-                          aria-label="减少金额"
-                          disabled={(Number(item.value) || 0) <= 0}
-                          onClick={() => stepAdjustValue(index, -1)}
-                        >
-                          −
-                        </button>
-                        <input
-                          className="pt-amount-step-input"
-                          placeholder="金额"
-                          value={item.value}
-                          onChange={(event) =>
-                            setAdjustEdit((prev) =>
-                              (prev || []).map((row, i) =>
-                                i === index ? { ...row, value: filterAmountInput(event.target.value) } : row,
-                              ),
-                            )
-                          }
-                          onBlur={(event) => {
-                            if (event.target.value.endsWith('.')) {
-                              const trimmed = event.target.value.slice(0, -1);
-                              setAdjustEdit((prev) =>
-                                (prev || []).map((row, i) => (i === index ? { ...row, value: trimmed } : row)),
-                              );
-                            }
-                          }}
-                        />
-                        <span className="pt-amount-step-unit">RMB</span>
-                        <button
-                          type="button"
-                          className="pt-amount-step-btn"
-                          aria-label="增加金额"
-                          onClick={() => stepAdjustValue(index, 1)}
-                        >
-                          +
-                        </button>
-                      </div>
+                      <NumberInput
+                        mode="amount"
+                        min={0}
+                        unit="RMB"
+                        placeholder="金额"
+                        ariaLabel="金额"
+                        value={item.value}
+                        onChange={(value) =>
+                          setAdjustEdit((prev) =>
+                            (prev || []).map((row, i) => (i === index ? { ...row, value } : row)),
+                          )
+                        }
+                      />
                     </div>
                     <button
                       type="button"

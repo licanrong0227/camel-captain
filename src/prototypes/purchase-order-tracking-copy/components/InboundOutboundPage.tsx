@@ -4,6 +4,7 @@ import './purchase-management.css';
 import { TopBar } from './TopBar';
 import { Modal, Btn } from './Dialogs';
 import { Select } from './Select';
+import NumberInput from './NumberInput';
 import { DateRange } from './DateRange';
 import { Pagination, Toast, useToast } from './pmUi';
 import {
@@ -987,12 +988,15 @@ function ScanInboundDialog({
                   </td>
                   <td>{stats.pendingInboundQty}</td>
                   <td>
-                    <input
-                      className={`pm-input${error ? ' is-error' : ''}`}
+                    <NumberInput
+                      compact
                       value={values[line.id] ?? ''}
-                      inputMode="numeric"
-                      onChange={(event) => {
-                        setValues((prev) => ({ ...prev, [line.id]: event.target.value.replace(/[^\d]/g, '') }));
+                      min={1}
+                      max={stats.pendingInboundQty}
+                      ariaLabel="本次入库数量"
+                      error={Boolean(error)}
+                      onChange={(value) => {
+                        setValues((prev) => ({ ...prev, [line.id]: value }));
                         setError('');
                       }}
                     />

@@ -10,6 +10,7 @@ import {
 import './purchase-management.css';
 import { Modal, Btn } from './Dialogs';
 import { Select } from './Select';
+import NumberInput from './NumberInput';
 import { Checkbox, EmptyBlock, ExecStatusTag, MethodTag, PayTag, PoStatusTag, Toast, useToast } from './pmUi';
 import { downloadVirtualTemplate } from './virtualPurchaseTemplate';
 import {
@@ -1599,13 +1600,14 @@ function NewExecutionDialog({
                     </div>
                     {checked ? (
                       <div className="pm-pick-row__qty" onClick={(event) => event.stopPropagation()}>
-                        <input
-                          className="pm-input"
-                          value={picked[line.id]}
-                          inputMode="numeric"
-                          onChange={(event) => {
-                            const raw = event.target.value.replace(/[^\d]/g, '');
-                            setPicked((prev) => ({ ...prev, [line.id]: raw === '' ? 0 : Number(raw) }));
+                        <NumberInput
+                          compact
+                          value={String(picked[line.id] ?? '')}
+                          min={1}
+                          max={pending}
+                          ariaLabel="执行数量"
+                          onChange={(value) => {
+                            setPicked((prev) => ({ ...prev, [line.id]: value === '' ? 0 : Number(value) }));
                             setError('');
                           }}
                         />
@@ -1975,11 +1977,12 @@ function EditPlanDialog({
         <div className="pm-field">
           <label className="pm-required">计划数量</label>
           <div className="pm-field__control">
-            <input
-              className={`pm-input${error ? ' is-error' : ''}`}
+            <NumberInput
               value={value}
-              inputMode="numeric"
-              onChange={(event) => { setValue(event.target.value.replace(/[^\d]/g, '')); setError(''); }}
+              min={Math.max(1, line.closedQty)}
+              ariaLabel="计划数量"
+              error={Boolean(error)}
+              onChange={(next) => { setValue(next); setError(''); }}
             />
             {error ? <div className="pm-field__error">{error}</div> : null}
           </div>
@@ -2069,12 +2072,15 @@ function InboundDialog({
                   </td>
                   <td>{stats.pendingInboundQty}</td>
                   <td>
-                    <input
-                      className={`pm-input${error ? ' is-error' : ''}`}
+                    <NumberInput
+                      compact
                       value={values[line.id] ?? ''}
-                      inputMode="numeric"
-                      onChange={(event) => {
-                        setValues((prev) => ({ ...prev, [line.id]: event.target.value.replace(/[^\d]/g, '') }));
+                      min={1}
+                      max={stats.pendingInboundQty}
+                      ariaLabel="本次入库数量"
+                      error={Boolean(error)}
+                      onChange={(value) => {
+                        setValues((prev) => ({ ...prev, [line.id]: value }));
                         setError('');
                       }}
                     />
@@ -2134,12 +2140,6 @@ function BackfillDialog({
     return init;
   });
   const [error, setError] = useState('');
-
-  const stepShippingFee = (delta: number) => {
-    const next = Math.max(0, round2((Number(shippingFee) || 0) + delta));
-    setShippingFee(String(next));
-    setError('');
-  };
 
   const submit = () => {
     const list: { lineId: string; qty: number; unitPrice: number }[] = [];
@@ -2224,37 +2224,18 @@ function BackfillDialog({
           <div className="pm-field" style={{ flex: '1 1 200px' }}>
             <label>采购运费</label>
             <div className="pm-field__control">
-              <div className="pt-amount-stepper">
-                <button
-                  type="button"
-                  className="pt-amount-step-btn"
-                  aria-label="减少采购运费"
-                  disabled={(Number(shippingFee) || 0) <= 0}
-                  onClick={() => stepShippingFee(-1)}
-                >
-                  −
-                </button>
-                <input
-                  className="pt-amount-step-input"
-                  aria-label="采购运费"
-                  inputMode="decimal"
-                  placeholder="0.00"
-                  value={shippingFee}
-                  onChange={(event) => {
-                    setShippingFee(event.target.value.replace(/[^\d.]/g, ''));
-                    setError('');
-                  }}
-                />
-                <span className="pt-amount-step-unit">¥</span>
-                <button
-                  type="button"
-                  className="pt-amount-step-btn"
-                  aria-label="增加采购运费"
-                  onClick={() => stepShippingFee(1)}
-                >
-                  +
-                </button>
-              </div>
+              <NumberInput
+                mode="amount"
+                min={0}
+                unit="¥"
+                placeholder="0.00"
+                ariaLabel="采购运费"
+                value={shippingFee}
+                onChange={(value) => {
+                  setShippingFee(value);
+                  setError('');
+                }}
+              />
             </div>
           </div>
         </div>
@@ -2286,23 +2267,29 @@ function BackfillDialog({
                   </td>
                   <td>{stats.pendingQty > 0 ? stats.pendingQty : stats.planQty}</td>
                   <td>
-                    <input
-                      className={`pm-input${error ? ' is-error' : ''}`}
+                    <NumberInput
+                      compact
                       value={row.qty}
-                      inputMode="numeric"
-                      onChange={(event) => {
-                        setRows((prev) => ({ ...prev, [line.id]: { ...prev[line.id], qty: event.target.value.replace(/[^\d]/g, '') } }));
+                      min={1}
+                      max={stats.pendingQty || undefined}
+                      ariaLabel="实际采购数量"
+                      error={Boolean(error)}
+                      onChange={(value) => {
+                        setRows((prev) => ({ ...prev, [line.id]: { ...prev[line.id], qty: value } }));
                         setError('');
                       }}
                     />
                   </td>
                   <td>
-                    <input
-                      className={`pm-input${error ? ' is-error' : ''}`}
+                    <NumberInput
+                      compact
+                      mode="amount"
+                      min={0}
                       value={row.unitPrice}
-                      inputMode="decimal"
-                      onChange={(event) => {
-                        setRows((prev) => ({ ...prev, [line.id]: { ...prev[line.id], unitPrice: event.target.value.replace(/[^\d.]/g, '') } }));
+                      ariaLabel="采购单价"
+                      error={Boolean(error)}
+                      onChange={(value) => {
+                        setRows((prev) => ({ ...prev, [line.id]: { ...prev[line.id], unitPrice: value } }));
                         setError('');
                       }}
                     />
@@ -2475,24 +2462,26 @@ function ImportBackfillDialog({
                       <div className="pm-backfill-goods__meta">{row.line.skuSpec}</div>
                     </td>
                     <td>
-                      <input
-                        className="pm-input"
+                      <NumberInput
+                        compact
                         value={row.qty}
-                        inputMode="numeric"
-                        onChange={(event) => {
-                          const value = event.target.value.replace(/[^\d]/g, '');
+                        min={1}
+                        max={computeLineStats(po, row.line).pendingQty || undefined}
+                        ariaLabel="采购数量"
+                        onChange={(value) => {
                           setRows((prev) => prev.map((item) => (item.lineId === row.lineId ? { ...item, qty: value } : item)));
                           setError('');
                         }}
                       />
                     </td>
                     <td>
-                      <input
-                        className="pm-input"
+                      <NumberInput
+                        compact
+                        mode="amount"
+                        min={0}
                         value={row.unitPrice}
-                        inputMode="decimal"
-                        onChange={(event) => {
-                          const value = event.target.value.replace(/[^\d.]/g, '');
+                        ariaLabel="采购单价"
+                        onChange={(value) => {
                           setRows((prev) => prev.map((item) => (item.lineId === row.lineId ? { ...item, unitPrice: value } : item)));
                           setError('');
                         }}
@@ -2829,26 +2818,28 @@ function ExecutionCostDialog({
                     </div>
                   </td>
                   <td>
-                    <input
-                      className={'pm-input' + (qtyLocked ? ' is-readonly' : '')}
+                    <NumberInput
+                      compact
                       readOnly={qtyLocked}
-                      value={qtyLocked ? line.qty : row?.qty ?? ''}
-                      inputMode="numeric"
-                      onChange={(event) => {
-                        const value = event.target.value.replace(/[^\d]/g, '');
+                      value={qtyLocked ? String(line.qty) : row?.qty ?? ''}
+                      min={1}
+                      max={maxQtyFor(line.detailLineId)}
+                      ariaLabel="采购数量"
+                      onChange={(value) => {
                         setRows((prev) => ({ ...prev, [line.id]: { ...prev[line.id], qty: value } }));
                         setError('');
                       }}
                     />
                   </td>
                   <td>
-                    <input
-                      className={'pm-input' + (priceLocked ? ' is-readonly' : '')}
+                    <NumberInput
+                      compact
+                      mode="amount"
+                      min={0}
                       readOnly={priceLocked}
-                      value={priceLocked ? line.unitPrice : row?.unitPrice ?? ''}
-                      inputMode="decimal"
-                      onChange={(event) => {
-                        const value = event.target.value.replace(/[^\d.]/g, '');
+                      value={priceLocked ? String(line.unitPrice) : row?.unitPrice ?? ''}
+                      ariaLabel="采购单价"
+                      onChange={(value) => {
                         setRows((prev) => ({ ...prev, [line.id]: { ...prev[line.id], unitPrice: value } }));
                         setError('');
                       }}
@@ -2868,48 +2859,52 @@ function ExecutionCostDialog({
           <div className="pm-field">
             <label>采购运费</label>
             <div className="pm-field__control">
-              <input
-                className={'pm-input' + (shippingLocked ? ' is-readonly' : '')}
+              <NumberInput
+                mode="amount"
+                min={0}
                 readOnly={shippingLocked}
-                inputMode="decimal"
-                value={shippingLocked ? exec.shippingFee : shippingFee}
-                onChange={(event) => { setShippingFee(event.target.value.replace(/[^\d.]/g, '')); setError(''); }}
+                ariaLabel="采购运费"
+                value={shippingLocked ? String(exec.shippingFee) : shippingFee}
+                onChange={(value) => { setShippingFee(value); setError(''); }}
               />
             </div>
           </div>
           <div className="pm-field">
             <label>退款金额</label>
             <div className="pm-field__control">
-              <input
-                className={'pm-input' + (isOnline ? ' is-readonly' : '')}
+              <NumberInput
+                mode="amount"
+                min={0}
                 readOnly={isOnline}
-                inputMode="decimal"
-                value={isOnline ? exec.refundAmount || 0 : refundAmount}
-                onChange={(event) => { setRefundAmount(event.target.value.replace(/[^\d.]/g, '')); setError(''); }}
+                ariaLabel="退款金额"
+                value={isOnline ? String(exec.refundAmount || 0) : refundAmount}
+                onChange={(value) => { setRefundAmount(value); setError(''); }}
               />
             </div>
           </div>
           <div className="pm-field">
             <label>运费退费</label>
             <div className="pm-field__control">
-              <input
-                className={'pm-input' + (isOnline ? ' is-readonly' : '')}
+              <NumberInput
+                mode="amount"
+                min={0}
                 readOnly={isOnline}
-                inputMode="decimal"
-                value={isOnline ? exec.shippingRefund || 0 : shippingRefund}
-                onChange={(event) => { setShippingRefund(event.target.value.replace(/[^\d.]/g, '')); setError(''); }}
+                ariaLabel="运费退费"
+                value={isOnline ? String(exec.shippingRefund || 0) : shippingRefund}
+                onChange={(value) => { setShippingRefund(value); setError(''); }}
               />
             </div>
           </div>
           <div className="pm-field">
             <label>修正金额</label>
             <div className="pm-field__control">
-              <input
-                className="pm-input"
-                inputMode="decimal"
+              <NumberInput
+                mode="amount"
+                allowNegative
                 placeholder="可填负数"
+                ariaLabel="修正金额"
                 value={adjustmentAmount}
-                onChange={(event) => { setAdjustmentAmount(event.target.value.replace(/[^\d.-]/g, '')); setError(''); }}
+                onChange={(value) => { setAdjustmentAmount(value); setError(''); }}
               />
             </div>
           </div>
@@ -3022,19 +3017,19 @@ function CostOnlyDialog({
           <div className="pm-field">
             <label>采购数量</label>
             <div className="pm-field__control">
-              <input className="pm-input" value={qty} inputMode="numeric" onChange={(event) => setQty(event.target.value.replace(/[^\d]/g, ''))} />
+              <NumberInput value={qty} min={1} ariaLabel="采购数量" onChange={setQty} />
             </div>
           </div>
           <div className="pm-field">
             <label>商品成本</label>
             <div className="pm-field__control">
-              <input className="pm-input" value={goodsCost} inputMode="decimal" onChange={(event) => setGoodsCost(event.target.value.replace(/[^\d.]/g, ''))} />
+              <NumberInput mode="amount" min={0} ariaLabel="商品成本" value={goodsCost} onChange={setGoodsCost} />
             </div>
           </div>
           <div className="pm-field">
             <label>采购运费</label>
             <div className="pm-field__control">
-              <input className="pm-input" value={shippingFee} inputMode="decimal" onChange={(event) => setShippingFee(event.target.value.replace(/[^\d.]/g, ''))} />
+              <NumberInput mode="amount" min={0} ariaLabel="采购运费" value={shippingFee} onChange={setShippingFee} />
             </div>
           </div>
         </div>
