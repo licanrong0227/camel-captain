@@ -243,6 +243,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+.pm-po-no .pm-tag {
+  height: 24px;
+  padding: 0 8px;
+}
+
 .pm-goods {
   display: flex;
   align-items: flex-start;
