@@ -606,7 +606,7 @@ export default function PoDetailView({
 
         {tab === 'executions' ? (
           <div className="pm-detail__scroll">
-            {po.executions.length > 0 ? (
+            {po.method === 'online' && !po.costOnly && po.executions.length > 0 ? (
               <div className="pm-exec-toolbar">
                 <label className="pm-exec-toolbar__check">
                   <Checkbox
