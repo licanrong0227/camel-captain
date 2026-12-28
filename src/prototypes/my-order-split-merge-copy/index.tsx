@@ -46,6 +46,8 @@ import { EXPORT_PAGE_KEYS, type ExportSourcePage } from '../common/unified-expor
 import ExportCreatedDialog from '../common/ExportCreatedDialog';
 import { OrderDetailDialog, type OrderDetailInitialDialog } from './components/OrderDetailDialog';
 import { BatchDeclareDialog, type BatchDeclareInitialDialog } from '../my-order-batch-declare/BatchDeclareDialog';
+import PoDetailDialog from '../purchase-order-tracking-copy/components/PoDetailDialog';
+import { registerInbound, type PurchaseOrder } from '../purchase-order-tracking-copy/data/purchaseManagement';
 import {
   ActiveFiltersBar,
   AdvancedFilterDialog,
@@ -347,6 +349,11 @@ export default function MyOrderSplitMergePage() {
     items: OrderPurchaseItem[];
     initialMethod?: OrderPurchaseMethod;
   } | null>(null);
+  const [poDetailOrders, setPoDetailOrders] = useState<PurchaseOrder[]>([]);
+  const [poDetailTarget, setPoDetailTarget] = useState<{ poId: number; autoNext: boolean } | null>(null);
+  const poDetailOrder = poDetailTarget
+    ? poDetailOrders.find((item) => item.id === poDetailTarget.poId) || null
+    : null;
   const syncTimer = useRef<number | null>(null);
 
   const notify = useCallback((type: ToastType, text: string) => {
@@ -1173,7 +1180,7 @@ export default function MyOrderSplitMergePage() {
     }));
     const totalPlanQty = lines.reduce((sum, line) => sum + line.planQty, 0);
     const sourceOrderNos = Array.from(new Set(payload.selections.map((item) => item.orderNo))).join('、');
-    const handoff = {
+    const handoff: PurchaseOrder = {
       id: handoffId,
       no: result.poNo,
       method: payload.method,
@@ -1193,14 +1200,10 @@ export default function MyOrderSplitMergePage() {
         },
       ],
     };
-    try {
-      window.localStorage.setItem('po-handoff-v2', JSON.stringify(handoff));
-    } catch (error) {
-      // 本地存储不可用时仍进入采购单管理
-    }
     setPurchaseDialog(null);
     setDialogRequest(null);
-    window.location.href = '../purchase-order-tracking-copy/?page=purchase-order-management&handoff=1';
+    setPoDetailOrders([handoff]);
+    setPoDetailTarget({ poId: handoff.id, autoNext: true });
   };
 
   const handleMarkCompleted = (row: OrderRowRef) => {
@@ -2550,6 +2553,26 @@ export default function MyOrderSplitMergePage() {
           }}
           onSubmit={handlePurchaseSubmit}
           notify={notify}
+        />
+      ) : null}
+      {poDetailOrder && poDetailTarget ? (
+        <PoDetailDialog
+          key={poDetailOrder.id}
+          po={poDetailOrder}
+          onClose={() => setPoDetailTarget(null)}
+          setOrders={setPoDetailOrders}
+          onInbound={(poId, entries, source, operator) => {
+            const result = registerInbound(poDetailOrders, [], poId, entries, source, operator);
+            setPoDetailOrders(result.orders);
+          }}
+          onOpenInbound={() => {
+            setPoDetailTarget(null);
+            window.location.href = '../purchase-order-tracking-copy/?page=inbound-outbound-management';
+          }}
+          autoOpenNext={poDetailTarget.autoNext}
+          onAutoOpenNextHandled={() => {
+            setPoDetailTarget((prev) => (prev ? { ...prev, autoNext: false } : prev));
+          }}
         />
       ) : null}
       {declareOpen ? (

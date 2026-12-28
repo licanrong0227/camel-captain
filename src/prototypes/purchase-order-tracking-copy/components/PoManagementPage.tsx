@@ -6,7 +6,7 @@ import { Select, type SelectOption } from './Select';
 import { DateRange } from './DateRange';
 import { Modal, Btn, BatchSearchDialog } from './Dialogs';
 import { Checkbox, EmptyBlock, GoodsCell, MethodTag, Pagination, PoStatusTag, Toast, useToast } from './pmUi';
-import PoDetailView from './PoDetailView';
+import PoDetailDialog from './PoDetailDialog';
 import { downloadVirtualTemplate } from './virtualPurchaseTemplate';
 import {
   ONLINE_PLATFORMS,
@@ -340,51 +340,10 @@ export default function PoManagementPage({
     return !!po && isManualPendingBackfill(po);
   });
 
-  if (detailPoId != null) {
-    const detailPo = orders.find((item) => item.id === detailPoId);
-    if (detailPo) {
-      const listTitle = manualMode ? '手工采购单' : '采购单管理';
-      return (
-        <div className="hd-page pt-page">
-          <TopBar activeMenu="采购" onNavigate={onNavigate} />
-          <div className="pt-body">
-            <div className="pt-breadcrumb">
-              <span className="crumb-link" onClick={() => onNavigate('采购单管理')}>采购</span>
-              <span className="crumb-sep">/</span>
-              <span className="crumb-link" onClick={() => onNavigate('采购单管理')}>采购管理</span>
-              <span className="crumb-sep">/</span>
-              <span className="crumb-link" onClick={onBackDetail}>{listTitle}</span>
-              <span className="crumb-sep">/</span>
-              <span className="crumb-current">采购单详情</span>
-            </div>
-            <div className="pm-shell">
-              <div className="pm-card">
-                <PoDetailView
-                  key={detailPo.id}
-                  po={detailPo}
-                  onBack={() => {
-                    setAutoNextPoId(null);
-                    onAutoOpenNextHandled?.();
-                    onBackDetail();
-                  }}
-                  setOrders={setOrders}
-                  onInbound={onInbound}
-                  onOpenInbound={onOpenInbound}
-                  autoOpenNext={autoNextPoId === detailPo.id || autoOpenNextPoId === detailPo.id}
-                  onAutoOpenNextHandled={() => {
-                    setAutoNextPoId(null);
-                    onAutoOpenNextHandled?.();
-                  }}
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-      );
-    }
-  }
+  const detailPo = detailPoId != null ? orders.find((item) => item.id === detailPoId) : undefined;
 
   return (
+    <>
     <div className="hd-page pt-page">
       <TopBar activeMenu="采购" onNavigate={onNavigate} />
       <div className="pt-body">
@@ -863,6 +822,26 @@ export default function PoManagementPage({
 
       <Toast toast={toast} />
     </div>
+      {detailPo ? (
+        <PoDetailDialog
+          key={detailPo.id}
+          po={detailPo}
+          onClose={() => {
+            setAutoNextPoId(null);
+            onAutoOpenNextHandled?.();
+            onBackDetail();
+          }}
+          setOrders={setOrders}
+          onInbound={onInbound}
+          onOpenInbound={onOpenInbound}
+          autoOpenNext={autoNextPoId === detailPo.id || autoOpenNextPoId === detailPo.id}
+          onAutoOpenNextHandled={() => {
+            setAutoNextPoId(null);
+            onAutoOpenNextHandled?.();
+          }}
+        />
+      ) : null}
+    </>
   );
 }
 
