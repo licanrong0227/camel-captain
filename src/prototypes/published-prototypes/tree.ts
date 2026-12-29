@@ -51,6 +51,10 @@ export const PUBLISHED_TREE: TreeNode[] = [
       {
         "id": "purchase-order-tracking-copy",
         "title": "采购模块 V2.0"
+      },
+      {
+        "id": "purchase-order-tracking-copy2",
+        "title": "采购模块 V3.0"
       }
     ]
   },
