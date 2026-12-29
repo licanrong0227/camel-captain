@@ -13,6 +13,7 @@
   --tie-divider: #ebeef5;
   --tie-bg: #f7f8fa;
   --tie-fill: #f2f3f5;
+  --tie-panel-w: 224px;
   min-height: 100vh;
   background: var(--tie-bg);
   color: var(--tie-text-1);
@@ -218,6 +219,13 @@
   min-height: 0;
 }
 
+/* 顶栏横穿整个编辑区，图片列表在顶栏下方，编辑器主区让出图片列表宽度 */
+.tie-fie-wrap .FIE_main-container {
+  width: calc(100% - var(--tie-panel-w));
+  margin-right: 0;
+  align-self: flex-start;
+}
+
 /* 标注-图片工具的添加入口：图标+文字，点击打开共用图标弹窗 */
 .tie-fie-wrap .FIE_image-tool-add-option-button {
   width: auto;
@@ -285,6 +293,193 @@
 }
 
 .tie-fie-wrap .FIE_annotation-option-triggerer:hover::after {
+  color: var(--tie-brand-active);
+}
+
+/* 文字工具的加粗/倾斜/内边距按钮补文字标签 */
+.tie-fie-wrap .FIE_text-bold-option,
+.tie-fie-wrap .FIE_text-italic-option,
+.tie-fie-wrap .FIE_watermark-padding-triggerer {
+  width: auto;
+  min-width: 0;
+  height: 32px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 4px;
+}
+
+.tie-fie-wrap .FIE_text-bold-option::after,
+.tie-fie-wrap .FIE_text-italic-option::after,
+.tie-fie-wrap .FIE_watermark-padding-triggerer::after {
+  font-size: 12px;
+  line-height: 1;
+  color: var(--tie-text-2);
+  white-space: nowrap;
+}
+
+.tie-fie-wrap .FIE_text-bold-option::after {
+  content: '加粗';
+}
+
+.tie-fie-wrap .FIE_text-italic-option::after {
+  content: '倾斜';
+}
+
+.tie-fie-wrap .FIE_watermark-padding-triggerer::after {
+  content: '内边距';
+}
+
+/* 水印：隐藏原生添加入口，改为文字水印 / 图标水印两个按钮 */
+.tie-fie-wrap .FIE_watermark-tool-wrapper > .FIE_watermark-add-wrapper {
+  display: none !important;
+}
+
+.tie-wm-add-actions {
+  position: absolute;
+  left: calc(50% - 58px);
+  bottom: 20px;
+  transform: translateX(-50%);
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tie-wm-add-btn {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--tie-border);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--tie-text-2);
+  font-size: 13px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(29, 33, 41, 0.06);
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.tie-wm-add-btn:hover {
+  border-color: var(--tie-brand-2);
+  background: #fff8f3;
+  color: var(--tie-brand-active);
+}
+
+/* 水印选项栏「位置」右侧的平铺入口 */
+.tie-wm-tile-trigger {
+  height: 32px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--tie-text-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.tie-wm-tile-trigger svg {
+  flex: none;
+}
+
+.tie-wm-tile-trigger:hover {
+  color: var(--tie-brand-active);
+}
+
+.tie-wm-tile-trigger.is-active {
+  background: var(--tie-brand-1);
+  color: var(--tie-brand-active);
+}
+
+/* 平铺角度气泡 */
+.tie-wm-tile-menu {
+  position: absolute;
+  transform: translateX(-100%);
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--tie-border);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 6px 20px rgba(29, 33, 41, 0.12);
+}
+
+.tie-wm-tile-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.tie-wm-config-label {
+  flex: none;
+  font-size: 12px;
+  color: var(--tie-text-2);
+}
+
+.tie-wm-radio-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tie-wm-radio {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--tie-border);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--tie-text-2);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.tie-wm-radio:hover {
+  border-color: var(--tie-brand-2);
+  color: var(--tie-brand-active);
+}
+
+.tie-wm-radio.is-active {
+  border-color: var(--tie-brand);
+  background: var(--tie-brand-1);
+  color: var(--tie-brand-active);
+}
+
+.tie-wm-tile-cancel {
+  height: 28px;
+  border: 1px solid var(--tie-border);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--tie-text-2);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.tie-wm-tile-cancel:hover {
+  border-color: var(--tie-brand-2);
   color: var(--tie-brand-active);
 }
 
@@ -415,9 +610,12 @@
 /* ---------- 右侧图片列表 ---------- */
 
 .tie-image-panel {
-  flex: none;
-  width: 224px;
-  height: 100%;
+  position: absolute;
+  top: 65px;
+  right: 0;
+  bottom: 0;
+  z-index: 25;
+  width: var(--tie-panel-w);
   padding: 14px 12px 16px;
   overflow-y: auto;
   border-left: 1px solid var(--tie-divider);
@@ -520,7 +718,7 @@
 .tie-ai-panel-wrap {
   position: absolute;
   left: 108px;
-  right: 0;
+  right: var(--tie-panel-w);
   bottom: 0;
   z-index: 30;
   padding: 0 24px 16px;
@@ -891,8 +1089,8 @@
 /* ---------- 响应式 ---------- */
 
 @media (max-width: 1024px) {
-  .tie-image-panel {
-    width: 188px;
+  .tie-page {
+    --tie-panel-w: 188px;
   }
 }
 
@@ -909,4 +1107,44 @@
     border: none;
     border-radius: 0;
   }
+}
+
+/* Filerobot 的选项浮层（描边 / 阴影 / 不透明度 / 位置等）portal 到 body 下的 #SfxPopper，
+   默认 z-index 1300，嵌入宿主弹窗时会被更高的弹窗层遮住，这里抬到最上层 */
+#SfxPopper {
+  position: relative;
+  z-index: 4000;
+}
+
+/* 颜色选择器是挂到 body 的独立弹层（SfxModal，默认 1301），同样会被宿主弹窗层盖住 */
+body > .SfxModal-Wrapper {
+  z-index: 4100 !important;
+}
+
+/* 颜色弹窗操作行：Filerobot 固定了取色框宽度，导致右侧固定按钮溢出容器，这里让输入框自适应剩余宽度 */
+body > .SfxModal-Wrapper .SfxColorPicker-action > div:first-child {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+body > .SfxModal-Wrapper .SfxColorPicker-action .SfxInput-root {
+  flex: 1 1 0%;
+  width: auto !important;
+  min-width: 0;
+}
+body > .SfxModal-Wrapper .SfxColorPicker-action .SfxInput-inputContent,
+body > .SfxModal-Wrapper .SfxColorPicker-action .SfxInput-fieldWrapper {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+body > .SfxModal-Wrapper .SfxColorPicker-action .SfxInput-Base {
+  width: 100%;
+  min-width: 0;
+}
+body > .SfxModal-Wrapper .SfxColorPicker-action .SfxColorPicker-icon {
+  flex: 0 0 auto;
+}
+
+/* 「添加图标」打开的共用图标弹窗（挂到 body）要压在编辑器与 #SfxPopper 浮层之上 */
+.tie-icon-picker-portal .ipd-layer {
+  z-index: 5000;
 }

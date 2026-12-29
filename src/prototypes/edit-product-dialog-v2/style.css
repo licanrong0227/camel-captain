@@ -3792,3 +3792,10 @@
   inset: 0;
   z-index: 70;
 }
+
+/* ===== AI 图像编辑弹窗（嵌入公共组件 TemplateImageEditor） ===== */
+.ep-image-editor-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 3100;
+}

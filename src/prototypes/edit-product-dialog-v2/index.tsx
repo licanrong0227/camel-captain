@@ -63,6 +63,7 @@ import CategorySelectDialog from './components/CategorySelectDialog';
 import CategorySwitchConfirmDialog from './components/CategorySwitchConfirmDialog';
 import { getCategoryTemplate, rematchAttributes, rematchSpecValues } from './lib/category-rematch';
 import SizeTemplateCreateDialog from '../../common/SizeTemplateCreateDialog';
+import TemplateImageEditor, { type TemplateImageEditorGroup } from '../common/TemplateImageEditor';
 import { AnnotationViewer, setProtoDevState, useProtoDevState, type AnnotationSourceDocument } from '@axhub/annotation';
 import { ITEM_DEFS, type ComplianceItemCode, type ComplianceScenario, type ItemPreview } from './lib/compliance';
 import { useCompliance } from './lib/useCompliance';
@@ -1401,6 +1402,7 @@ export function EditProductDialogV2({
   const [promoImages, setPromoImages] = useState([{ src: promo1, size: '750*708' }]);
   const [hoveredMainImg, setHoveredMainImg] = useState(-1);
   const [hoveredPromoImg, setHoveredPromoImg] = useState(-1);
+  const [imageEditor, setImageEditor] = useState<{ groups: TemplateImageEditorGroup[]; activeId: string } | null>(null);
   const [dragImg, setDragImg] = useState<{ list: 'main' | 'promo'; index: number } | null>(null);
   const mainImagesInputRef = useRef<HTMLInputElement | null>(null);
   const promoImagesInputRef = useRef<HTMLInputElement | null>(null);
@@ -1671,6 +1673,51 @@ export function EditProductDialogV2({
     if (list === 'main') setMainImages(reorder);
     else setPromoImages(reorder);
     setDragImg(null);
+  };
+
+  const openImageEditor = (kind: 'main' | 'promo', index: number) => {
+    const skuItems: { id: string; name: string; src: string }[] = [];
+    const seenSku = new Set<string>();
+    skuRows.forEach((row) => {
+      if (!row.img || seenSku.has(row.img)) return;
+      seenSku.add(row.img);
+      skuItems.push({ id: `sku-${skuItems.length}`, name: `SKU-${row.color}`, src: row.img });
+    });
+    const groups: TemplateImageEditorGroup[] = [
+      {
+        key: 'main',
+        label: '主图',
+        items: mainImages.map((image, i) => ({ id: `main-${i}`, name: `主图 ${i + 1}`, src: image.src })),
+      },
+      { key: 'sku', label: 'SKU图', items: skuItems },
+      {
+        key: 'promo',
+        label: '站外推广图',
+        items: promoImages.map((image, i) => ({ id: `promo-${i}`, name: `推广图 ${i + 1}`, src: image.src })),
+      },
+      {
+        key: 'detail',
+        label: '详情图',
+        items: [
+          { id: 'detail-0', name: '详情图 1', src: detail1 },
+          { id: 'detail-1', name: '详情图 2', src: detail2 },
+        ],
+      },
+    ];
+    setHoveredMainImg(-1);
+    setHoveredPromoImg(-1);
+    setImageEditor({ groups, activeId: `${kind}-${index}` });
+  };
+
+  const replaceEditorImage = (imageId: string, payload: { dataUrl: string; width: number; height: number }) => {
+    const size = `${payload.width}*${payload.height}`;
+    if (imageId.startsWith('main-')) {
+      const index = Number(imageId.slice('main-'.length));
+      setMainImages((list) => list.map((item, i) => (i === index ? { src: payload.dataUrl, size } : item)));
+    } else if (imageId.startsWith('promo-')) {
+      const index = Number(imageId.slice('promo-'.length));
+      setPromoImages((list) => list.map((item, i) => (i === index ? { src: payload.dataUrl, size } : item)));
+    }
   };
 
   const handleImageAction = (label: string) => {
@@ -3351,7 +3398,11 @@ export function EditProductDialogV2({
                                       <div
                                         key={label}
                                         className="ep-image-menu__item"
-                                        onClick={() => handleImageAction(label)}
+                                        onClick={() =>
+                                          label === 'AI图像编辑'
+                                            ? openImageEditor('main', index)
+                                            : handleImageAction(label)
+                                        }
                                       >
                                         {label}
                                       </div>
@@ -3409,7 +3460,11 @@ export function EditProductDialogV2({
                                       <div
                                         key={label}
                                         className="ep-image-menu__item"
-                                        onClick={() => handleImageAction(label)}
+                                        onClick={() =>
+                                          label === 'AI图像编辑'
+                                            ? openImageEditor('promo', index)
+                                            : handleImageAction(label)
+                                        }
                                       >
                                         {label}
                                       </div>
@@ -4686,6 +4741,16 @@ export function EditProductDialogV2({
       {batchImageOpen && (
         <div className="ep-batch-layer">
           <BatchImageWhiteBg embedded onClose={() => setBatchImageOpen(false)} />
+        </div>
+      )}
+      {imageEditor && (
+        <div className="ep-image-editor-layer">
+          <TemplateImageEditor
+            groups={imageEditor.groups}
+            initialImageId={imageEditor.activeId}
+            onClose={() => setImageEditor(null)}
+            onReplace={replaceEditorImage}
+          />
         </div>
       )}
       {batchTaskNoticeOpen && (

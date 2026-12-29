@@ -27,6 +27,8 @@ export interface UnifiedExportDialogProps {
   annotationId?: string;
   initialDialog?: 'manage' | 'create-template';
   dialogToken?: number;
+  /** 打开弹窗后自动选中并按此模版填充字段（如系统模板） */
+  initialTemplate?: string;
 }
 
 type ExportTemplateScope = 'public' | 'sub';
@@ -43,6 +45,33 @@ interface ExportTemplate {
   fields: string[];
   headerOnly?: string[];
   labels?: Record<string, string>;
+}
+
+function resolveTemplateSelection(tpl: ExportTemplate, primaryKey: string): { selected: string[]; headerOnly: string[] } {
+  const primaryName = EXPORT_FIELD_MAP[primaryKey]?.name;
+  let placed = false;
+  const keys: string[] = [];
+  tpl.fields
+    .filter((key) => EXPORT_FIELD_MAP[key])
+    .forEach((key) => {
+      if (EXPORT_FIELD_MAP[key].name === primaryName) {
+        if (!placed) {
+          keys.push(primaryKey);
+          placed = true;
+        }
+        return;
+      }
+      keys.push(key);
+    });
+  const nextKeys = placed ? keys : [primaryKey, ...keys];
+  const markKeys = (tpl.headerOnly ?? [])
+    .map((key) => {
+      if (nextKeys.includes(key)) return key;
+      if (EXPORT_FIELD_MAP[key]?.name === primaryName && nextKeys.includes(primaryKey)) return primaryKey;
+      return '';
+    })
+    .filter((key): key is string => !!key);
+  return { selected: nextKeys, headerOnly: Array.from(new Set(markKeys)) };
 }
 
 const DEMO_TEMPLATES: ExportTemplate[] = [
@@ -72,7 +101,7 @@ const DEMO_TEMPLATES: ExportTemplate[] = [
     ],
   },
   {
-    name: '补录采购单导入模板',
+    name: '手工采购单导入模板',
     scope: 'public',
     system: true,
     fields: [
@@ -82,27 +111,23 @@ const DEMO_TEMPLATES: ExportTemplate[] = [
       '我的订单|sku规格型号',
       '采购单跟踪|采购总额',
       '采购单跟踪|商品成本',
-      '采购单跟踪|采购运费',
       '采购单跟踪|采购数量',
       '采购单跟踪|国内运单号',
       '采购单跟踪|采购产品规格',
       '采购单跟踪|采购渠道',
       '采购单跟踪|供应商名称',
       '我的订单|采购时间',
-      '采购单跟踪|备注',
     ],
     headerOnly: [
       '采购单跟踪|采购单号',
       '采购单跟踪|采购总额',
       '采购单跟踪|商品成本',
-      '采购单跟踪|采购运费',
       '采购单跟踪|采购数量',
       '采购单跟踪|国内运单号',
       '采购单跟踪|采购产品规格',
       '采购单跟踪|采购渠道',
       '采购单跟踪|供应商名称',
       '我的订单|采购时间',
-      '采购单跟踪|备注',
     ],
   },
   {
@@ -226,6 +251,7 @@ export default function UnifiedExportDialog({
   annotationId,
   initialDialog,
   dialogToken,
+  initialTemplate,
 }: UnifiedExportDialogProps) {
   const config = EXPORT_PAGE_CONFIGS[sourcePage];
   const pageName = config.pageName;
@@ -256,11 +282,13 @@ export default function UnifiedExportDialog({
 
   useEffect(() => {
     if (!open) return;
-    setSelected([primaryKey]);
-    setHeaderOnly([]);
+    const initialTpl = initialTemplate ? DEMO_TEMPLATES.find((item) => item.name === initialTemplate) : undefined;
+    const resolved = initialTpl ? resolveTemplateSelection(initialTpl, primaryKey) : null;
+    setSelected(resolved ? resolved.selected : [primaryKey]);
+    setHeaderOnly(resolved ? resolved.headerOnly : []);
     setExpanded({ [pageName]: true });
     setCollapsedCats({});
-    setTemplateName('');
+    setTemplateName(initialTpl ? initialTpl.name : '');
     setSelectOpen(false);
     setManageOpen(false);
     setSaveOpen(false);
@@ -269,7 +297,7 @@ export default function UnifiedExportDialog({
     setSaveName('');
     setSaveScope('public');
     setSaveError('');
-  }, [open, sourcePage]);
+  }, [open, sourcePage, initialTemplate]);
 
   useEffect(() => {
     if (!open || !initialDialog) return;
@@ -347,31 +375,9 @@ export default function UnifiedExportDialog({
   const applyTemplate = (name: string) => {
     const tpl = templates.find((item) => item.name === name);
     if (!tpl) return;
-    const primaryName = EXPORT_FIELD_MAP[primaryKey]?.name;
-    let placed = false;
-    const keys: string[] = [];
-    tpl.fields
-      .filter((key) => EXPORT_FIELD_MAP[key])
-      .forEach((key) => {
-        if (EXPORT_FIELD_MAP[key].name === primaryName) {
-          if (!placed) {
-            keys.push(primaryKey);
-            placed = true;
-          }
-          return;
-        }
-        keys.push(key);
-      });
-    const nextKeys = placed ? keys : [primaryKey, ...keys];
-    setSelected(nextKeys);
-    const markKeys = (tpl.headerOnly ?? [])
-      .map((key) => {
-        if (nextKeys.includes(key)) return key;
-        if (EXPORT_FIELD_MAP[key]?.name === primaryName && nextKeys.includes(primaryKey)) return primaryKey;
-        return '';
-      })
-      .filter((key): key is string => !!key);
-    setHeaderOnly(Array.from(new Set(markKeys)));
+    const resolved = resolveTemplateSelection(tpl, primaryKey);
+    setSelected(resolved.selected);
+    setHeaderOnly(resolved.headerOnly);
     setTemplateName(name);
   };
 

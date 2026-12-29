@@ -231,29 +231,84 @@ function NumberInput({
   );
 }
 
-export default function OrderConfigDialog() {
+export interface OrderConfigValues {
+  shipWarning: boolean;
+  purchaseWarning: boolean;
+  autoCollapse: boolean;
+  ignoreDeletedOnSync: boolean;
+  waybill: string;
+  platform: string;
+  printSize: string;
+  unitValueMode: string;
+  fixedUnitValue: string;
+  hsCodeMode: string;
+  fixedHsCode: string;
+  im: Record<ImKey, { enabled: boolean; text: string }>;
+  pidEnabled: boolean;
+  pidPriority: PidSourceKey[];
+  pidScope: string;
+  pidEuOnly: boolean;
+  pidConfig: PidConfig | null;
+}
+
+export function createDefaultOrderConfig(): OrderConfigValues {
+  return {
+    shipWarning: true,
+    purchaseWarning: true,
+    autoCollapse: true,
+    ignoreDeletedOnSync: true,
+    waybill: 'unlimited',
+    platform: 'unlimited',
+    printSize: '100*150',
+    unitValueMode: 'order',
+    fixedUnitValue: '',
+    hsCodeMode: 'auto',
+    fixedHsCode: '',
+    im: {
+      failed: { enabled: true, text: 'Hello' },
+      arrived: { enabled: true, text: 'Hello' },
+    },
+    pidEnabled: false,
+    pidPriority: ['product', 'channel', 'system'],
+    pidScope: 'order',
+    pidEuOnly: true,
+    pidConfig: null,
+  };
+}
+
+export default function OrderConfigDialog({
+  value,
+  onClose,
+  onSave,
+}: {
+  value?: Partial<OrderConfigValues>;
+  onClose?: () => void;
+  onSave?: (next: OrderConfigValues) => void;
+} = {}) {
+  const initial = useMemo<OrderConfigValues>(() => ({ ...createDefaultOrderConfig(), ...(value || {}) }), []);
   const [open, setOpen] = useState(true);
   const [tab, setTab] = useState<TabKey>('list');
-  const [shippingAlert, setShippingAlert] = useState(true);
-  const [procurementAlert, setProcurementAlert] = useState(true);
-  const [orderGoodsCollapse, setOrderGoodsCollapse] = useState(true);
-  const [waybill, setWaybill] = useState('unlimited');
-  const [platform, setPlatform] = useState('unlimited');
-  const [printSize, setPrintSize] = useState('100*150');
-  const [unitValueMode, setUnitValueMode] = useState('order');
-  const [fixedUnitValue, setFixedUnitValue] = useState('');
-  const [hsCodeMode, setHsCodeMode] = useState('auto');
-  const [fixedHsCode, setFixedHsCode] = useState('');
-  const [im, setIm] = useState<Record<ImKey, { enabled: boolean; text: string }>>({
-    failed: { enabled: true, text: 'Hello' },
-    arrived: { enabled: true, text: 'Hello' },
-  });
+  const [shippingAlert, setShippingAlert] = useState(initial.shipWarning);
+  const [procurementAlert, setProcurementAlert] = useState(initial.purchaseWarning);
+  const [orderGoodsCollapse, setOrderGoodsCollapse] = useState(initial.autoCollapse);
+  const [ignoreDeletedOnSync, setIgnoreDeletedOnSync] = useState(initial.ignoreDeletedOnSync);
+  const [waybill, setWaybill] = useState(initial.waybill);
+  const [platform, setPlatform] = useState(initial.platform);
+  const [printSize, setPrintSize] = useState(initial.printSize);
+  const [unitValueMode, setUnitValueMode] = useState(initial.unitValueMode);
+  const [fixedUnitValue, setFixedUnitValue] = useState(initial.fixedUnitValue);
+  const [hsCodeMode, setHsCodeMode] = useState(initial.hsCodeMode);
+  const [fixedHsCode, setFixedHsCode] = useState(initial.fixedHsCode);
+  const [im, setIm] = useState<Record<ImKey, { enabled: boolean; text: string }>>(() => ({
+    failed: { ...initial.im.failed },
+    arrived: { ...initial.im.arrived },
+  }));
   const [translating, setTranslating] = useState<ImKey | null>(null);
-  const [pidEnabled, setPidEnabled] = useState(false);
-  const [pidPriority, setPidPriority] = useState<PidSourceKey[]>(['product', 'channel', 'system']);
-  const [pidScope, setPidScope] = useState('order');
-  const [pidEuOnly, setPidEuOnly] = useState(true);
-  const [pidConfig, setPidConfig] = useState<PidConfig | null>(null);
+  const [pidEnabled, setPidEnabled] = useState(initial.pidEnabled);
+  const [pidPriority, setPidPriority] = useState<PidSourceKey[]>(() => [...initial.pidPriority]);
+  const [pidScope, setPidScope] = useState(initial.pidScope);
+  const [pidEuOnly, setPidEuOnly] = useState(initial.pidEuOnly);
+  const [pidConfig, setPidConfig] = useState<PidConfig | null>(initial.pidConfig);
   const [pidDialogOpen, setPidDialogOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | null>(null);
@@ -301,30 +356,34 @@ export default function OrderConfigDialog() {
     }, 700);
   };
 
-  const handleClose = () => setOpen(false);
+  const handleClose = () => {
+    setOpen(false);
+    onClose?.();
+  };
 
   const handleReopen = () => {
     setTab('list');
-    setShippingAlert(true);
-    setProcurementAlert(true);
-    setOrderGoodsCollapse(true);
-    setWaybill('unlimited');
-    setPlatform('unlimited');
-    setPrintSize('100*150');
-    setUnitValueMode('order');
-    setFixedUnitValue('');
-    setHsCodeMode('auto');
-    setFixedHsCode('');
+    setShippingAlert(initial.shipWarning);
+    setProcurementAlert(initial.purchaseWarning);
+    setOrderGoodsCollapse(initial.autoCollapse);
+    setIgnoreDeletedOnSync(initial.ignoreDeletedOnSync);
+    setWaybill(initial.waybill);
+    setPlatform(initial.platform);
+    setPrintSize(initial.printSize);
+    setUnitValueMode(initial.unitValueMode);
+    setFixedUnitValue(initial.fixedUnitValue);
+    setHsCodeMode(initial.hsCodeMode);
+    setFixedHsCode(initial.fixedHsCode);
     setIm({
-      failed: { enabled: true, text: 'Hello' },
-      arrived: { enabled: true, text: 'Hello' },
+      failed: { ...initial.im.failed },
+      arrived: { ...initial.im.arrived },
     });
     setTranslating(null);
-    setPidEnabled(false);
-    setPidPriority(['product', 'channel', 'system']);
-    setPidScope('order');
-    setPidEuOnly(true);
-    setPidConfig(null);
+    setPidEnabled(initial.pidEnabled);
+    setPidPriority([...initial.pidPriority]);
+    setPidScope(initial.pidScope);
+    setPidEuOnly(initial.pidEuOnly);
+    setPidConfig(initial.pidConfig);
     setPidDialogOpen(false);
     setOpen(true);
   };
@@ -342,8 +401,31 @@ export default function OrderConfigDialog() {
       showToast('没有设置 nsPid 生成规则，不能保存');
       return;
     }
+    const nextValues: OrderConfigValues = {
+      shipWarning: shippingAlert,
+      purchaseWarning: procurementAlert,
+      autoCollapse: orderGoodsCollapse,
+      ignoreDeletedOnSync,
+      waybill,
+      platform,
+      printSize,
+      unitValueMode,
+      fixedUnitValue,
+      hsCodeMode,
+      fixedHsCode,
+      im: {
+        failed: { ...im.failed },
+        arrived: { ...im.arrived },
+      },
+      pidEnabled,
+      pidPriority: [...pidPriority],
+      pidScope,
+      pidEuOnly,
+      pidConfig,
+    };
     setOpen(false);
-    showToast('保存成功');
+    if (onSave) onSave(nextValues);
+    else showToast('保存成功');
   };
 
   return (
@@ -397,6 +479,13 @@ export default function OrderConfigDialog() {
                             checked={orderGoodsCollapse}
                             label="订单商品信息自动折叠"
                             onChange={() => setOrderGoodsCollapse((value) => !value)}
+                          />
+                        </Row>
+                        <Row label="删除的订单不再同步">
+                          <Switch
+                            checked={ignoreDeletedOnSync}
+                            label="删除的订单不再同步"
+                            onChange={() => setIgnoreDeletedOnSync((value) => !value)}
                           />
                         </Row>
                       </>

@@ -743,6 +743,10 @@ const stockCutModes = ['下单扣减库存', '支付扣减库存'];
 type StockLocationRow = { id: string; country: string; leadTime: string };
 const stockCountryOptions = ['中国', '美国', '英国', '德国', '加拿大', '澳大利亚'];
 const stockLocationModes = ['覆盖现有数据', '追加'];
+const stockLocationModeHints: Record<string, string> = {
+  覆盖现有数据: '按照备货地覆盖备货期，如果备货地不存在，则不会生效',
+  追加: '在原有备货地基础上追加新的备货地信息，如果备货地已存在，则自动跳过',
+};
 const stockLeadTimeMax = (country: string) => (country === '中国' ? 4 : 3);
 const stockLeadTimeHints: Record<StockStatusId, string> = {
   stock: '有备货 1–4 个工作日',
@@ -2170,7 +2174,6 @@ export default function AutoEditDialog() {
   const [stockStatusMode, setStockStatusMode] = useState<StockStatusId | ''>('');
   const [stockCutMode, setStockCutMode] = useState('');
   const [stockMaxSale, setStockMaxSale] = useState('');
-  const [stockOversell, setStockOversell] = useState(true);
   const [stockLeadTime, setStockLeadTime] = useState('');
   const [stockLocations, setStockLocations] = useState<StockLocationRow[]>([
     { id: 'loc-1', country: '中国', leadTime: '4' },
@@ -2185,7 +2188,6 @@ export default function AutoEditDialog() {
         setStockStatusMode('');
         setStockCutMode('');
         setStockMaxSale('');
-        setStockOversell(true);
         setStockLeadTime('');
         setStockLocations([{ id: 'loc-1', country: '中国', leadTime: '4' }]);
         setStockLocationMode(stockLocationModes[0]);
@@ -5072,7 +5074,7 @@ export default function AutoEditDialog() {
                               </label>
                             ))}
                           </div>
-                          <div className="ae-hint">相同备货地会自动覆盖备货期数据</div>
+                          <div className="ae-hint">{stockLocationModeHints[stockLocationMode]}</div>
                           <div className="ae-loc-list">
                             {stockLocations.map((location, index) => (
                               <div className="ae-loc-row" key={location.id}>
@@ -5173,34 +5175,6 @@ export default function AutoEditDialog() {
                               <span>{mode}</span>
                             </label>
                           ))}
-                        </div>
-                      </div>
-
-                      <div className="ae-stock-field ae-stock-field--inline">
-                        <span className="ae-stock-label">
-                          允许超卖
-                          <span className="ae-help" role="img" aria-label="允许超卖说明" tabIndex={0}>
-                            <span className="ae-label-tip-icon">?</span>
-                            <span className="ae-help__tip" role="tooltip">
-                              <span className="ae-help__line">允许超卖：可售库存和备货库存可以不一致，超出备货的部分需自行备货/调拨。</span>
-                              <span className="ae-help__line">不允许超卖：可售库存锁定为各仓备货合计，SKU 库存不可编辑。</span>
-                            </span>
-                          </span>
-                        </span>
-                        <div className="ae-switch-line">
-                          <button
-                            type="button"
-                            role="switch"
-                            aria-checked={stockOversell}
-                            className={`ae-switch${stockOversell ? ' is-on' : ''}`}
-                            onClick={() => {
-                              ensureStock();
-                              setStockOversell((v) => !v);
-                            }}
-                          >
-                            <span className="ae-switch-knob" />
-                          </button>
-                          <span className="ae-switch-text">{stockOversell ? '允许' : '不允许'}</span>
                         </div>
                       </div>
                     </>

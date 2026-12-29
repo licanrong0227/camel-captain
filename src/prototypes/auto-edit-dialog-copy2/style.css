@@ -934,37 +934,6 @@
 }
 
 /* 备货信息 */
-.ae-switch {
-  position: relative;
-  width: 36px;
-  height: 20px;
-  border: none;
-  border-radius: 10px;
-  background: var(--ae-border);
-  padding: 0;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-
-.ae-switch.is-on {
-  background: var(--ae-primary);
-}
-
-.ae-switch-knob {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: #fff;
-  transition: transform 0.2s;
-}
-
-.ae-switch.is-on .ae-switch-knob {
-  transform: translateX(16px);
-}
-
 .ae-stock-body {
   display: flex;
   flex-direction: column;
@@ -1175,17 +1144,6 @@
 .ae-loc-count {
   font-size: 12px;
   color: var(--ae-text-secondary);
-}
-
-.ae-switch-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.ae-switch-text {
-  font-size: 14px;
-  color: var(--ae-text-regular);
 }
 
 .ae-unit-line {
