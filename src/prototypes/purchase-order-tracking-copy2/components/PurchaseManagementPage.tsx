@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import '../virtual-purchase.css';
 import '../purchase-management.css';
-import { CircleAlert, ChevronDown, ChevronUp, Copy, Download, ImageOff, Plus, Upload } from 'lucide-react';
+import { CircleAlert, ChevronDown, ChevronUp, Copy, Download, ImageOff, Plus, Settings, Upload } from 'lucide-react';
 import { TopBar } from './TopBar';
 import { Select, type SelectOption } from './Select';
 import { DateRange } from './DateRange';
@@ -24,6 +24,15 @@ import {
   type PurchaseMethod,
   type PurchaseRecord,
 } from '../data/purchaseManagement';
+import {
+  DEFAULT_RECONCILE_CONFIG,
+  RECONCILE_MODE_OPTIONS,
+  createSeedWaybills,
+  getReconcileInfo,
+  type ReconcileConfig,
+  type ReconcileMode,
+  type Waybill,
+} from '../data/freightManagement';
 
 type ToastType = 'success' | 'warning' | 'error' | 'info';
 
@@ -172,17 +181,28 @@ function isSystemRecord(record: PurchaseRecord): boolean {
   return record.method === 'online' || record.method === 'invite';
 }
 
+function formatNowText(): string {
+  const now = new Date();
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(
+    now.getMinutes(),
+  )}:${pad(now.getSeconds())}`;
+}
+
 export default function PurchaseManagementPage({
   onNavigate,
   onTrackOrder,
+  presetOrderNo,
 }: {
   onNavigate: (title: string) => void;
   onTrackOrder: (orderNo: string) => void;
+  presetOrderNo?: string | null;
 }) {
   const [records, setRecords] = useState<PurchaseRecord[]>(() => createPurchaseRecords());
+  const [waybills, setWaybills] = useState<Waybill[]>(() => createSeedWaybills(createPurchaseRecords()));
   const [activeTab, setActiveTab] = useState<'' | PurchaseLifecycle>('');
   const [searchType, setSearchType] = useState('orderNo');
-  const [keyword, setKeyword] = useState('');
+  const [keyword, setKeyword] = useState(presetOrderNo || '');
   const [method, setMethod] = useState<'' | PurchaseMethod>('');
   const [createdRange, setCreatedRange] = useState<string[]>([]);
   const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
@@ -196,7 +216,14 @@ export default function PurchaseManagementPage({
 
   const [archiveTarget, setArchiveTarget] = useState<PurchaseRecord | null>(null);
   const [voidTarget, setVoidTarget] = useState<PurchaseRecord | null>(null);
-  const [costTarget, setCostTarget] = useState<{ recordId: string; mode: 'complete' | 'maintain' } | null>(null);
+  const [completeTarget, setCompleteTarget] = useState<PurchaseRecord | null>(null);
+  const [costRecordId, setCostRecordId] = useState<string | null>(null);
+  const [reconcileConfig, setReconcileConfig] = useState<ReconcileConfig>(DEFAULT_RECONCILE_CONFIG);
+  const [configOpen, setConfigOpen] = useState(false);
+  const [configDay, setConfigDay] = useState(String(DEFAULT_RECONCILE_CONFIG.cutoffDay));
+  const [configMode, setConfigMode] = useState<ReconcileMode>(DEFAULT_RECONCILE_CONFIG.mode);
+  const [configError, setConfigError] = useState('');
+  const [batchSyncing, setBatchSyncing] = useState(false);
   const [previewSrc, setPreviewSrc] = useState<string | null>(null);
   const [batchSearchOpen, setBatchSearchOpen] = useState(false);
   const [batchSearchKey, setBatchSearchKey] = useState(0);
@@ -209,6 +236,12 @@ export default function PurchaseManagementPage({
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimer = useRef<number | null>(null);
   const toastSeq = useRef(0);
+
+  useEffect(() => {
+    if (!presetOrderNo) return;
+    const target = records.find((record) => record.orderNo === presetOrderNo);
+    if (target) setCostRecordId(target.id);
+  }, []);
 
   useEffect(
     () => () => {
@@ -494,12 +527,81 @@ export default function PurchaseManagementPage({
     notify('success', '作废成功');
   };
 
-  const submitCost = (next: PurchaseRecord) => {
+  const confirmComplete = () => {
+    if (!completeTarget) return;
+    const targetId = completeTarget.id;
+    setRecords((prev) =>
+      prev.map((record) => (record.id === targetId ? { ...record, lifecycle: 'completed' as PurchaseLifecycle } : record)),
+    );
+    setCompleteTarget(null);
+    resetSelectionState();
+    notify('success', '采购单已确认完成');
+  };
+
+  const submitCost = (next: PurchaseRecord, nextWaybills: Waybill[]) => {
     setRecords((prev) => prev.map((record) => (record.id === next.id ? next : record)));
-    setCostTarget(null);
+    setWaybills(nextWaybills);
+    setCostRecordId(null);
     resetSelectionState();
     notify('success', '保存成功');
   };
+
+  const selectedSystemRecords = useMemo(
+    () =>
+      records.filter(
+        (record) =>
+          effectiveSelectedIds.includes(record.id) && isSystemRecord(record) && record.lifecycle !== 'void',
+      ),
+    [records, effectiveSelectedIds],
+  );
+
+  const handleBatchSync = () => {
+    if (!selectedSystemRecords.length) {
+      notify('warning', '请先勾选系统采购单');
+      return;
+    }
+    if (batchSyncing) return;
+    setBatchSyncing(true);
+    window.setTimeout(() => {
+      const ids = new Set(selectedSystemRecords.map((record) => record.id));
+      const syncedAt = formatNowText();
+      setRecords((prev) =>
+        prev.map((record) => (ids.has(record.id) ? { ...record, costSyncedAt: syncedAt } : record)),
+      );
+      setBatchSyncing(false);
+      notify('success', `已同步 ${ids.size} 张系统采购单的采购成本`);
+    }, 800);
+  };
+
+  const openConfig = () => {
+    setConfigDay(String(reconcileConfig.cutoffDay));
+    setConfigMode(reconcileConfig.mode);
+    setConfigError('');
+    setConfigOpen(true);
+  };
+
+  const saveConfig = () => {
+    const text = configDay.trim();
+    if (!/^\d+$/.test(text) || Number(text) < 1 || Number(text) > 28) {
+      setConfigError('每月对账日请输入 1–28 的整数');
+      return;
+    }
+    setReconcileConfig({ cutoffDay: Number(text), mode: configMode });
+    setConfigOpen(false);
+    notify('success', '配置已保存');
+  };
+
+  const configDraftInfo = useMemo(() => {
+    const day = Number(configDay);
+    if (!Number.isInteger(day) || day < 1 || day > 28) return '';
+    return getReconcileInfo({ cutoffDay: day, mode: configMode }).hint;
+  }, [configDay, configMode]);
+
+  const configDraftShortInfo = useMemo(() => {
+    const day = Number(configDay);
+    if (!Number.isInteger(day) || day < 1 || day > 28) return '';
+    return getReconcileInfo({ cutoffDay: day, mode: configMode }).shortHint;
+  }, [configDay, configMode]);
 
   const handleCreateOrder = (next: PurchaseRecord) => {
     setRecords((prev) => [next, ...prev]);
@@ -521,15 +623,6 @@ export default function PurchaseManagementPage({
     setSortOrder('desc');
     setPageIndex(1);
     resetSelectionState();
-  };
-
-  const archiveFromCost = (recordId: string) => {
-    setRecords((prev) =>
-      prev.map((record) => (record.id === recordId ? { ...record, lifecycle: 'archived' as PurchaseLifecycle } : record)),
-    );
-    setCostTarget(null);
-    resetSelectionState();
-    notify('success', '归档成功');
   };
 
   const openBatchSearch = () => {
@@ -560,7 +653,7 @@ export default function PurchaseManagementPage({
     openExportDialog('手工采购单导入模板');
   };
 
-  const costRecord = costTarget ? records.find((record) => record.id === costTarget.recordId) || null : null;
+  const costRecord = costRecordId ? records.find((record) => record.id === costRecordId) || null : null;
   const searchPlaceholder = `请输入${SEARCH_FIELD_LABEL[searchType] || '关键字'}`;
 
   return (
@@ -730,6 +823,9 @@ export default function PurchaseManagementPage({
                     </div>
                   </div>
                   <div className="page-query-form__actions">
+                    <Btn icon={<Settings size={14} />} onClick={openConfig}>
+                      配置
+                    </Btn>
                     <Btn icon={<Upload size={14} />} onClick={() => setImportOpen(true)}>
                       导入
                     </Btn>
@@ -881,6 +977,9 @@ export default function PurchaseManagementPage({
                                   </>
                                 ) : null}
                               </span>
+                              {system && record.lifecycle === 'purchasing' ? (
+                                <div className="pm-auto-done-tip">全部入库后自动完成</div>
+                              ) : null}
                             </td>
                             <td>
                               <span className={`pt-status-tag pm-method-tag pt-status-tag--${METHOD_TONE[record.method]}`}>
@@ -931,20 +1030,38 @@ export default function PurchaseManagementPage({
                             <td>{record.createdAt || '-'}</td>
                             <td className="pm-op-cell" onClick={(event) => event.stopPropagation()}>
                               {system ? (
-                                record.lifecycle !== 'void' ? (
-                                  <button type="button" className="vp-link-btn" onClick={() => onTrackOrder(record.orderNo)}>
-                                    跟踪
-                                  </button>
-                                ) : (
+                                record.lifecycle === 'void' ? (
                                   <span className="pm-op-empty">-</span>
+                                ) : (
+                                  <>
+                                    <button type="button" className="vp-link-btn" onClick={() => onTrackOrder(record.orderNo)}>
+                                      跟踪
+                                    </button>
+                                    {record.lifecycle !== 'archived' ? (
+                                      <>
+                                        <span className="vp-op-sep" aria-hidden="true">|</span>
+                                        <button
+                                          type="button"
+                                          className="vp-link-btn"
+                                          onClick={() => setCostRecordId(record.id)}
+                                        >
+                                          维护成本
+                                        </button>
+                                      </>
+                                    ) : null}
+                                  </>
                                 )
                               ) : record.lifecycle === 'purchasing' ? (
                                 <>
                                   <button
                                     type="button"
                                     className="vp-link-btn"
-                                    onClick={() => setCostTarget({ recordId: record.id, mode: 'complete' })}
+                                    onClick={() => setCostRecordId(record.id)}
                                   >
+                                    维护成本
+                                  </button>
+                                  <span className="vp-op-sep" aria-hidden="true">|</span>
+                                  <button type="button" className="vp-link-btn" onClick={() => setCompleteTarget(record)}>
                                     确认完成
                                   </button>
                                   <span className="vp-op-sep" aria-hidden="true">|</span>
@@ -965,7 +1082,7 @@ export default function PurchaseManagementPage({
                                   <button
                                     type="button"
                                     className="vp-link-btn"
-                                    onClick={() => setCostTarget({ recordId: record.id, mode: 'maintain' })}
+                                    onClick={() => setCostRecordId(record.id)}
                                   >
                                     维护成本
                                   </button>
@@ -1001,6 +1118,14 @@ export default function PurchaseManagementPage({
                     {effectiveSelectedCount > 0 ? (
                       <>
                         <span className="table-footer__selected">已选 {effectiveSelectedCount} 项</span>
+                        <button
+                          type="button"
+                          className="pt-btn cm-btn-batch"
+                          disabled={batchSyncing}
+                          onClick={handleBatchSync}
+                        >
+                          {batchSyncing ? '同步中…' : '同步采购成本'}
+                        </button>
                         <button type="button" className="pt-btn cm-btn-batch" onClick={exportSelectedTemplate}>
                           导出导入模板
                         </button>
@@ -1117,14 +1242,119 @@ export default function PurchaseManagementPage({
         />
       ) : null}
 
-      {costTarget && costRecord ? (
+      {completeTarget ? (
+        <Modal
+          title="确认完成采购"
+          width={440}
+          top="24vh"
+          className="pt-row-delete-modal"
+          onClose={() => setCompleteTarget(null)}
+          footer={
+            <div>
+              <Btn onClick={() => setCompleteTarget(null)}>取消</Btn>
+              <Btn type="primary" onClick={confirmComplete}>确认完成</Btn>
+            </div>
+          }
+        >
+          <div className="pt-row-delete-tip">
+            确认后采购单状态将变为「采购完成」，本次操作仅流转状态，不涉及成本数据；完成后仍可继续维护成本。
+          </div>
+        </Modal>
+      ) : null}
+
+      {configOpen ? (
+        <Modal
+          title="对账配置"
+          width={560}
+          top="18vh"
+          className="pm-config-modal"
+          onClose={() => setConfigOpen(false)}
+          footer={
+            <div>
+              <Btn onClick={() => setConfigOpen(false)}>取消</Btn>
+              <Btn type="primary" onClick={saveConfig}>保存</Btn>
+            </div>
+          }
+        >
+          <div className="pm-config-body">
+            <div className="pm-config-row">
+              <label>每月对账日</label>
+              <div className="pm-config-control">
+                <div className="pm-config-day">
+                  <span>每月</span>
+                  <input
+                    className={`pt-input pm-config-day-input${configError ? ' is-error' : ''}`}
+                    value={configDay}
+                    inputMode="numeric"
+                    aria-label="每月对账日"
+                    onChange={(event) => {
+                      setConfigDay(event.target.value.replace(/[^\d]/g, '').slice(0, 2));
+                      if (configError) setConfigError('');
+                    }}
+                  />
+                  <span>日</span>
+                </div>
+                <span className="pm-config-hint">可设置 1–28 日，默认 25 日</span>
+                {configError ? <div className="pm-field-error">{configError}</div> : null}
+              </div>
+            </div>
+            <div className="pm-config-row">
+              <label>对账方式</label>
+              <div className="pm-config-mode-list">
+                {RECONCILE_MODE_OPTIONS.map((option) => {
+                  const active = configMode === option.value;
+                  return (
+                    <div
+                      key={option.value}
+                      className={`pm-config-mode-card${active ? ' is-active' : ''}`}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setConfigMode(option.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          setConfigMode(option.value);
+                        }
+                      }}
+                    >
+                      <span className={`pm-config-radio${active ? ' is-active' : ''}`} aria-hidden="true" />
+                      <div className="pm-config-mode-content">
+                        <div className="pm-config-mode-title">{option.label}</div>
+                        <div className="pm-config-mode-desc">{option.desc}</div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="pm-config-preview">
+              <div className="pm-config-preview-title">当前配置生效说明</div>
+              <div className="pm-config-preview-text">{configDraftInfo || '-'}</div>
+              {configDraftShortInfo ? (
+                <div className="pm-config-preview-short">{configDraftShortInfo}</div>
+              ) : null}
+            </div>
+          </div>
+        </Modal>
+      ) : null}
+
+      {costRecord ? (
         <ManualCostDialog
-          key={`${costTarget.recordId}-${costTarget.mode}`}
+          key={costRecord.id}
           record={costRecord}
-          mode={costTarget.mode}
-          onClose={() => setCostTarget(null)}
+          records={records}
+          waybills={waybills}
+          reconcileConfig={reconcileConfig}
+          onClose={() => setCostRecordId(null)}
           onSubmit={submitCost}
-          onArchive={() => archiveFromCost(costRecord.id)}
+          onSync={() => {
+            const syncedAt = formatNowText();
+            setRecords((prev) =>
+              prev.map((record) =>
+                record.id === costRecord.id ? { ...record, costSyncedAt: syncedAt } : record,
+              ),
+            );
+          }}
           onNotify={notify}
           onCopy={copyValue}
           onPreview={setPreviewSrc}

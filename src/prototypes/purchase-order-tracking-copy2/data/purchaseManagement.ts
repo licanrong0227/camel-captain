@@ -54,6 +54,15 @@ export interface PurchaseGoodsItem {
   goodsCost?: string;
   trackingNo: string;
   adjustments?: PurchaseAdjustment[];
+  closedQty?: number;
+  closedReason?: string;
+}
+
+export interface PurchaseCostLog {
+  id: string;
+  time: string;
+  action: string;
+  detail: string;
 }
 
 export interface PurchaseRecord {
@@ -72,6 +81,8 @@ export interface PurchaseRecord {
   trackingNo: string;
   remark: string;
   voidReason?: string;
+  costSyncedAt?: string;
+  costLogs?: PurchaseCostLog[];
   goods: PurchaseGoodsItem[];
 }
 
@@ -153,7 +164,7 @@ function buildSystemRecords(): PurchaseRecord[] {
       !allVoid &&
       !allRejected &&
       effectiveRows.length > 0 &&
-      effectiveRows.every((row) => ['已入库', '已出库'].includes(String(row.statusText || '').trim()));
+      effectiveRows.every((row) => ['已入库', '已出库', '已关闭'].includes(String(row.statusText || '').trim()));
     const lifecycle: PurchaseLifecycle = allVoid ? 'void' : allDone || allRejected ? 'completed' : 'purchasing';
     const supplyActual = (row: Record<string, any>): number => {
       const purchaseQty = Number(row.purchaseQty) || 0;
@@ -169,6 +180,11 @@ function buildSystemRecords(): PurchaseRecord[] {
     const goods: PurchaseGoodsItem[] = list.map((row, index) => {
       const po = row.purchaseOrder || {};
       const effective = effectiveRows.includes(row);
+      const rawPrice = Number(row.price);
+      const unitPrice = Number.isFinite(rawPrice) && rawPrice > 0
+        ? rawPrice
+        : 12 + ((Number(row.id) || index) % 5) * 7;
+      const rowActual = effective ? supplyActual(row) : 0;
       return {
         key: `${orderNo}-${row.id ?? index}`,
         title: decodeHtmlEntities(String(row.saleItemName || '')),
@@ -178,8 +194,9 @@ function buildSystemRecords(): PurchaseRecord[] {
         skuCode: String(row.saleItemSku || ''),
         productSpec: specTextOfRow(row),
         planQty: Number(row.purchaseQty) || 0,
-        actualQty: effective ? String(supplyActual(row)) : '',
-        unitPrice: '',
+        actualQty: effective ? String(rowActual) : '',
+        unitPrice: unitPrice.toFixed(2),
+        goodsCost: effective && rowActual > 0 ? (Math.round(unitPrice * rowActual * 100) / 100).toFixed(2) : '',
         trackingNo: String(po.shippingNo || ''),
       };
     });

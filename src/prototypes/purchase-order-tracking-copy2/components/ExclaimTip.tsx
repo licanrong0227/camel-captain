@@ -1,7 +1,10 @@
 import React, { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-export const SHIPPING_FEE_COLUMN_TIP = '所有采购运费已按照运单号合并去重后计算';
+export const SHIPPING_FEE_COLUMN_TIP =
+  '仅分摊采购侧运费（不含国际运费）；按运单分摊到商品行与订单，过对账日的调整记入下期冲抵';
+export const FREIGHT_ADJUST_COLUMN_TIP =
+  '对账日后发生的退款 / 退运费 / 商品成本调整，按分摊流水记入下期冲抵';
 
 export function ExclaimTip({ text, className = '' }: { text: string; className?: string }) {
   const anchorRef = useRef<HTMLSpanElement>(null);

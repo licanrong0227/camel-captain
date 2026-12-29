@@ -20,7 +20,7 @@
 .pr-metrics {
   flex-shrink: 0;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 12px;
   padding: 2px 20px 12px;
 }
@@ -315,4 +315,30 @@
   .pr-metrics {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+
+.pr-reconcile-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 20px 10px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.pr-reconcile-period {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 4px;
+  background: #fff3e8;
+  color: #d45b00;
+  font-weight: 600;
+}
+
+.pr-reconcile-hint {
+  color: #606266;
 }

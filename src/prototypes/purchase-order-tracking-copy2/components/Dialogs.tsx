@@ -209,6 +209,7 @@ export interface OnlineSyncData {
 
 export interface EditDialogData {
   id: number;
+  purchaseOrderNo?: string;
   supplierName: string;
   statusText?: string;
   supplyStatus?: number | string;
@@ -306,6 +307,7 @@ export function EditDialog({
   onSubmit,
   onCopy,
   onNotify,
+  onMaintainCost,
 }: {
   data: EditDialogData;
   productSources: EditProductSource[];
@@ -315,6 +317,7 @@ export function EditDialog({
   onSubmit: (payload: EditSubmitPayload) => void;
   onCopy: (value: string) => void;
   onNotify?: (type: 'success' | 'error' | 'info', text: string) => void;
+  onMaintainCost?: (orderNo: string) => void;
 }) {
   const [tab, setTab] = useState<'basic' | 'log'>('basic');
   const platformCode = data.platformCode;
@@ -376,7 +379,7 @@ export function EditDialog({
   const qtyLocked = data.statusText !== '待确认';
   const PENDING_FIELD = '待同步';
   const PENDING_RESULT = '待计算';
-  const isPending = (raw: string) => !isOffline && (!onlineSynced || raw === '');
+  const isPending = (_raw: string) => false;
   const qtyNumber = Number(purchaseQty) || 0;
   const unitPriceNumber = Number(unitPrice) || 0;
   const goodsCostValue = round2(Number(goodsCost) || 0);
@@ -559,29 +562,12 @@ export function EditDialog({
     adjustEditNet === 0 ? '¥ 0.00' : `${adjustEditNet > 0 ? '+' : '−'} ¥ ${formatMoney(Math.abs(adjustEditNet))}`;
 
   const renderEditPencil = (
-    editLabel: string,
-    onEdit: () => void,
-    availableOnOnline = false,
-    disabled = false,
-    disabledTip = '',
-  ) =>
-    isOffline || availableOnOnline ? (
-      <button
-        type="button"
-        className={`pr-formula-edit${disabled ? ' is-disabled' : ''}`}
-        aria-label={`编辑${editLabel}`}
-        aria-disabled={disabled || undefined}
-        title={disabled ? disabledTip : undefined}
-        onClick={() => {
-          if (!disabled) onEdit();
-        }}
-      >
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M12 20h9" />
-          <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
-        </svg>
-      </button>
-    ) : null;
+    _editLabel: string,
+    _onEdit: () => void,
+    _availableOnOnline = false,
+    _disabled = false,
+    _disabledTip = '',
+  ): null => null;
 
   const renderFormulaPart = (
     label: string,
@@ -763,17 +749,16 @@ export function EditDialog({
               <div className="edit-section-card">
                 <div className="pr-section-head">
                   <div className="edit-section-title">金额与单号</div>
-                  {isOffline ? null : (
-                    <Btn
-                      type="orange-outline"
-                      className="pr-sync-btn"
-                      loading={syncing}
-                      disabled={syncing}
-                      onClick={handleOnlineSync}
-                    >
-                      同步
-                    </Btn>
-                  )}
+                </div>
+                <div className="pr-cost-readonly-tip">
+                  <span>采购成本请在采购单管理中维护</span>
+                  <button
+                    type="button"
+                    className="pr-cost-maintain-link"
+                    onClick={() => onMaintainCost?.(data.purchaseOrderNo || data.platformOrderNo)}
+                  >
+                    去采购单管理维护成本
+                  </button>
                 </div>
                 <div className="pr-formula-wrap">
                   <div className="pr-formula-row">
@@ -1795,6 +1780,121 @@ export function VoidDialog({
                 if (error) setError('');
               }}
             />
+            {error ? <div className="pt-void-error">{error}</div> : null}
+          </div>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/* ---------- 关闭剩余 ---------- */
+const CLOSE_REMAIN_REASONS = ['少发', '缺货', '供应商取消', '物流丢件', '其他'];
+
+export function CloseRemainDialog({
+  orderNo,
+  productTitle,
+  sku,
+  qty,
+  onClose,
+  onConfirm,
+}: {
+  orderNo?: string;
+  productTitle?: string;
+  sku?: string;
+  qty: number;
+  onClose: () => void;
+  onConfirm: (payload: { reason: string; remark: string; qty: number }) => void;
+}) {
+  const [reason, setReason] = useState('');
+  const [remark, setRemark] = useState('');
+  const [error, setError] = useState('');
+  const submit = () => {
+    if (!reason) {
+      setError('请选择关闭原因');
+      return;
+    }
+    if (reason === '其他' && !remark.trim()) {
+      setError('请填写关闭原因说明');
+      return;
+    }
+    onConfirm({ reason, remark: remark.trim(), qty });
+  };
+  return (
+    <Modal
+      title="关闭剩余"
+      width={520}
+      top="18vh"
+      className="pt-close-remain-modal"
+      onClose={onClose}
+      footer={
+        <div>
+          <Btn onClick={onClose}>取消</Btn>
+          <Btn type="primary" onClick={submit}>确定关闭</Btn>
+        </div>
+      }
+    >
+      <div className="pt-close-remain-body">
+        <div className="pt-close-remain-tip">
+          关闭后该商品行状态将变为「已关闭」，未入库数量不再计入待入库，少发部分不产生商品成本，也不参与运费分摊。
+        </div>
+        <div className="pt-close-remain-info">
+          <div>
+            <span>采购单号</span>
+            <b>{orderNo || '-'}</b>
+          </div>
+          {sku ? (
+            <div>
+              <span>SKU规格型号</span>
+              <b>{sku}</b>
+            </div>
+          ) : null}
+          <div className="pt-close-remain-product">
+            <span>商品</span>
+            <b title={productTitle}>{productTitle || '-'}</b>
+          </div>
+          <div>
+            <span>未入库数量</span>
+            <b className="pt-close-remain-qty">{qty} 件</b>
+          </div>
+        </div>
+        <div className="pt-close-remain-field">
+          <label className="pt-close-remain-label">
+            <i>*</i>关闭原因
+          </label>
+          <div className="pt-close-remain-control">
+            <div className="pt-close-remain-options">
+              {CLOSE_REMAIN_REASONS.map((item) => (
+                <label
+                  key={item}
+                  className={`pt-close-remain-option${reason === item ? ' is-active' : ''}`}
+                >
+                  <input
+                    type="radio"
+                    name="close-remain-reason"
+                    checked={reason === item}
+                    onChange={() => {
+                      setReason(item);
+                      if (error) setError('');
+                    }}
+                  />
+                  <span>{item}</span>
+                </label>
+              ))}
+            </div>
+            {reason === '其他' ? (
+              <input
+                className="pt-input pt-close-remain-input"
+                placeholder="请填写关闭原因说明"
+                value={remark}
+                maxLength={100}
+                aria-label="关闭原因说明"
+                onChange={(event) => {
+                  setRemark(event.target.value);
+                  if (error) setError('');
+                }}
+              />
+            ) : null}
             {error ? <div className="pt-void-error">{error}</div> : null}
           </div>
         </div>

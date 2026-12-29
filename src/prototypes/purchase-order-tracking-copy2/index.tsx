@@ -23,8 +23,8 @@ import {
 import { Select, type SelectOption } from './components/Select';
 import { DateRange } from './components/DateRange';
 import {
+  CloseRemainDialog,
   EditDialog,
-  ImportDialog,
   TraceDialog,
   BatchSearchDialog,
   VoidDialog,
@@ -36,10 +36,11 @@ import {
 import UnifiedExportDialog from '../common/UnifiedExportDialog';
 import { EXPORT_PAGE_KEYS, type ExportSourcePage } from '../common/unified-export-data';
 import ExportCreatedDialog from '../common/ExportCreatedDialog';
-import { downloadCostTemplate } from './components/costTemplate';
 import { PURCHASE_ACCOUNTS, PURCHASE_PLATFORMS } from './components/purchasePlatforms';
 import { defineHashPageRoute, useHashPage } from '../../common/useHashPage';
 import ordersJson from './data/orders.json';
+import { createPurchaseRecords } from './data/purchaseManagement';
+import { buildWaybillAllocations, createSeedWaybills } from './data/freightManagement';
 
 const ROUTE = defineHashPageRoute(
   [
@@ -239,7 +240,7 @@ function normalizeAdjustments(list: any): NormalizedAdjustment[] {
   return list
     .map((item: any) => ({
       name: String(item && item.name ? item.name : '').trim(),
-      mode: item && item.mode === 'minus' ? 'minus' : 'add',
+      mode: (item && item.mode === 'minus' ? 'minus' : 'add') as 'add' | 'minus',
       value: roundMoney(item && item.value),
     }))
     .filter((item) => item.name || item.value);
@@ -302,6 +303,34 @@ function getPurchaseBaseline(row: Row): PurchaseBaseline {
     online,
     synced: online ? po.amountSynced === true : false,
   };
+}
+
+function getReadonlyRowCost(row: Row, freightShare?: number) {
+  const baseline = getPurchaseBaseline(row);
+  const closedQty = Number(row.closedQty) || 0;
+  const effectiveQty = Math.max(0, baseline.qty - closedQty);
+  const goodsCost = closedQty > 0 ? roundMoney(baseline.unitPrice * effectiveQty) : baseline.goodsCost;
+  let shippingFee = freightShare === undefined ? baseline.shippingFee : freightShare;
+  if (closedQty > 0 && baseline.qty > 0) {
+    shippingFee = roundMoney((shippingFee * effectiveQty) / baseline.qty);
+  }
+  const total = roundMoney(
+    goodsCost + shippingFee - baseline.refundAmount + baseline.shippingRefund + baseline.adjustmentNet,
+  );
+  return { ...baseline, goodsCost, shippingFee, total, closedQty, effectiveQty };
+}
+
+function canCloseRemaining(row: Row): boolean {
+  const status = String((row && row.statusText) || '').trim();
+  if (['已入库', '已出库', '已作废', '已拒绝', '已关闭'].includes(status)) return false;
+  return remainingReceiptQty(row) > 0;
+}
+
+function remainingReceiptQty(row: Row): number {
+  const wh = getEarliestWarehouseInfo(row);
+  const qty = Number(row && row.purchaseQty) || 0;
+  const received = Number(wh && wh.receiptQty) || 0;
+  return Math.max(0, qty - received);
 }
 
 function getRowUnitPrice(row: Row): number | null {
@@ -446,6 +475,7 @@ function purchaseStatusTagTone(statusText: string): string {
     已出库: 'success',
     已拒绝: 'danger',
     已作废: 'gray',
+    已关闭: 'gray',
   };
   return map[statusText] || 'gray';
 }
@@ -643,6 +673,7 @@ export default function PurchaseOrderTrackingPage() {
   const [trackingPreset, setTrackingPreset] = useState<{ searchType: string; searchValue: string; key: number } | null>(
     null,
   );
+  const [managementPreset, setManagementPreset] = useState<{ orderNo: string; key: number } | null>(null);
   const presetSeq = useRef(0);
   const [inoutOrders, setInoutOrders] = useState<PurchaseOrder[]>(() => clonePurchaseOrders());
   const [inoutRecords, setInoutRecords] = useState<InOutRecord[]>(() => buildSeedInOutRecords(clonePurchaseOrders()));
@@ -679,7 +710,10 @@ export default function PurchaseOrderTrackingPage() {
 
   const handleNavigate = (title: string) => {
     setInoutDetailPoId(null);
-    if (title === '采购单管理') setPage('purchase-order-management');
+    if (title === '采购单管理') {
+      setManagementPreset(null);
+      setPage('purchase-order-management');
+    }
     else if (title === '收货地址管理') setPage('shipping-address-management');
     else if (title === '手工采购' || title === '补录采购单') setPage('virtual-purchase-orders');
     else if (title === '采购报表') setPage('purchase-report');
@@ -712,10 +746,21 @@ export default function PurchaseOrderTrackingPage() {
     setPage('purchase-order-tracking');
   };
 
+  const handleMaintainFromTracking = (orderNo: string) => {
+    presetSeq.current += 1;
+    setManagementPreset({ orderNo, key: presetSeq.current });
+    setPage('purchase-order-management');
+  };
+
   return (
     <>
       {page === 'purchase-order-management' ? (
-        <PurchaseManagementPage onNavigate={handleNavigate} onTrackOrder={handleTrackFromManagement} />
+        <PurchaseManagementPage
+          key={managementPreset ? `management-preset-${managementPreset.key}` : 'management-default'}
+          onNavigate={handleNavigate}
+          onTrackOrder={handleTrackFromManagement}
+          presetOrderNo={managementPreset?.orderNo}
+        />
       ) : page === 'shipping-address-management' ? (
         <AddressPage onNavigate={handleNavigate} />
       ) : page === 'virtual-purchase-orders' ? (
@@ -734,6 +779,7 @@ export default function PurchaseOrderTrackingPage() {
         <TrackingPage
           key={trackingPreset ? `tracking-preset-${trackingPreset.key}` : 'tracking-default'}
           onNavigate={handleNavigate}
+          onMaintainCost={handleMaintainFromTracking}
           presetSearch={trackingPreset}
         />
       )}
@@ -770,9 +816,11 @@ export default function PurchaseOrderTrackingPage() {
 
 function TrackingPage({
   onNavigate,
+  onMaintainCost,
   presetSearch,
 }: {
   onNavigate: (title: string) => void;
+  onMaintainCost: (orderNo: string) => void;
   presetSearch?: { searchType: string; searchValue: string } | null;
 }) {
   const [rows, setRows] = useState<Row[]>(() => cloneRows());
@@ -793,7 +841,6 @@ function TrackingPage({
   const [queryExpanded, setQueryExpanded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [selectAllLoading, setSelectAllLoading] = useState(false);
-  const [syncLoading, setSyncLoading] = useState(false);
 
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [crossPageActive, setCrossPageActive] = useState(false);
@@ -812,7 +859,14 @@ function TrackingPage({
   const [editData, setEditData] = useState<EditDialogData | null>(null);
   const [editKey, setEditKey] = useState(0);
   const [costLogs, setCostLogs] = useState<Record<string, EditLog[]>>({});
-  const [importOpen, setImportOpen] = useState(false);
+  const [closeRemainState, setCloseRemainState] = useState<{
+    key: number;
+    rowId: number;
+    orderNo: string;
+    productTitle: string;
+    sku: string;
+    qty: number;
+  } | null>(null);
   const [traceState, setTraceState] = useState<{ title: string; steps: TraceStep[]; loading: boolean } | null>(null);
   const [batchSearchOpen, setBatchSearchOpen] = useState(false);
   const [batchSearchKey, setBatchSearchKey] = useState(0);
@@ -822,6 +876,19 @@ function TrackingPage({
   const [exportCreatedOpen, setExportCreatedOpen] = useState(false);
   const [voidState, setVoidState] = useState<{ key: number; ids: number[]; orderNo: string } | null>(null);
   const [previewSrc, setPreviewSrc] = useState<string | null>(null);
+
+  const seedFreightMap = useMemo(() => {
+    const seedRecords = createPurchaseRecords();
+    const seedWaybills = createSeedWaybills(createPurchaseRecords());
+    const allocations = buildWaybillAllocations(seedWaybills, seedRecords);
+    const map = new Map<string, number>();
+    allocations.forEach((allocation) => {
+      allocation.entries.forEach((entry) => {
+        map.set(entry.goodsKey, roundMoney((map.get(entry.goodsKey) || 0) + entry.share));
+      });
+    });
+    return map;
+  }, []);
 
   useEffect(
     () => () => {
@@ -1270,19 +1337,35 @@ function TrackingPage({
     [effectiveSelectedIds, applyRowsUpdate, notify, refreshAfterBatch],
   );
 
-  const handleSync = useCallback(
-    (row?: Row) => {
-      const ids = row ? [row.id] : effectiveSelectedIds;
-      if (!ids.length || syncLoading) return;
-      setSyncLoading(true);
-      if (actionTimer.current) window.clearTimeout(actionTimer.current);
-      actionTimer.current = window.setTimeout(() => {
-        setSyncLoading(false);
-        notify('success', '同步成功');
-        refreshAfterBatch();
-      }, 600);
+  const openCloseRemain = useCallback((row: Row) => {
+    const po = row.purchaseOrder || {};
+    setCloseRemainState({
+      key: Date.now(),
+      rowId: row.id,
+      orderNo: String(po.orderNo || ''),
+      productTitle: String(row.saleItemName || row.saleItemTitle || '-'),
+      sku: String(row.saleItemSku || row.purchaseItemSku || ''),
+      qty: remainingReceiptQty(row),
+    });
+  }, []);
+
+  const confirmCloseRemain = useCallback(
+    (payload: { reason: string; remark: string; qty: number }) => {
+      if (!closeRemainState) return;
+      const { rowId, qty } = closeRemainState;
+      const reasonText =
+        payload.reason === '其他' && payload.remark.trim() ? `其他：${payload.remark.trim()}` : payload.reason;
+      applyRowsUpdate([rowId], (target) => ({
+        ...target,
+        statusText: '已关闭',
+        closedQty: qty,
+        closedReason: reasonText,
+        updatedAt: formatNow(),
+      }));
+      setCloseRemainState(null);
+      notify('success', `已关闭剩余 ${qty} 件`);
     },
-    [effectiveSelectedIds, syncLoading, notify, refreshAfterBatch],
+    [closeRemainState, applyRowsUpdate, notify],
   );
 
   const handlePay = useCallback(
@@ -1338,6 +1421,7 @@ function TrackingPage({
         };
     return {
       id: po.purchaseId ?? row.purchaseId,
+      purchaseOrderNo: po.orderNo || '',
       supplierName: po.supplierName || '',
       statusText: row.statusText || '',
       supplyStatus: row.supplyStatus,
@@ -1428,66 +1512,6 @@ function TrackingPage({
     [editRow, rows, costLogs],
   );
 
-  const appendCostLogs = useCallback((orderId: number | string, entries: EditLog[]) => {
-    if (!entries.length) return;
-    const key = String(orderId);
-    setCostLogs((prev) => ({ ...prev, [key]: [...(prev[key] || []), ...entries] }));
-  }, []);
-
-  const buildEditCostLogs = useCallback((row: Row, payload: EditSubmitPayload): EditLog[] => {
-    const po = row.purchaseOrder || {};
-    const baseline = getPurchaseBaseline(row);
-    const operator = row.userNickname || po.userNickname || '李灿荣';
-    const afterAdjustments = normalizeAdjustments(payload.adjustments);
-    const afterAdjustmentNet = roundMoney(
-      afterAdjustments.reduce((sum, item) => sum + (item.mode === 'minus' ? -item.value : item.value), 0),
-    );
-    const afterUnitPrice = roundMoney(payload.unitPrice);
-    const afterQty = Number(payload.purchaseQty) || 0;
-    const afterGoodsCost = roundMoney(payload.goodsCost);
-    const afterShippingFee = roundMoney(payload.shippingFee);
-    const afterRefundAmount = roundMoney(payload.refundAmount);
-    const afterShippingRefund = roundMoney(payload.shippingRefund);
-    const afterTotal = roundMoney(payload.orderAmount);
-    const adjustmentChanged = JSON.stringify(baseline.adjustments) !== JSON.stringify(afterAdjustments);
-    const entries: Array<{ actionText: string; content: string }> = [];
-    if (baseline.online) {
-      const syncedNow = baseline.synced === false && payload.onlineSynced === true;
-      if (syncedNow) {
-        const platformName = payload.platformName || po.platformName || po.platformCode || '-';
-        entries.push({
-          actionText: '同步采购成本',
-          content: `从采购渠道「${platformName}」同步：商品单价 待同步 → ${fmtMoney(afterUnitPrice)}；下单数量 待同步 → ${afterQty}；采购运费 待同步 → ${fmtMoney(afterShippingFee)}；退款金额 待同步 → ${fmtMoney(afterRefundAmount)}；运费退费 待同步 → ${fmtMoney(afterShippingRefund)}；商品成本 待计算 → ${fmtMoney(afterGoodsCost)}；采购总额 待计算 → ${fmtMoney(afterTotal)}`,
-        });
-      }
-    } else {
-      const changes: string[] = [];
-      if (afterUnitPrice !== baseline.unitPrice) changes.push(`商品单价 ${fmtMoney(baseline.unitPrice)} → ${fmtMoney(afterUnitPrice)}`);
-      if (afterQty !== baseline.qty) changes.push(`下单数量 ${baseline.qty} → ${afterQty}`);
-      if (afterGoodsCost !== baseline.goodsCost) changes.push(`商品成本 ${fmtMoney(baseline.goodsCost)} → ${fmtMoney(afterGoodsCost)}`);
-      if (afterShippingFee !== baseline.shippingFee) changes.push(`采购运费 ${fmtMoney(baseline.shippingFee)} → ${fmtMoney(afterShippingFee)}`);
-      if (afterRefundAmount !== baseline.refundAmount) changes.push(`退款金额 ${fmtMoney(baseline.refundAmount)} → ${fmtMoney(afterRefundAmount)}`);
-      if (afterShippingRefund !== baseline.shippingRefund) changes.push(`运费退费 ${fmtMoney(baseline.shippingRefund)} → ${fmtMoney(afterShippingRefund)}`);
-      if (changes.length) {
-        if (!adjustmentChanged) changes.push(`采购总额 ${fmtMoney(baseline.total)} → ${fmtMoney(afterTotal)}`);
-        entries.push({ actionText: '修改采购成本', content: changes.join('；') });
-      }
-    }
-    if (adjustmentChanged) {
-      entries.push({
-        actionText: '修正金额',
-        content: `修正项：${formatAdjustmentItems(afterAdjustments)}（合计 ${fmtSignedMoney(afterAdjustmentNet)}）；修正金额 ${fmtSignedMoney(baseline.adjustmentNet)} → ${fmtSignedMoney(afterAdjustmentNet)}；采购总额 ${fmtMoney(baseline.total)} → ${fmtMoney(afterTotal)}`,
-      });
-    }
-    const now = Date.now();
-    return entries.map((entry, index) => ({
-      createdAt: new Date(now + index).toISOString(),
-      actionText: entry.actionText,
-      operateName: operator,
-      content: entry.content,
-    }));
-  }, []);
-
   const submitEditForm = useCallback(
     (payload: EditSubmitPayload) => {
       if (!payload.id) {
@@ -1495,11 +1519,6 @@ function TrackingPage({
         return;
       }
       const targetId = editTargetId;
-      const targetRow =
-        rows.find((row) => Number((row.purchaseOrder && row.purchaseOrder.purchaseId) ?? row.purchaseId) === Number(payload.id)) ||
-        rows.find((row) => row.id === targetId) ||
-        null;
-      const costEntries = targetRow ? buildEditCostLogs(targetRow, payload) : [];
       setRows((prev) =>
         prev.map((row) => {
           const po = row.purchaseOrder || {};
@@ -1512,101 +1531,18 @@ function TrackingPage({
             nextPo.platformOrderNo = payload.platformOrderNo;
             nextPo.purchaseAccountId = payload.purchaseAccountId === '' ? 0 : payload.purchaseAccountId;
             nextPo.purchaseAccountName = payload.purchaseAccountName;
-            nextPo.orderAmount = payload.orderAmount;
-            nextPo.goodsCost = payload.goodsCost;
-            nextPo.unitPrice = payload.unitPrice;
-            nextPo.shippingFee = payload.shippingFee;
-            nextPo.refundAmount = payload.refundAmount;
-            nextPo.shippingRefund = payload.shippingRefund;
-            nextPo.adjustments = payload.adjustments;
             nextPo.updatedAt = new Date().toISOString();
-            nextPo.shippingNo = payload.shippingNo;
-            nextPo.amountSynced = payload.onlineSynced;
           }
           const nextRow: Row = { ...row, purchaseOrder: nextPo, purchaseRemark: payload.remark };
-          if (row.id === targetId) nextRow.purchaseQty = payload.purchaseQty;
           return nextRow;
         }),
       );
-      if (costEntries.length) appendCostLogs(payload.id, costEntries);
       notify('success', '保存成功');
       setEditData(null);
       setEditTargetId(null);
       reloadList();
     },
-    [editTargetId, rows, buildEditCostLogs, appendCostLogs, notify, reloadList],
-  );
-
-  const handleCostImported = useCallback(
-    (result: { fileName: string; rows: string[][]; existingAction: 'skip' | 'overwrite' }) => {
-      const now = Date.now();
-      const newLogs: Record<string, EditLog[]> = {};
-      let seq = 0;
-      const nextRows = rows.map((row) => {
-        const po = row.purchaseOrder || {};
-        const orderNo = String(po.orderNo || '').trim();
-        if (!orderNo || !isOfflinePurchaseRow(row)) return row;
-        const matched = result.rows.filter((cells) => String(cells[0] || '').trim() === orderNo);
-        if (!matched.length) return row;
-        const cells = matched[0];
-        const total = roundMoney(Number(cells[4]) || 0);
-        const goodsCost = roundMoney(Number(cells[5]) || 0);
-        const shippingFee = roundMoney(Number(cells[6]) || 0);
-        const refundAmount = roundMoney(Number(cells[7]) || 0);
-        const shippingRefund = roundMoney(Number(cells[8]) || 0);
-        const qtyRaw = String(cells[9] || '').trim();
-        const qty = qtyRaw === '' ? Number(row.purchaseQty) || 0 : Number(qtyRaw) || 0;
-        const emptyData = total === 0 && shippingFee === 0;
-        if (result.existingAction === 'skip' && !emptyData) return row;
-        const baseline = getPurchaseBaseline(row);
-        const changes: string[] = [];
-        if (qty !== baseline.qty) changes.push(`下单数量 ${baseline.qty} → ${qty}`);
-        if (goodsCost !== baseline.goodsCost) changes.push(`商品成本 ${fmtMoney(baseline.goodsCost)} → ${fmtMoney(goodsCost)}`);
-        if (shippingFee !== baseline.shippingFee) changes.push(`采购运费 ${fmtMoney(baseline.shippingFee)} → ${fmtMoney(shippingFee)}`);
-        if (refundAmount !== baseline.refundAmount) changes.push(`退款金额 ${fmtMoney(baseline.refundAmount)} → ${fmtMoney(refundAmount)}`);
-        if (shippingRefund !== baseline.shippingRefund) changes.push(`运费退费 ${fmtMoney(baseline.shippingRefund)} → ${fmtMoney(shippingRefund)}`);
-        if (total !== baseline.total) changes.push(`采购总额 ${fmtMoney(baseline.total)} → ${fmtMoney(total)}`);
-        const nextPo = {
-          ...po,
-          orderAmount: total,
-          goodsCost,
-          shippingFee,
-          refundAmount,
-          shippingRefund,
-          updatedAt: new Date().toISOString(),
-        };
-        if (changes.length) {
-          const key = String(po.purchaseId ?? row.purchaseId);
-          const operator = row.userNickname || po.userNickname || '李灿荣';
-          const policyText =
-            result.existingAction === 'overwrite'
-              ? '覆盖已有数据'
-              : '采购总额与采购运费为 0，视为无数据直接覆盖';
-          seq += 1;
-          newLogs[key] = [
-            {
-              createdAt: new Date(now + seq).toISOString(),
-              actionText: '导入采购成本',
-              operateName: operator,
-              content: `通过导入更新（文件：${result.fileName || '-'}，${policyText}）：${changes.join('；')}`,
-            },
-          ];
-        }
-        return { ...row, purchaseOrder: nextPo, purchaseQty: qty };
-      });
-      setRows(nextRows);
-      if (Object.keys(newLogs).length) {
-        setCostLogs((prev) => {
-          const next = { ...prev };
-          Object.keys(newLogs).forEach((key) => {
-            next[key] = [...(next[key] || []), ...newLogs[key]];
-          });
-          return next;
-        });
-      }
-      reloadList();
-    },
-    [rows, reloadList],
+    [editTargetId, notify, reloadList],
   );
 
   /* ---------- 物流轨迹 ---------- */
@@ -1673,19 +1609,6 @@ function TrackingPage({
   const handleExport = useCallback(() => {
     setExportOpen(true);
   }, []);
-
-  const handleExportCostTemplate = useCallback(() => {
-    const selectedSet = new Set(effectiveSelectedIds);
-    const sourceRows = selectedSet.size
-      ? filteredRows.filter((row) => selectedSet.has(row.id))
-      : filteredRows;
-    if (!sourceRows.length) {
-      notify('warning', '暂无可导出的采购单');
-      return;
-    }
-    downloadCostTemplate(sourceRows, '采购成本模板.xls');
-    notify('success', '采购数据模板已导出');
-  }, [effectiveSelectedIds, filteredRows, notify]);
 
   /* ---------- 分页 ---------- */
   const goPage = (page: number) => {
@@ -1814,6 +1737,12 @@ function TrackingPage({
             </div>
 
             <div className="logistics-body">
+              <div className="pt-cost-readonly-banner">
+                <span className="pt-cost-readonly-banner__text">采购成本请在采购单管理中维护</span>
+                <button type="button" className="pt-cost-readonly-banner__link" onClick={() => onNavigate('采购单管理')}>
+                  去采购单管理维护成本
+                </button>
+              </div>
               <div className="page-query-form search-form">
                 <div className="page-query-form__primary">
                   <div className="page-query-form__fields">
@@ -1916,7 +1845,6 @@ function TrackingPage({
                       </svg>
                       <span>重置</span>
                     </button>
-                    <button type="button" className="pt-btn cm-btn-ghost" onClick={() => setImportOpen(true)}>导入采购数据</button>
                     <button type="button" className="pt-btn cm-btn-ghost" onClick={handleExport}>导出</button>
                   </div>
                 </div>
@@ -2117,16 +2045,22 @@ function TrackingPage({
                         const varietals: any[] = resolveProductVarietals(row);
                         const rejectReason = String((row as any).rejectReason || '').trim();
                         const voidReason = String((row as any).voidReason || '').trim();
+                        const closedQty = Number(row.closedQty) || 0;
+                        const closedReason = String(row.closedReason || '').trim();
+                        const closedReasonText =
+                          closedQty > 0 ? `关闭原因：${closedReason || '-'}，少发 ${closedQty} 件` : '';
                         const purchaseStatusReason = rejectReason
                           ? `拒绝原因：${rejectReason}`
                           : voidReason
                             ? `作废原因：${voidReason}`
-                            : '';
+                            : closedReasonText;
                         const platformStatusReason = String(
                           (row as any).platformReason || (row as any).platformStatusReason || (po as any).closeReason || '',
                         ).trim();
                         const purchaseSkuInfo: any[] = Array.isArray(row.purchaseSkuInfo) ? row.purchaseSkuInfo : [];
                         const isOfflinePurchase = po.platformCode === 'offline' || po.platformName === '线下采购';
+                        const rowCost = getReadonlyRowCost(row, seedFreightMap.get(`${po.orderNo || ''}-${row.id}`));
+                        const canClose = canCloseRemaining(row);
                         return (
                           <React.Fragment key={row.id}>
                             <tr
@@ -2415,8 +2349,17 @@ function TrackingPage({
                               <td>
                                 <div>采购数量: {row.purchaseQty || '0'}</div>
                                 <div>供货数量: {row.supplyQty || '0'}</div>
-                                <div>采购总额: {(po.orderAmount || '-') as any}</div>
-                                <div>采购运费: {(po.shippingFee || '-') as any}</div>
+                                <div>商品成本: {fmtMoney(rowCost.goodsCost)}</div>
+                                <div>采购运费: {fmtMoney(rowCost.shippingFee)}</div>
+                                {rowCost.adjustmentNet !== 0 ? (
+                                  <div>修正金额: {fmtSignedMoney(rowCost.adjustmentNet)}</div>
+                                ) : null}
+                                <div>采购总额: {fmtMoney(rowCost.total)}</div>
+                                {closedQty > 0 ? (
+                                  <div className="pt-cost-closed-note">
+                                    已关闭：少发 {closedQty} 件（{closedReason || '-'}），商品成本按 {rowCost.effectiveQty} 件计
+                                  </div>
+                                ) : null}
                               </td>
                               <td>
                                 <div>
@@ -2569,6 +2512,16 @@ function TrackingPage({
                                       className="pt-action-btn"
                                       onClick={(event) => {
                                         event.stopPropagation();
+                                        onMaintainCost(String(po.orderNo || ''));
+                                      }}
+                                    >
+                                      维护成本
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="pt-action-btn"
+                                      onClick={(event) => {
+                                        event.stopPropagation();
                                         handleDelivery(row);
                                       }}
                                     >
@@ -2618,29 +2571,29 @@ function TrackingPage({
                                     >
                                       入库
                                     </button>
+                                    {canClose ? (
+                                      <button
+                                        type="button"
+                                        className="pt-action-btn"
+                                        onClick={(event) => {
+                                          event.stopPropagation();
+                                          openCloseRemain(row);
+                                        }}
+                                      >
+                                        关闭剩余
+                                      </button>
+                                    ) : null}
                                     {isOfflinePurchase ? null : (
-                                      <>
-                                        <button
-                                          type="button"
-                                          className="pt-action-btn"
-                                          onClick={(event) => {
-                                            event.stopPropagation();
-                                            handleSync(row);
-                                          }}
-                                        >
-                                          同步
-                                        </button>
-                                        <button
-                                          type="button"
-                                          className="pt-action-btn"
-                                          onClick={(event) => {
-                                            event.stopPropagation();
-                                            handleLogisticsTrace(row);
-                                          }}
-                                        >
-                                          物流轨迹
-                                        </button>
-                                      </>
+                                      <button
+                                        type="button"
+                                        className="pt-action-btn"
+                                        onClick={(event) => {
+                                          event.stopPropagation();
+                                          handleLogisticsTrace(row);
+                                        }}
+                                      >
+                                        物流轨迹
+                                      </button>
                                     )}
                                   </div>
                                 </td>
@@ -2687,18 +2640,6 @@ function TrackingPage({
                         </button>
                         <button type="button" className="pt-btn cm-btn-batch" onClick={() => handleDelivery()}>
                           批量出库
-                        </button>
-                        <button
-                          type="button"
-                          className={`pt-btn cm-btn-batch${syncLoading ? ' is-loading' : ''}`}
-                          disabled={syncLoading}
-                          onClick={() => handleSync()}
-                        >
-                          {syncLoading ? <span className="pt-btn-spinner" aria-hidden="true" /> : null}
-                          <span>批量同步</span>
-                        </button>
-                        <button type="button" className="pt-btn cm-btn-batch" onClick={handleExportCostTemplate}>
-                          导出采购数据模板
                         </button>
                       </>
                     ) : null}
@@ -2789,14 +2730,19 @@ function TrackingPage({
           onSubmit={submitEditForm}
           onCopy={copyValue}
           onNotify={notify}
+          onMaintainCost={onMaintainCost}
         />
       ) : null}
 
-      {importOpen ? (
-        <ImportDialog
-          onClose={() => setImportOpen(false)}
-          onImported={handleCostImported}
-          notify={notify}
+      {closeRemainState ? (
+        <CloseRemainDialog
+          key={closeRemainState.key}
+          orderNo={closeRemainState.orderNo}
+          productTitle={closeRemainState.productTitle}
+          sku={closeRemainState.sku}
+          qty={closeRemainState.qty}
+          onClose={() => setCloseRemainState(null)}
+          onConfirm={confirmCloseRemain}
         />
       ) : null}
 

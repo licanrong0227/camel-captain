@@ -1,6 +1,12 @@
 import ordersJson from './orders.json';
 import { VIRTUAL_ORDERS } from './virtualOrders';
 import { PURCHASE_PLATFORMS } from '../components/purchasePlatforms';
+import { createPurchaseRecords } from './purchaseManagement';
+import {
+  buildReportFreightOverrides,
+  createSeedWaybills,
+  DEFAULT_RECONCILE_CONFIG,
+} from './freightManagement';
 
 export type ReportSource = 'system' | 'virtual';
 
@@ -14,6 +20,7 @@ export interface ReportRow {
   purchaseQty: number;
   purchaseAmount: number;
   shippingFee: number;
+  freightAdjust: number;
   channel: string;
   channelOrderNo: string;
   supplierName: string;
@@ -138,6 +145,7 @@ function buildSystemRows(): ReportRow[] {
         purchaseQty: quantities[index],
         purchaseAmount: round2(amounts[index] || 0),
         shippingFee: round2(fees[index] || 0),
+        freightAdjust: 0,
         channel,
         channelOrderNo,
         supplierName: String(po.supplierName ?? '').trim(),
@@ -173,6 +181,7 @@ function buildVirtualRows(): ReportRow[] {
       purchaseQty: Number(row.purchaseQty) || 0,
       purchaseAmount: round2(Number(row.totalAmount) || 0),
       shippingFee: round2(Number(row.shippingFee) || 0),
+      freightAdjust: 0,
       channel: String(row.platformName ?? '').trim(),
       channelOrderNo: '',
       supplierName: String(row.supplierName ?? '').trim(),
@@ -247,6 +256,7 @@ function withAggregationDemoRows(base: ReportRow[]): ReportRow[] {
       purchaseQty: qty,
       purchaseAmount: round2(qty * combo.unitPrice),
       shippingFee: EXTRA_FEE_CYCLE[seq % EXTRA_FEE_CYCLE.length],
+      freightAdjust: 0,
       channel: template.channel,
       channelOrderNo: template.channelOrderNo,
       supplierName: template.supplierName,
@@ -306,8 +316,35 @@ function dedupeShippingFeeByTrackingNo(rows: ReportRow[]): ReportRow[] {
   });
 }
 
-export const REPORT_ROWS: ReportRow[] = dedupeShippingFeeByTrackingNo(
-  withAggregationDemoRows([...buildSystemRows(), ...buildVirtualRows()]),
+function applyFreightOverrides(rows: ReportRow[]): ReportRow[] {
+  const records = createPurchaseRecords();
+  const waybills = createSeedWaybills(records);
+  const overrides = buildReportFreightOverrides(records, waybills, DEFAULT_RECONCILE_CONFIG);
+  const groups = new Map<string, number[]>();
+  rows.forEach((row, index) => {
+    if (!overrides[row.purchaseNo]) return;
+    const list = groups.get(row.purchaseNo) || [];
+    list.push(index);
+    groups.set(row.purchaseNo, list);
+  });
+  if (!groups.size) return rows;
+  const next = [...rows];
+  groups.forEach((indices, poNo) => {
+    const override = overrides[poNo];
+    const weights = indices.map((index) => next[index].purchaseAmount || next[index].purchaseQty);
+    const fees = splitByQuantity(override.freight, weights);
+    const adjusts = splitByQuantity(override.adjust, weights);
+    indices.forEach((rowIndex, k) => {
+      next[rowIndex] = { ...next[rowIndex], shippingFee: fees[k], freightAdjust: adjusts[k] };
+    });
+  });
+  return next;
+}
+
+export const REPORT_ROWS: ReportRow[] = applyFreightOverrides(
+  dedupeShippingFeeByTrackingNo(
+    withAggregationDemoRows([...buildSystemRows(), ...buildVirtualRows()]),
+  ),
 );
 
 export const REPORT_SUPPLIERS: string[] = Array.from(

@@ -2650,3 +2650,621 @@ padding-top: 7px;
 width: 100%;
   min-width: 0;
 }
+
+/* ===== 自动完成提示与对账配置弹窗 ===== */
+.pm-auto-done-tip {
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #909399;
+  white-space: nowrap;
+}
+
+.pm-config-modal .pt-modal-body {
+  padding: 16px 20px 18px;
+}
+
+.pm-config-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pm-config-row {
+  display: flex;
+  align-items: flex-start;
+}
+
+.pm-config-row > label {
+  flex-shrink: 0;
+  width: 96px;
+  padding-right: 12px;
+  text-align: right;
+  font-size: 13px;
+  line-height: 32px;
+  color: #606266;
+}
+
+.pm-config-control {
+  flex: 1;
+  min-width: 0;
+}
+
+.pm-config-day {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #606266;
+}
+
+.pm-config-day-input {
+  width: 72px;
+  height: 32px;
+  text-align: center;
+}
+
+.pm-config-hint {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #909399;
+}
+
+.pm-config-modal .pm-field-error {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #f56c6c;
+}
+
+.pm-config-mode-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pm-config-mode-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #dcdfe6;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.pm-config-mode-card:hover {
+  border-color: #f5b78c;
+}
+
+.pm-config-mode-card.is-active {
+  border-color: #ff7d29;
+  background: #fff7f0;
+}
+
+.pm-config-radio {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  border: 1px solid #c0c4cc;
+  border-radius: 50%;
+  background: #fff;
+  box-sizing: border-box;
+}
+
+.pm-config-radio.is-active {
+  border: 4px solid #ff7d29;
+}
+
+.pm-config-mode-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.pm-config-mode-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: #303133;
+  line-height: 1.5;
+}
+
+.pm-config-mode-desc {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #909399;
+}
+
+.pm-config-preview {
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #f5f7fa;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #606266;
+}
+
+.pm-config-preview-title {
+  margin-bottom: 2px;
+  font-weight: 500;
+  color: #303133;
+}
+
+.pm-config-preview-short {
+  margin-top: 4px;
+  color: #ff7d29;
+}
+
+/* ===== 维护成本弹窗 · 运单与运费分摊 ===== */
+.pm-cost-sync-field {
+  grid-column: span 1;
+}
+
+.pm-cost-sync-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+
+.pm-cost-sync-hint {
+  min-width: 0;
+  font-size: 12px;
+  color: #909399;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pm-cost-waybill-section {
+  margin-top: 14px;
+}
+
+.pm-cost-waybill-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.pm-cost-waybill-head__left {
+  min-width: 0;
+}
+
+.pm-cost-waybill-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #303133;
+  line-height: 1.4;
+}
+
+.pm-cost-waybill-desc {
+  margin-top: 2px;
+  font-size: 12px;
+  color: #909399;
+  line-height: 1.4;
+}
+
+.pm-cost-waybill-head__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.pm-cost-reconcile-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 7px 10px;
+  border: 1px solid #f7d6bb;
+  border-radius: 6px;
+  background: #fff7f0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #a85d20;
+}
+
+.pm-cost-reconcile-hint__label {
+  flex-shrink: 0;
+  font-weight: 600;
+  color: #ff7d29;
+}
+
+.pm-cost-waybill-global-error {
+  margin-bottom: 8px;
+}
+
+.pm-waybill-card {
+  margin-bottom: 10px;
+  padding: 12px;
+  border: 1px solid #ebeef5;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.pm-waybill-card.is-shared {
+  background: #fafafa;
+}
+
+.pm-waybill-card--new {
+  border-color: #f5c4a0;
+  background: #fffaf6;
+}
+
+.pm-waybill-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.pm-waybill-head-main {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pm-waybill-no {
+  font-size: 13px;
+  font-weight: 600;
+  color: #303133;
+  line-height: 1.5;
+}
+
+.pm-waybill-shared-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 11px;
+  background: #fdf3e7;
+  font-size: 12px;
+  color: #c46b1f;
+  white-space: nowrap;
+}
+
+.pm-waybill-shared-hint {
+  margin-bottom: 8px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: #f5f7fa;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #909399;
+}
+
+.pm-waybill-fields {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px 12px;
+  margin-bottom: 10px;
+}
+
+.pm-waybill-field {
+  min-width: 0;
+}
+
+.pm-waybill-field > label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #606266;
+}
+
+.pm-waybill-field .pt-input {
+  height: 30px;
+  font-size: 12px;
+}
+
+.pm-waybill-field .pt-amount-stepper {
+  height: 30px;
+}
+
+.pm-waybill-readonly-value {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  font-size: 12px;
+  color: #303133;
+  font-variant-numeric: tabular-nums;
+}
+
+.pm-waybill-refunds {
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #fafafa;
+}
+
+.pm-waybill-refunds-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 24px;
+  margin-bottom: 6px;
+}
+
+.pm-waybill-refunds-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.pm-waybill-pool {
+  font-size: 12px;
+  color: #606266;
+}
+
+.pm-waybill-pool strong {
+  color: #ff7d29;
+  font-weight: 600;
+}
+
+.pm-waybill-add-refund {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: 12px;
+  color: #ff7d29;
+  cursor: pointer;
+}
+
+.pm-waybill-refund-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.pm-waybill-refund-amount {
+  width: 120px;
+  flex-shrink: 0;
+}
+
+.pm-waybill-refund-amount .pt-amount-stepper {
+  height: 28px;
+}
+
+.pm-waybill-refund-date {
+  flex: 1;
+  min-width: 0;
+}
+
+.pm-waybill-refund-date .pt-input {
+  height: 28px;
+  font-size: 12px;
+}
+
+.pm-waybill-refund-tag {
+  flex-shrink: 0;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #eef7ee;
+  font-size: 11px;
+  color: #4f8f4f;
+  white-space: nowrap;
+}
+
+.pm-waybill-refund-tag.is-after {
+  background: #fff1f0;
+  color: #d45b4c;
+}
+
+.pm-waybill-refunds-empty {
+  font-size: 12px;
+  color: #c0c4cc;
+}
+
+.pm-waybill-table-wrap {
+  border: 1px solid #ebeef5;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.pm-waybill-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  font-size: 12px;
+  color: #606266;
+}
+
+.pm-waybill-table th {
+  padding: 6px 8px;
+  background: #f5f7fa;
+  font-weight: 500;
+  font-size: 12px;
+  text-align: left;
+  color: #606266;
+  border-bottom: 1px solid #ebeef5;
+  white-space: nowrap;
+}
+
+.pm-waybill-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid #f0f2f5;
+  vertical-align: middle;
+}
+
+.pm-waybill-table tfoot td {
+  border-bottom: none;
+  background: #fafafa;
+  font-weight: 500;
+}
+
+.pm-waybill-table .is-right {
+  text-align: right;
+}
+
+.pm-waybill-table tr.is-other td {
+  background: #fafafa;
+  color: #909399;
+}
+
+.pm-waybill-table th:nth-child(1),
+.pm-waybill-table td:nth-child(1) {
+  width: 19%;
+}
+
+.pm-waybill-table th:nth-child(2),
+.pm-waybill-table td:nth-child(2) {
+  width: 27%;
+}
+
+.pm-waybill-table th:nth-child(3),
+.pm-waybill-table td:nth-child(3) {
+  width: 9%;
+}
+
+.pm-waybill-table th:nth-child(4),
+.pm-waybill-table td:nth-child(4) {
+  width: 14%;
+}
+
+.pm-waybill-table th:nth-child(5),
+.pm-waybill-table td:nth-child(5) {
+  width: 16%;
+}
+
+.pm-waybill-table th:nth-child(6),
+.pm-waybill-table td:nth-child(6) {
+  width: 15%;
+}
+
+.pm-waybill-goods {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pm-waybill-other-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: #f0f2f5;
+  font-size: 11px;
+  color: #909399;
+  white-space: nowrap;
+}
+
+.pm-waybill-qty-cell .pt-amount-stepper {
+  height: 28px;
+  width: 100%;
+}
+
+.pm-waybill-qty-cell .pt-amount-stepper .pt-amount-step-input {
+  font-size: 12px;
+}
+
+.pm-waybill-error {
+  margin-top: 6px;
+}
+
+.pm-waybill-empty-cell {
+  text-align: center;
+  color: #c0c4cc;
+}
+
+.pm-waybill-empty-block {
+  padding: 16px;
+  border: 1px dashed #dcdfe6;
+  border-radius: 8px;
+  text-align: center;
+  font-size: 12px;
+  color: #909399;
+}
+
+.pm-waybill-unassigned-tip {
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: #fff7f0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #c46b1f;
+}
+
+.pm-waybill-unassigned-tip.is-ok {
+  background: #f5f7fa;
+  color: #909399;
+}
+
+.pm-waybill-lines-title {
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.pm-waybill-new-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.pm-waybill-merge-tip {
+  margin-bottom: 10px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #606266;
+}
+
+.pm-waybill-merge-selected {
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: #ff7d29;
+}
+
+.pm-waybill-merge-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 280px;
+  overflow: auto;
+}
+
+.pm-waybill-merge-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #dcdfe6;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.pm-waybill-merge-item.is-active {
+  border-color: #ff7d29;
+  background: #fff7f0;
+}
+
+.pm-waybill-merge-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.pm-waybill-merge-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: #303133;
+}
+
+.pm-waybill-merge-desc {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #909399;
+}

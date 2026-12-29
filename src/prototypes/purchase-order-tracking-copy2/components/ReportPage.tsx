@@ -4,7 +4,8 @@ import { TopBar } from './TopBar';
 import { Select, type SelectOption } from './Select';
 import { DateRange } from './DateRange';
 import { BatchSearchDialog } from './Dialogs';
-import { ExclaimTip, SHIPPING_FEE_COLUMN_TIP } from './ExclaimTip';
+import { ExclaimTip, FREIGHT_ADJUST_COLUMN_TIP, SHIPPING_FEE_COLUMN_TIP } from './ExclaimTip';
+import { DEFAULT_RECONCILE_CONFIG, getReconcileInfo } from '../data/freightManagement';
 import {
   REPORT_ROWS,
   SOURCE_LABEL,
@@ -33,6 +34,7 @@ interface PurchaseGroup {
   qty: number;
   amount: number;
   fee: number;
+  adjust: number;
   total: number;
   rows: ReportRow[];
 }
@@ -47,6 +49,7 @@ interface OrderGroup {
   qty: number;
   amount: number;
   fee: number;
+  adjust: number;
   total: number;
   purchaseTime: string;
   rows: ReportRow[];
@@ -62,6 +65,7 @@ interface SkuGroup {
   qty: number;
   amount: number;
   fee: number;
+  adjust: number;
   total: number;
   purchaseTime: string;
   rows: ReportRow[];
@@ -148,6 +152,7 @@ function buildPurchaseGroups(rows: ReportRow[]): PurchaseGroup[] {
     const qty = list.reduce((acc, row) => acc + row.purchaseQty, 0);
     const amount = round2(list.reduce((acc, row) => acc + row.purchaseAmount, 0));
     const fee = round2(list.reduce((acc, row) => acc + row.shippingFee, 0));
+    const adjust = round2(list.reduce((acc, row) => acc + row.freightAdjust, 0));
     return {
       key: `purchase:${purchaseNo}`,
       purchaseNo,
@@ -161,7 +166,8 @@ function buildPurchaseGroups(rows: ReportRow[]): PurchaseGroup[] {
       qty,
       amount,
       fee,
-      total: round2(amount + fee),
+      adjust,
+      total: round2(amount + fee + adjust),
       rows: [...list].sort((a, b) => {
         const cmpPlatform = String(a.platformOrderNo).localeCompare(String(b.platformOrderNo), 'zh-CN');
         if (cmpPlatform !== 0) return cmpPlatform;
@@ -191,6 +197,7 @@ function buildOrderGroups(rows: ReportRow[]): { groups: OrderGroup[]; unlinked: 
     const qty = list.reduce((acc, row) => acc + row.purchaseQty, 0);
     const amount = round2(list.reduce((acc, row) => acc + row.purchaseAmount, 0));
     const fee = round2(list.reduce((acc, row) => acc + row.shippingFee, 0));
+    const adjust = round2(list.reduce((acc, row) => acc + row.freightAdjust, 0));
     return {
       key: unlinked ? 'order:__unlinked__' : `order:${platformOrderNo}`,
       platformOrderNo,
@@ -201,7 +208,8 @@ function buildOrderGroups(rows: ReportRow[]): { groups: OrderGroup[]; unlinked: 
       qty,
       amount,
       fee,
-      total: round2(amount + fee),
+      adjust,
+      total: round2(amount + fee + adjust),
       purchaseTime: maxTime(list),
       rows: [...list].sort((a, b) => {
         const cmpPurchase = String(a.purchaseNo).localeCompare(String(b.purchaseNo), 'zh-CN');
@@ -232,6 +240,7 @@ function buildSkuGroups(rows: ReportRow[]): SkuGroup[] {
     const qty = list.reduce((acc, row) => acc + row.purchaseQty, 0);
     const amount = round2(list.reduce((acc, row) => acc + row.purchaseAmount, 0));
     const fee = round2(list.reduce((acc, row) => acc + row.shippingFee, 0));
+    const adjust = round2(list.reduce((acc, row) => acc + row.freightAdjust, 0));
     return {
       key: `sku:${key}`,
       productCode: first.productCode,
@@ -242,7 +251,8 @@ function buildSkuGroups(rows: ReportRow[]): SkuGroup[] {
       qty,
       amount,
       fee,
-      total: round2(amount + fee),
+      adjust,
+      total: round2(amount + fee + adjust),
       purchaseTime: maxTime(list),
       rows: [...list].sort((a, b) => {
         const cmpTime = String(b.purchaseTime).localeCompare(String(a.purchaseTime), 'zh-CN');
@@ -266,6 +276,7 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
   const [jumpText, setJumpText] = useState('');
   const [sortState, setSortState] = useState<SortState>({ key: 'purchaseTime', order: 'desc' });
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const reconcileInfo = useMemo(() => getReconcileInfo(DEFAULT_RECONCILE_CONFIG), []);
 
   const clearPageState = () => {
     setPageIndex(1);
@@ -298,20 +309,24 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
     let qty = 0;
     let amount = 0;
     let fee = 0;
+    let adjust = 0;
     filteredRows.forEach((row) => {
       purchaseNos.add(row.purchaseNo);
       qty += row.purchaseQty;
       amount += row.purchaseAmount;
       fee += row.shippingFee;
+      adjust += row.freightAdjust;
     });
     const roundedAmount = round2(amount);
     const roundedFee = round2(fee);
+    const roundedAdjust = round2(adjust);
     return {
       poCount: purchaseNos.size,
       qty,
       amount: roundedAmount,
       fee: roundedFee,
-      total: round2(roundedAmount + roundedFee),
+      adjust: roundedAdjust,
+      total: round2(roundedAmount + roundedFee + roundedAdjust),
     };
   }, [filteredRows]);
 
@@ -328,8 +343,10 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
           return row.purchaseAmount || '';
         case 'shippingFee':
           return row.shippingFee || '';
+        case 'freightAdjust':
+          return row.freightAdjust || '';
         case 'total':
-          return round2(row.purchaseAmount + row.shippingFee) || '';
+          return round2(row.purchaseAmount + row.shippingFee + row.freightAdjust) || '';
         case 'purchaseTime':
         default:
           return row.purchaseTime;
@@ -351,6 +368,8 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
           return group.amount || '';
         case 'shippingFee':
           return group.fee || '';
+        case 'freightAdjust':
+          return group.adjust || '';
         case 'total':
           return group.total || '';
         case 'purchaseTime':
@@ -374,6 +393,8 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
           return group.amount || '';
         case 'shippingFee':
           return group.fee || '';
+        case 'freightAdjust':
+          return group.adjust || '';
         case 'total':
           return group.total || '';
         case 'purchaseTime':
@@ -398,6 +419,8 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
           return group.amount || '';
         case 'shippingFee':
           return group.fee || '';
+        case 'freightAdjust':
+          return group.adjust || '';
         case 'total':
           return group.total || '';
         case 'purchaseTime':
@@ -554,7 +577,7 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
   );
 
   const renderDetailRows = () => {
-    if (!pageRows.length) return renderEmpty(13);
+    if (!pageRows.length) return renderEmpty(14);
     return (pageRows as ReportRow[]).map((row) => (
       <tr className="pt-row" key={row.key}>
         <td>{row.purchaseNo || '-'}</td>
@@ -566,7 +589,8 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
         <td className="is-right">{countText(row.purchaseQty)}</td>
         <td className="is-right">{amountText(row.purchaseAmount)}</td>
         <td className="is-right">{amountText(row.shippingFee)}</td>
-        <td className="is-right pr-total-cell">{amountText(round2(row.purchaseAmount + row.shippingFee))}</td>
+        <td className="is-right">{amountText(row.freightAdjust)}</td>
+        <td className="is-right pr-total-cell">{amountText(round2(row.purchaseAmount + row.shippingFee + row.freightAdjust))}</td>
         <td>{row.supplierName || '-'}</td>
         <td>{row.purchaseTime || '-'}</td>
         <td>{row.domesticTrackingNo || '-'}</td>
@@ -575,7 +599,7 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
   };
 
   const renderPurchaseRows = () => {
-    if (!pageRows.length) return renderEmpty(12);
+    if (!pageRows.length) return renderEmpty(13);
     return (pageRows as PurchaseGroup[]).map((group) => {
       const open = expanded.has(group.key);
       return (
@@ -592,21 +616,23 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
             <td className="is-right">{countText(group.qty)}</td>
             <td className="is-right">{amountText(group.amount)}</td>
             <td className="is-right">{amountText(group.fee)}</td>
+            <td className="is-right">{amountText(group.adjust)}</td>
             <td className="is-right pr-total-cell">{amountText(group.total)}</td>
           </tr>
           {open ? (
             <tr className="pr-expanded-row">
-              <td colSpan={12}>
+              <td colSpan={13}>
                 <div className="pr-expand-panel">
                   <table className="pr-child-table">
                     <colgroup>
-                      <col style={{ width: '17%' }} />
                       <col style={{ width: '15%' }} />
-                      <col style={{ width: '18%' }} />
-                      <col style={{ width: '10%' }} />
                       <col style={{ width: '13%' }} />
-                      <col style={{ width: '13%' }} />
-                      <col style={{ width: '14%' }} />
+                      <col style={{ width: '16%' }} />
+                      <col style={{ width: '9%' }} />
+                      <col style={{ width: '12%' }} />
+                      <col style={{ width: '12%' }} />
+                      <col style={{ width: '11%' }} />
+                      <col style={{ width: '12%' }} />
                     </colgroup>
                     <thead>
                       <tr>
@@ -616,6 +642,7 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
                         <th className="is-right">采购数量</th>
                         <th className="is-right">商品成本（RMB）</th>
                         <th className="is-right">采购运费（RMB）<ExclaimTip text={SHIPPING_FEE_COLUMN_TIP} /></th>
+                        <th className="is-right">运费调整（RMB）<ExclaimTip text={FREIGHT_ADJUST_COLUMN_TIP} /></th>
                         <th className="is-right">采购总额（RMB）</th>
                       </tr>
                     </thead>
@@ -628,7 +655,8 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
                           <td className="is-right">{countText(row.purchaseQty)}</td>
                           <td className="is-right">{amountText(row.purchaseAmount)}</td>
                           <td className="is-right">{amountText(row.shippingFee)}</td>
-                          <td className="is-right pr-total-cell">{amountText(round2(row.purchaseAmount + row.shippingFee))}</td>
+                          <td className="is-right">{amountText(row.freightAdjust)}</td>
+                          <td className="is-right pr-total-cell">{amountText(round2(row.purchaseAmount + row.shippingFee + row.freightAdjust))}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -643,7 +671,7 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
   };
 
   const renderOrderRows = () => {
-    if (!pageRows.length) return renderEmpty(9);
+    if (!pageRows.length) return renderEmpty(11);
     return (pageRows as OrderGroup[]).map((group) => {
       const open = expanded.has(group.key);
       return (
@@ -668,23 +696,25 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
             <td className="is-right">{countText(group.qty)}</td>
             <td className="is-right">{amountText(group.amount)}</td>
             <td className="is-right">{amountText(group.fee)}</td>
+            <td className="is-right">{amountText(group.adjust)}</td>
             <td className="is-right pr-total-cell">{amountText(group.total)}</td>
           </tr>
           {open ? (
             <tr className="pr-expanded-row">
-              <td colSpan={9}>
+              <td colSpan={10}>
                 <div className="pr-expand-panel">
                   <table className="pr-child-table">
                     <colgroup>
-                      <col style={{ width: '14%' }} />
+                      <col style={{ width: '12%' }} />
+                      <col style={{ width: '8%' }} />
+                      <col style={{ width: '10%' }} />
+                      <col style={{ width: '13%' }} />
+                      <col style={{ width: '10%' }} />
+                      <col style={{ width: '7%' }} />
+                      <col style={{ width: '10%' }} />
+                      <col style={{ width: '10%' }} />
                       <col style={{ width: '9%' }} />
                       <col style={{ width: '11%' }} />
-                      <col style={{ width: '14%' }} />
-                      <col style={{ width: '10%' }} />
-                      <col style={{ width: '8%' }} />
-                      <col style={{ width: '11%' }} />
-                      <col style={{ width: '11%' }} />
-                      <col style={{ width: '12%' }} />
                     </colgroup>
                     <thead>
                       <tr>
@@ -696,6 +726,7 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
                         <th className="is-right">采购数量</th>
                         <th className="is-right">商品成本（RMB）</th>
                         <th className="is-right">采购运费（RMB）<ExclaimTip text={SHIPPING_FEE_COLUMN_TIP} /></th>
+                        <th className="is-right">运费调整（RMB）<ExclaimTip text={FREIGHT_ADJUST_COLUMN_TIP} /></th>
                         <th className="is-right">采购总额（RMB）</th>
                       </tr>
                     </thead>
@@ -710,7 +741,8 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
                           <td className="is-right">{countText(row.purchaseQty)}</td>
                           <td className="is-right">{amountText(row.purchaseAmount)}</td>
                           <td className="is-right">{amountText(row.shippingFee)}</td>
-                          <td className="is-right pr-total-cell">{amountText(round2(row.purchaseAmount + row.shippingFee))}</td>
+                          <td className="is-right">{amountText(row.freightAdjust)}</td>
+                          <td className="is-right pr-total-cell">{amountText(round2(row.purchaseAmount + row.shippingFee + row.freightAdjust))}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -746,22 +778,24 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
             <td className="is-right">{countText(group.qty)}</td>
             <td className="is-right">{amountText(group.amount)}</td>
             <td className="is-right">{amountText(group.fee)}</td>
+            <td className="is-right">{amountText(group.adjust)}</td>
             <td className="is-right pr-total-cell">{amountText(group.total)}</td>
           </tr>
           {open ? (
             <tr className="pr-expanded-row">
-              <td colSpan={10}>
+              <td colSpan={11}>
                 <div className="pr-expand-panel">
                   <table className="pr-child-table">
                     <colgroup>
-                      <col style={{ width: '18%' }} />
-                      <col style={{ width: '16%' }} />
-                      <col style={{ width: '11%' }} />
-                      <col style={{ width: '13%' }} />
+                      <col style={{ width: '15%' }} />
+                      <col style={{ width: '14%' }} />
+                      <col style={{ width: '9%' }} />
+                      <col style={{ width: '12%' }} />
+                      <col style={{ width: '9%' }} />
                       <col style={{ width: '10%' }} />
-                      <col style={{ width: '11%' }} />
-                      <col style={{ width: '11%' }} />
                       <col style={{ width: '10%' }} />
+                      <col style={{ width: '9%' }} />
+                      <col style={{ width: '12%' }} />
                     </colgroup>
                     <thead>
                       <tr>
@@ -772,6 +806,7 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
                         <th className="is-right">采购数量</th>
                         <th className="is-right">商品成本（RMB）</th>
                         <th className="is-right">采购运费（RMB）<ExclaimTip text={SHIPPING_FEE_COLUMN_TIP} /></th>
+                        <th className="is-right">运费调整（RMB）<ExclaimTip text={FREIGHT_ADJUST_COLUMN_TIP} /></th>
                         <th className="is-right">采购总额（RMB）</th>
                       </tr>
                     </thead>
@@ -785,7 +820,8 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
                           <td className="is-right">{countText(row.purchaseQty)}</td>
                           <td className="is-right">{amountText(row.purchaseAmount)}</td>
                           <td className="is-right">{amountText(row.shippingFee)}</td>
-                          <td className="is-right">{amountText(round2(row.purchaseAmount + row.shippingFee))}</td>
+                          <td className="is-right">{amountText(row.freightAdjust)}</td>
+                          <td className="is-right">{amountText(round2(row.purchaseAmount + row.shippingFee + row.freightAdjust))}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -804,19 +840,20 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
       return (
         <table className="order-list-table pt-table pr-table pr-table--detail">
           <colgroup>
+            <col style={{ width: '7.2%' }} />
+            <col style={{ width: '4.8%' }} />
             <col style={{ width: '7.8%' }} />
-            <col style={{ width: '5.2%' }} />
-            <col style={{ width: '8.4%' }} />
-            <col style={{ width: '6.8%' }} />
-            <col style={{ width: '9.2%' }} />
-            <col style={{ width: '9.2%' }} />
-            <col style={{ width: '4.4%' }} />
-            <col style={{ width: '8.2%' }} />
-            <col style={{ width: '8.2%' }} />
-            <col style={{ width: '8.2%' }} />
-            <col style={{ width: '7%' }} />
-            <col style={{ width: '8.8%' }} />
+            <col style={{ width: '6.2%' }} />
             <col style={{ width: '8.6%' }} />
+            <col style={{ width: '8.6%' }} />
+            <col style={{ width: '4%' }} />
+            <col style={{ width: '7.6%' }} />
+            <col style={{ width: '7.6%' }} />
+            <col style={{ width: '7.2%' }} />
+            <col style={{ width: '7.8%' }} />
+            <col style={{ width: '6.6%' }} />
+            <col style={{ width: '7.8%' }} />
+            <col style={{ width: '8.2%' }} />
           </colgroup>
           <thead>
             <tr>
@@ -829,6 +866,7 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
               <SortableTh label="采购数量" sortKey="purchaseQty" />
               <SortableTh label="商品成本（RMB）" sortKey="purchaseAmount" />
               <SortableTh label="采购运费（RMB）" sortKey="shippingFee" tip={SHIPPING_FEE_COLUMN_TIP} />
+              <SortableTh label="运费调整（RMB）" sortKey="freightAdjust" tip={FREIGHT_ADJUST_COLUMN_TIP} />
               <SortableTh label="采购总额（RMB）" sortKey="total" />
               <th>供应商名称</th>
               <SortableTh label="采购时间" sortKey="purchaseTime" align="left" />
@@ -844,17 +882,18 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
         <table className="order-list-table pt-table pr-table pr-table--purchase">
           <colgroup>
             <col style={{ width: '3%' }} />
-            <col style={{ width: '10.5%' }} />
-            <col style={{ width: '7%' }} />
             <col style={{ width: '10%' }} />
-            <col style={{ width: '12%' }} />
+            <col style={{ width: '6.5%' }} />
+            <col style={{ width: '9.5%' }} />
             <col style={{ width: '10.5%' }} />
-            <col style={{ width: '6.3%' }} />
+            <col style={{ width: '9.5%' }} />
+            <col style={{ width: '5.8%' }} />
+            <col style={{ width: '5.6%' }} />
             <col style={{ width: '6%' }} />
-            <col style={{ width: '6.7%' }} />
-            <col style={{ width: '9.5%' }} />
-            <col style={{ width: '9%' }} />
-            <col style={{ width: '9.5%' }} />
+            <col style={{ width: '8.6%' }} />
+            <col style={{ width: '8.4%' }} />
+            <col style={{ width: '7.8%' }} />
+            <col style={{ width: '8.8%' }} />
           </colgroup>
           <thead>
             <tr>
@@ -869,6 +908,7 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
               <SortableTh label="采购数量" sortKey="purchaseQty" />
               <SortableTh label="商品成本（RMB）" sortKey="purchaseAmount" />
               <SortableTh label="采购运费（RMB）" sortKey="shippingFee" tip={SHIPPING_FEE_COLUMN_TIP} />
+              <SortableTh label="运费调整（RMB）" sortKey="freightAdjust" tip={FREIGHT_ADJUST_COLUMN_TIP} />
               <SortableTh label="采购总额（RMB）" sortKey="total" />
             </tr>
           </thead>
@@ -880,15 +920,16 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
       return (
         <table className="order-list-table pt-table pr-table pr-table--order">
           <colgroup>
-            <col style={{ width: '3.5%' }} />
-            <col style={{ width: '22%' }} />
-            <col style={{ width: '13%' }} />
-            <col style={{ width: '9%' }} />
+            <col style={{ width: '3.2%' }} />
+            <col style={{ width: '19%' }} />
+            <col style={{ width: '11.5%' }} />
             <col style={{ width: '8%' }} />
-            <col style={{ width: '9%' }} />
-            <col style={{ width: '12%' }} />
-            <col style={{ width: '11%' }} />
-            <col style={{ width: '12.5%' }} />
+            <col style={{ width: '7.2%' }} />
+            <col style={{ width: '8%' }} />
+            <col style={{ width: '10.5%' }} />
+            <col style={{ width: '9.5%' }} />
+            <col style={{ width: '9.4%' }} />
+            <col style={{ width: '13.7%' }} />
           </colgroup>
           <thead>
             <tr>
@@ -900,6 +941,7 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
               <SortableTh label="采购数量" sortKey="purchaseQty" />
               <SortableTh label="商品成本（RMB）" sortKey="purchaseAmount" />
               <SortableTh label="采购运费（RMB）" sortKey="shippingFee" tip={SHIPPING_FEE_COLUMN_TIP} />
+              <SortableTh label="运费调整（RMB）" sortKey="freightAdjust" tip={FREIGHT_ADJUST_COLUMN_TIP} />
               <SortableTh label="采购总额（RMB）" sortKey="total" />
             </tr>
           </thead>
@@ -910,16 +952,17 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
     return (
       <table className="order-list-table pt-table pr-table pr-table--sku">
         <colgroup>
-          <col style={{ width: '3.2%' }} />
-          <col style={{ width: '17%' }} />
-          <col style={{ width: '11%' }} />
-          <col style={{ width: '12%' }} />
-          <col style={{ width: '8%' }} />
-          <col style={{ width: '8%' }} />
-          <col style={{ width: '8%' }} />
-          <col style={{ width: '11.5%' }} />
+          <col style={{ width: '3%' }} />
+          <col style={{ width: '15.5%' }} />
+          <col style={{ width: '10%' }} />
           <col style={{ width: '10.5%' }} />
-          <col style={{ width: '10.8%' }} />
+          <col style={{ width: '7.3%' }} />
+          <col style={{ width: '7.3%' }} />
+          <col style={{ width: '7.3%' }} />
+          <col style={{ width: '10.2%' }} />
+          <col style={{ width: '9.2%' }} />
+          <col style={{ width: '8.8%' }} />
+          <col style={{ width: '10.9%' }} />
         </colgroup>
         <thead>
           <tr>
@@ -1056,6 +1099,11 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
                 </div>
               </div>
 
+              <div className="pr-reconcile-bar">
+                <span className="pr-reconcile-period">当前账期：{reconcileInfo.periodLabel}</span>
+                <span className="pr-reconcile-hint" title={reconcileInfo.hint}>{reconcileInfo.shortHint}</span>
+              </div>
+
               <div className="pr-metrics">
                 <div className="pr-metric-card">
                   <div className="pr-metric-label">采购单数</div>
@@ -1072,6 +1120,10 @@ export default function ReportPage({ onNavigate }: { onNavigate: (title: string)
                 <div className="pr-metric-card">
                   <div className="pr-metric-label">采购运费（RMB）</div>
                   <div className="pr-metric-value">{amountText(metrics.fee, false)}</div>
+                </div>
+                <div className="pr-metric-card">
+                  <div className="pr-metric-label">运费调整（RMB）</div>
+                  <div className="pr-metric-value">{amountText(metrics.adjust, false)}</div>
                 </div>
                 <div className="pr-metric-card pr-metric-card--total">
                   <div className="pr-metric-label">采购总额（RMB）</div>
