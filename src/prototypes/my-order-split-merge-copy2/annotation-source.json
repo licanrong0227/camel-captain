@@ -383,7 +383,7 @@
                   {
                     "type": "route",
                     "id": "route-my-order-daifa-purchase",
-                    "title": "代发采购",
+                    "title": "发起采购",
                     "route": "my-order-split-merge:daifa-purchase"
                   },
                   {

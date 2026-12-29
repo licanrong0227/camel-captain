@@ -996,6 +996,11 @@ input {
   box-shadow: 0 4px 16px rgba(29, 33, 41, 0.12);
 }
 
+.mo-select-menu--top {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+
 .mo-select-menu--portal {
   position: fixed;
   z-index: 1300;
@@ -1761,8 +1766,14 @@ input {
 }
 
 .prod-purchase--none {
+  padding-right: 6px;
   background: #f2f3f5;
   color: #86909c;
+  cursor: pointer;
+}
+
+.prod-purchase--none:hover {
+  background: #e9ebef;
 }
 
 .prod-purchase--partial {
@@ -2140,8 +2151,23 @@ input {
 }
 
 .batch-actions {
+  position: relative;
   flex: 1;
   min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.batch-measurer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -2178,6 +2204,17 @@ input {
 
 .batch-btn:disabled {
   cursor: not-allowed;
+}
+
+.batch-btn--danger:not(:disabled) {
+  border-color: #ffd6d6;
+  background: #fff5f5;
+  color: #f53f3f;
+}
+
+.batch-btn--danger:not(:disabled):hover {
+  border-color: #ffb3b3;
+  background: #ffeded;
 }
 
 .batch-btn--more {
@@ -2232,6 +2269,42 @@ input {
 .batch-popover-item--danger:hover {
   color: #f53f3f;
   background: #fff1ef;
+}
+
+.batch-mark-group {
+  padding: 4px 12px 8px;
+}
+
+.batch-mark-group-title {
+  margin-bottom: 6px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--mo-text-3);
+}
+
+.batch-mark-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.batch-mark-tag {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--mo-border);
+  border-radius: 13px;
+  background: #fff;
+  color: var(--mo-text-2);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.batch-mark-tag:hover {
+  border-color: #ffb98a;
+  background: #fff7f0;
+  color: var(--mo-primary);
 }
 
 .batch-popover-divider {
@@ -2326,15 +2399,6 @@ input {
 }
 
 @media (max-width: 1400px) {
-  .batch-actions {
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .batch-actions::-webkit-scrollbar {
-    display: none;
-  }
-
   .pager-jump {
     display: none;
   }
@@ -3989,6 +4053,14 @@ input {
 .purchase-time {
   white-space: nowrap;
   font-size: 12px;
+}
+
+.purchase-sku {
+  margin-top: 2px;
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--mo-text-3);
+  white-space: nowrap;
 }
 
 .purchase-table tr.is-excluded td,
@@ -6519,4 +6591,15 @@ input {
   font-weight: 600;
   color: var(--mo-primary);
   font-variant-numeric: tabular-nums;
+}
+
+/* 订单配置项公共弹窗宿主层 */
+.mo-order-config-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 6000;
+}
+
+.mo-order-config-layer .ocd-page {
+  background: transparent;
 }

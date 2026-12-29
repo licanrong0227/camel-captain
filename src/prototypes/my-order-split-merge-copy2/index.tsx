@@ -1,7 +1,7 @@
 /**
  * @name 我的订单 · 拆单合单
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnnotationViewer, useProtoDevState, type AnnotationDirectoryRouteNode, type AnnotationSourceDocument } from '@axhub/annotation';
 import annotationSourceDocument from './annotation-source.json';
 import {
@@ -9,7 +9,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
-  Flag,
   HelpCircle,
   Loader2,
   MoreHorizontal,
@@ -22,6 +21,9 @@ import {
   Search,
   Send,
   Settings,
+  ShoppingCart,
+  MapPin,
+  Trash2,
   Truck,
   Upload,
   UserPen,
@@ -29,12 +31,12 @@ import {
 } from 'lucide-react';
 import './style.css';
 import { TopBar } from './components/TopBar';
-import { OrderTable, MARK_TAGS } from './components/OrderTable';
+import { OrderTable } from './components/OrderTable';
 import { SelectBox } from './components/SelectBox';
 import { SplitDialog, type SplitInitialScenario } from './components/SplitDialog';
 import { MergeDialog, type MergeInitialScenario, type MergeTrackChoice } from './components/MergeDialog';
 import { SplitOriginDialog, PackageDialog, UnmergeDialog, RowPromptDialog, RouteAuditDialog, ApplyWaybillDialog, type UnmergePackageInfo, ChannelDialog, ZipDialog, PurchaseInfoDialog, ImportSourceDialog } from './components/Dialogs';
-import { DaifaPurchaseDialog } from './components/DaifaPurchaseDialog';
+import { OrderPurchaseDialog, type OrderPurchaseItem } from './components/OrderPurchaseDialog';
 import UnifiedExportDialog from '../common/UnifiedExportDialog';
 import { EXPORT_PAGE_KEYS, type ExportSourcePage } from '../common/unified-export-data';
 import ExportCreatedDialog from '../common/ExportCreatedDialog';
@@ -57,6 +59,8 @@ import { ToastHost, ConfirmDialog, Copyable, type ToastState, type ToastType } f
 import {
   TABS,
   createInitialOrders,
+  createPurchaseRecord,
+  ORDER_PURCHASE_METHOD_LABELS,
   findOrderProduct,
   appendProductPurchase,
   buildBlocks,
@@ -82,6 +86,8 @@ import {
   type OrderRowRef,
   type Product,
   type PurchaseRecord,
+  type OrderPurchaseMethod,
+  type OrderPurchaseSelection,
   type TabKey,
 } from './data/orders';
 
@@ -93,6 +99,23 @@ interface ConfirmState {
 }
 
 type SortMode = 'default' | 'payDesc' | 'payAsc' | 'amountDesc';
+
+const BATCH_ACTION_KEYS = [
+  'merge',
+  'unmerge',
+  'purchase',
+  'outbound',
+  'declare',
+  'buyer',
+  'channel',
+  'submit',
+  'print',
+  'zip',
+  'sync',
+  'delete',
+] as const;
+
+type BatchActionKey = (typeof BATCH_ACTION_KEYS)[number];
 
 const SORT_OPTIONS: { key: SortMode; label: string }[] = [
   { key: 'default', label: '默认排序' },
@@ -284,6 +307,7 @@ export default function MyOrderSplitMergePage() {
   const protoState = useProtoDevState<Record<string, unknown>>();
   const exportSourcePage = resolveExportSourcePage(protoState.export_source_page);
   const [exportOpen, setExportOpen] = useState(false);
+  const [exportManualTemplate, setExportManualTemplate] = useState<string | null>(null);
   const [exportCreatedOpen, setExportCreatedOpen] = useState(false);
   const [dialogRequest, setDialogRequest] = useState<{ dialog: string; token: number } | null>(null);
   const dialogTokenRef = useRef(0);
@@ -296,7 +320,6 @@ export default function MyOrderSplitMergePage() {
   const [jumpText, setJumpText] = useState('');
 
   const [moreOpen, setMoreOpen] = useState(false);
-  const [batchMarkOpen, setBatchMarkOpen] = useState(false);
 
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimer = useRef<number | null>(null);
@@ -338,11 +361,12 @@ export default function MyOrderSplitMergePage() {
   const purchaseProduct = purchaseTarget
     ? findOrderProduct(orders, purchaseTarget.orderId, purchaseTarget.productIndex)
     : null;
-  const [daifaOrderId, setDaifaOrderId] = useState<number | null>(null);
-  const daifaOrder = useMemo(
-    () => (daifaOrderId != null ? findOrderEverywhere(orders, daifaOrderId) : null),
-    [daifaOrderId, orders],
-  );
+  const [purchaseDialog, setPurchaseDialog] = useState<{ items: OrderPurchaseItem[] } | null>(null);
+  const batchActionsRef = useRef<HTMLDivElement>(null);
+  const [batchLayout, setBatchLayout] = useState<{ visible: BatchActionKey[]; overflow: BatchActionKey[] }>(() => ({
+    visible: [...BATCH_ACTION_KEYS],
+    overflow: [],
+  }));
   const syncTimer = useRef<number | null>(null);
 
   const notify = useCallback((type: ToastType, text: string) => {
@@ -372,7 +396,6 @@ export default function MyOrderSplitMergePage() {
       const target = event.target as Element;
       if (!target.closest('.filter-sort-wrap')) setSortOpen(false);
       if (!target.closest('.batch-more-wrap')) setMoreOpen(false);
-      if (!target.closest('.batch-mark-wrap')) setBatchMarkOpen(false);
     };
     document.addEventListener('mousedown', onDown);
     return () => document.removeEventListener('mousedown', onDown);
@@ -772,9 +795,24 @@ export default function MyOrderSplitMergePage() {
     setOrders((prev) => patchOrderTree(prev, orderId, updater));
   }, []);
 
+  const openPurchaseForOrder = (order: Order) => {
+    const items: OrderPurchaseItem[] = order.products.map((product, productIndex) => ({
+      order,
+      product,
+      productIndex,
+    }));
+    if (!items.some((item) => summarizePurchase(item.product).remaining > 0)) {
+      notify('warning', '当前订单商品均已采购完成，无需发起采购');
+      return;
+    }
+    setPurchaseDialog({ items });
+  };
+
   const handleOpenPurchaseFromDetail = (orderId: number) => {
     setDetailRow(null);
-    setDaifaOrderId(orderId);
+    const order = findOrderEverywhere(orders, orderId);
+    if (!order) return;
+    openPurchaseForOrder(order);
   };
 
   const handleOpenOrigin = (row: OrderRowRef) => {
@@ -1080,19 +1118,89 @@ export default function MyOrderSplitMergePage() {
     });
   };
 
-  const handleDaifaPurchase = (row: OrderRowRef) => {
-    setDaifaOrderId(row.order.id);
+  const handleStartPurchase = (row: OrderRowRef) => {
+    openPurchaseForOrder(row.order);
   };
 
-  const handleDaifaConfirm = (
-    orderId: number,
-    items: { productIndex: number; record: PurchaseRecord }[],
-  ) => {
+  const handlePurchaseDialogSubmit = (payload: {
+    method: OrderPurchaseMethod;
+    supplier: string;
+    address?: string;
+    selections: OrderPurchaseSelection[];
+    platform?: PurchaseRecord['platform'];
+    paid?: boolean;
+  }): string | void => {
+    const { method, selections } = payload;
+    const platform: PurchaseRecord['platform'] =
+      method === 'manual' ? '线下采购' : method === 'invite' ? '邀约采购' : payload.platform || '1688';
+    const now = new Date();
+    const pad = (value: number, length = 2) => String(value).padStart(length, '0');
+    const datePart = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
+    const usedPoNos = new Set<string>();
+    const nextPoNo = () => {
+      let poNo = '';
+      do {
+        poNo = `PO${datePart}${String(Math.floor(Math.random() * 999999) + 1).padStart(6, '0')}`;
+      } while (usedPoNos.has(poNo));
+      usedPoNos.add(poNo);
+      return poNo;
+    };
+    // 一次发起采购只生成一张采购单：手工/邀约共用同一个采购单号，线上采购按每个合并分组生成一张
+    const sharedPurchaseNo = method === 'online' ? undefined : nextPoNo();
+    const onlineOrderNos = new Map<string, string>();
+    const onlinePoNos = new Map<string, string>();
+    const nextOnlineOrderNo = () => {
+      let orderNo = '';
+      do {
+        orderNo = `${datePart}${String(Math.floor(Math.random() * 900000) + 100000)}`;
+      } while (Array.from(onlineOrderNos.values()).includes(orderNo));
+      return orderNo;
+    };
+    const records = selections.map((selection) => {
+      let platformOrderNo: string | undefined;
+      let purchaseNo = sharedPurchaseNo;
+      if (method === 'online') {
+        const key = selection.purchaseKey || `${selection.orderId}-${selection.productIndex}`;
+        if (!onlineOrderNos.has(key)) onlineOrderNos.set(key, nextOnlineOrderNo());
+        platformOrderNo = onlineOrderNos.get(key);
+        if (!onlinePoNos.has(key)) onlinePoNos.set(key, nextPoNo());
+        purchaseNo = onlinePoNos.get(key);
+      }
+      const totalAmount =
+        method === 'online' && typeof selection.unitPrice === 'number' && Number.isFinite(selection.unitPrice)
+          ? selection.unitPrice * selection.qty
+          : undefined;
+      return {
+        orderId: selection.orderId,
+        productIndex: selection.productIndex,
+        record: createPurchaseRecord({
+          method,
+          platform,
+          quantity: selection.qty,
+          supplier: method === 'online' ? undefined : payload.supplier,
+          totalAmount,
+          address: payload.address,
+          platformOrderNo,
+          platformSku: selection.platformSku,
+          purchaseNo,
+        }),
+      };
+    });
     setOrders((prev) =>
-      items.reduce(
-        (next, item) => appendProductPurchase(next, orderId, item.productIndex, item.record),
+      records.reduce(
+        (next, item) => appendProductPurchase(next, item.orderId, item.productIndex, item.record),
         prev,
       ),
+    );
+    setDialogRequest(null);
+    // 手工采购一次发起只生成一张采购单，由弹窗内成功二级页承接后续导出
+    if (method === 'manual') return sharedPurchaseNo;
+    setPurchaseDialog(null);
+    notify(
+      'success',
+      method === 'online'
+        ? `已发起线上采购${payload.paid ? '并支付' : ''}，共 ${onlinePoNos.size} 笔采购单`
+        : `已发起${ORDER_PURCHASE_METHOD_LABELS[method]}，共 ${records.length} 个订单商品`,
     );
   };
 
@@ -1196,16 +1304,6 @@ export default function MyOrderSplitMergePage() {
     notify('success', `已为 ${affected.length} 个订单提交出库`);
   };
 
-  const handleToggleMark = (row: OrderRowRef, tag: string) => {
-    setOrders((prev) =>
-      updateRowOrder(prev, row, (o) => ({
-        ...o,
-        tags: o.tags.includes(tag) ? o.tags.filter((t) => t !== tag) : [...o.tags, tag],
-      })),
-    );
-    notify('success', '已更新订单标记');
-  };
-
   const handleVoid = (row: OrderRowRef) => {
     if (isOrderMergedRow(row)) {
       notify('warning', '该订单已合包，请先解除合包');
@@ -1245,10 +1343,13 @@ export default function MyOrderSplitMergePage() {
     setPurchaseTarget({ orderId, productIndex });
   };
 
-  const handlePurchase = (record: PurchaseRecord) => {
-    if (!purchaseTarget) return;
+  const handleStartPurchaseFromInfo = () => {
     const target = purchaseTarget;
-    setOrders((prev) => appendProductPurchase(prev, target.orderId, target.productIndex, record));
+    setPurchaseTarget(null);
+    if (!target) return;
+    const order = findOrderEverywhere(orders, target.orderId);
+    if (!order) return;
+    openPurchaseForOrder(order);
   };
 
   // ----- 批量动作 -----
@@ -1265,24 +1366,6 @@ export default function MyOrderSplitMergePage() {
     }
     setChannelTarget(null);
     notify('success', rows.length > 1 ? `已修改 ${rows.length} 个订单的物流渠道` : '物流渠道已修改');
-  };
-
-  const applyBatchMark = (tag: string) => {
-    const rows = selectedRows;
-    if (rows.length === 0) return;
-    const allHave = rows.every((r) => r.order.tags.includes(tag));
-    setOrders((prev) => {
-      let next = prev;
-      rows.forEach((row) => {
-        next = updateRowOrder(next, row, (o) => ({
-          ...o,
-          tags: allHave ? o.tags.filter((t) => t !== tag) : o.tags.includes(tag) ? o.tags : [...o.tags, tag],
-        }));
-      });
-      return next;
-    });
-    setBatchMarkOpen(false);
-    notify('success', `已更新 ${rows.length} 个订单的标记`);
   };
 
   const applyZip = (zip: string) => {
@@ -1347,11 +1430,157 @@ export default function MyOrderSplitMergePage() {
     );
   };
 
+  const openPurchaseForRows = (rows: OrderRowRef[]) => {
+    const expanded = expandRowsForPackage(rows);
+    const seen = new Set<string>();
+    const items: OrderPurchaseItem[] = [];
+    expanded.forEach((row) => {
+      row.order.products.forEach((product, productIndex) => {
+        const key = `${row.order.id}-${productIndex}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        items.push({ order: row.order, product, productIndex });
+      });
+    });
+    if (!items.some((item) => summarizePurchase(item.product).remaining > 0)) {
+      notify('warning', '所选订单商品均已采购完成，无需发起采购');
+      return;
+    }
+    setPurchaseDialog({ items });
+  };
+
+  const handleBatchStartPurchase = (rows: OrderRowRef[]) => {
+    if (rows.length === 0) return;
+    openPurchaseForRows(rows);
+  };
+
+  const batchActionMap: Record<
+    BatchActionKey,
+    { icon: React.ReactNode; label: string; onClick: () => void; danger?: boolean }
+  > = {
+    merge: { icon: <PackagePlus size={13} />, label: '合包', onClick: () => handleBatchMerge() },
+    unmerge: { icon: <PackageMinus size={13} />, label: '解除合包', onClick: () => handleBatchUnmerge() },
+    purchase: {
+      icon: <ShoppingCart size={13} />,
+      label: '发起采购',
+      onClick: () => handleBatchStartPurchase(selectedRows),
+    },
+    outbound: {
+      icon: <PackageCheck size={13} />,
+      label: '一键出库',
+      onClick: () => {
+        const affected = expandRowsForPackage(selectedRows).length;
+        notify('success', `已为 ${affected} 个订单提交出库`);
+      },
+    },
+    declare: { icon: <ClipboardList size={13} />, label: '处理申报信息', onClick: () => setDeclareOpen(true) },
+    buyer: {
+      icon: <UserPen size={13} />,
+      label: '修改买家信息',
+      onClick: () => notify('success', `已发起 ${selectedCount} 个订单的买家信息修改`),
+    },
+    channel: {
+      icon: <Truck size={13} />,
+      label: '修改物流渠道',
+      onClick: () => {
+        if (selectedRows.length === 0) return;
+        const expanded = expandRowsForPackage(selectedRows);
+        setChannelTarget({
+          rows: expanded,
+          current: selectedRows[0].order.logistics.provider,
+          hasMerged: expanded.some(isOrderMergedRow),
+          hasIndependent: expanded.some((r) => !isOrderMergedRow(r)),
+        });
+      },
+    },
+    submit: {
+      icon: <Send size={13} />,
+      label: '提交到平台',
+      onClick: () => {
+        const affected = expandRowsForPackage(selectedRows).length;
+        notify('success', `已提交 ${affected} 个订单到平台`);
+      },
+    },
+    print: {
+      icon: <Printer size={13} />,
+      label: '打印',
+      onClick: () => {
+        const affected = expandRowsForPackage(selectedRows).length;
+        notify('success', `已生成 ${affected} 个订单的面单打印任务`);
+      },
+    },
+    zip: { icon: <MapPin size={13} />, label: '修改买家邮编', onClick: () => setZipOpen(true) },
+    sync: {
+      icon: <RefreshCw size={13} />,
+      label: '同步订单详情',
+      onClick: () => notify('success', `已同步 ${selectedCount} 个订单的详情`),
+    },
+    delete: {
+      icon: <Trash2 size={13} />,
+      label: '删除',
+      danger: true,
+      onClick: () => handleBatchDelete(),
+    },
+  };
+
+  useLayoutEffect(() => {
+    const container = batchActionsRef.current;
+    if (!container) return undefined;
+    let alive = true;
+    const measure = () => {
+      if (!alive || !batchActionsRef.current) return;
+      const containerWidth = batchActionsRef.current.clientWidth;
+      const els = Array.from(batchActionsRef.current.querySelectorAll<HTMLElement>('[data-batch-measure]'));
+      const widthMap: Record<string, number> = {};
+      els.forEach((el) => {
+        widthMap[el.dataset.batchMeasure || ''] = el.getBoundingClientRect().width;
+      });
+      const gap = 6;
+      const moreWidth = widthMap.__more__ || 70;
+      const widths = BATCH_ACTION_KEYS.map((key) => widthMap[key] || 0);
+      const total = widths.reduce((acc, w) => acc + w, 0) + gap * Math.max(0, widths.length - 1);
+      let visible: BatchActionKey[];
+      let overflow: BatchActionKey[];
+      if (total <= containerWidth + 0.5) {
+        visible = [...BATCH_ACTION_KEYS];
+        overflow = [];
+      } else {
+        const available = containerWidth - moreWidth - gap;
+        let used = 0;
+        let count = 0;
+        for (let i = 0; i < BATCH_ACTION_KEYS.length; i += 1) {
+          const add = count === 0 ? widths[i] : widths[i] + gap;
+          if (used + add > available + 0.5) break;
+          used += add;
+          count += 1;
+        }
+        visible = BATCH_ACTION_KEYS.slice(0, count) as BatchActionKey[];
+        overflow = BATCH_ACTION_KEYS.slice(count) as BatchActionKey[];
+      }
+      setBatchLayout((prev) =>
+        prev.visible.join(',') === visible.join(',') && prev.overflow.join(',') === overflow.join(',')
+          ? prev
+          : { visible, overflow },
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+    window.addEventListener('resize', measure);
+    if (document.fonts?.ready) document.fonts.ready.then(measure).catch(() => undefined);
+    return () => {
+      alive = false;
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, []);
+
   const closeAllDialogs = () => {
     setAdvOpen(false);
     setConfigOpen(false);
     setImportSourceOpen(false);
     setExportOpen(false);
+    setExportManualTemplate(null);
     setExportCreatedOpen(false);
     setConfirmState(null);
     setApplyWaybillState(null);
@@ -1368,11 +1597,10 @@ export default function MyOrderSplitMergePage() {
     setChannelTarget(null);
     setZipOpen(false);
     setPurchaseTarget(null);
-    setDaifaOrderId(null);
+    setPurchaseDialog(null);
     setSelectedIds(new Set());
     setSortOpen(false);
     setMoreOpen(false);
-    setBatchMarkOpen(false);
   };
 
   const handleDirectoryRoute = (node: AnnotationDirectoryRouteNode) => {
@@ -1407,6 +1635,7 @@ export default function MyOrderSplitMergePage() {
       case 'export':
       case 'export-manage':
       case 'export-create-template':
+        setExportManualTemplate(null);
         setExportOpen(true);
         break;
       case 'export-created':
@@ -1679,7 +1908,7 @@ export default function MyOrderSplitMergePage() {
       case 'daifa-purchase':
       case 'daifa-edit': {
         const row = rowOf(80108) || allRows[0];
-        if (row) handleDaifaPurchase(row);
+        if (row) handleStartPurchase(row);
         break;
       }
       case 'back-order': {
@@ -1973,7 +2202,14 @@ export default function MyOrderSplitMergePage() {
             <Upload size={14} />
             <span>导入货源</span>
           </button>
-          <button type="button" className="mo-btn filter-action" onClick={() => setExportOpen(true)}>
+          <button
+            type="button"
+            className="mo-btn filter-action"
+            onClick={() => {
+              setExportManualTemplate(null);
+              setExportOpen(true);
+            }}
+          >
             <Download size={14} />
             <span>导出</span>
           </button>
@@ -2013,11 +2249,10 @@ export default function MyOrderSplitMergePage() {
             onVoid={handleVoid}
             onDelete={handleDeleteRow}
             onRouteAudit={handleRouteAudit}
-            onToggleMark={handleToggleMark}
             onViewPurchase={handleViewPurchase}
             onApplyWaybill={handleApplyWaybill}
             onSpecifyWaybill={handleSpecifyWaybill}
-            onDaifaPurchase={handleDaifaPurchase}
+            onStartPurchase={handleStartPurchase}
             onMarkCompleted={handleMarkCompleted}
             onSubmitToPlatform={handleSubmitToPlatform}
             onApplyMoney={handleApplyMoney}
@@ -2034,175 +2269,70 @@ export default function MyOrderSplitMergePage() {
 
         <div className="mo-batch-bar">
           <div className={`batch-count${selectedCount > 0 ? ' is-active' : ''}`}>已选 {selectedCount} 项</div>
-          <div className="batch-actions">
-            <button
-              type="button"
-              className="batch-btn"
-              disabled={batchDisabled}
-              onClick={() => handleBatchMerge()}
-            >
-              <PackagePlus size={13} />
-              <span>合包</span>
-            </button>
-            <button
-              type="button"
-              className="batch-btn"
-              disabled={batchDisabled}
-              onClick={() => handleBatchUnmerge()}
-            >
-              <PackageMinus size={13} />
-              <span>解除合包</span>
-            </button>
-            <button
-              type="button"
-              className="batch-btn"
-              disabled={batchDisabled}
-              onClick={() => {
-                const affected = expandRowsForPackage(selectedRows).length;
-                notify('success', `已为 ${affected} 个订单提交出库`);
-              }}
-            >
-              <PackageCheck size={13} />
-              <span>一键出库</span>
-            </button>
-            <button
-              type="button"
-              className="batch-btn"
-              disabled={batchDisabled}
-              onClick={() => setDeclareOpen(true)}
-            >
-              <ClipboardList size={13} />
-              <span>处理申报信息</span>
-            </button>
-            <button
-              type="button"
-              className="batch-btn"
-              disabled={batchDisabled}
-              onClick={() => notify('success', `已发起 ${selectedCount} 个订单的买家信息修改`)}
-            >
-              <UserPen size={13} />
-              <span>修改买家信息</span>
-            </button>
-            <button
-              type="button"
-              className="batch-btn"
-              disabled={batchDisabled}
-              onClick={() => {
-                if (selectedRows.length === 0) return;
-                const expanded = expandRowsForPackage(selectedRows);
-                setChannelTarget({
-                  rows: expanded,
-                  current: selectedRows[0].order.logistics.provider,
-                  hasMerged: expanded.some(isOrderMergedRow),
-                  hasIndependent: expanded.some((r) => !isOrderMergedRow(r)),
-                });
-              }}
-            >
-              <Truck size={13} />
-              <span>修改物流渠道</span>
-            </button>
-            <button
-              type="button"
-              className="batch-btn"
-              disabled={batchDisabled}
-              onClick={() => {
-                const affected = expandRowsForPackage(selectedRows).length;
-                notify('success', `已提交 ${affected} 个订单到平台`);
-              }}
-            >
-              <Send size={13} />
-              <span>提交到平台</span>
-            </button>
-            <div className="batch-mark-wrap">
-              <button
-                type="button"
-                className="batch-btn"
-                disabled={batchDisabled}
-                onClick={() => setBatchMarkOpen((v) => !v)}
-              >
-                <Flag size={13} />
-                <span>批量标记</span>
-              </button>
-              {batchMarkOpen && !batchDisabled ? (
-                <div className="batch-popover batch-mark-popover">
-                  {MARK_TAGS.map((tag) => (
-                    <button
-                      type="button"
-                      key={tag}
-                      className="batch-popover-item"
-                      onClick={() => applyBatchMark(tag)}
-                    >
-                      {tag}
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-            <button
-              type="button"
-              className="batch-btn"
-              disabled={batchDisabled}
-              onClick={() => {
-                const affected = expandRowsForPackage(selectedRows).length;
-                notify('success', `已生成 ${affected} 个订单的面单打印任务`);
-              }}
-            >
-              <Printer size={13} />
-              <span>打印</span>
-            </button>
-            <div className="batch-more-wrap">
-              <button
-                type="button"
-                className="batch-btn batch-btn--more"
-                disabled={batchDisabled}
-                onClick={() => setMoreOpen((v) => !v)}
-              >
+          <div className="batch-actions" ref={batchActionsRef}>
+            <div className="batch-measurer" aria-hidden="true">
+              {BATCH_ACTION_KEYS.map((key) => {
+                const def = batchActionMap[key];
+                return (
+                  <button key={key} type="button" className="batch-btn" data-batch-measure={key}>
+                    {def.icon}
+                    <span>{def.label}</span>
+                  </button>
+                );
+              })}
+              <button type="button" className="batch-btn batch-btn--more" data-batch-measure="__more__">
                 <span>更多</span>
                 <MoreHorizontal size={14} />
               </button>
-              {moreOpen && !batchDisabled ? (
-                <div className="batch-popover batch-more-popover">
-                  <button
-                    type="button"
-                    className="batch-popover-item"
-                    onClick={() => {
-                      setMoreOpen(false);
-                      setZipOpen(true);
-                    }}
-                  >
-                    修改买家邮编
-                  </button>
-                  <button
-                    type="button"
-                    className="batch-popover-item"
-                    onClick={() => {
-                      setMoreOpen(false);
-                      notify('success', `已同步 ${selectedCount} 个订单的详情`);
-                    }}
-                  >
-                    同步订单详情
-                  </button>
-                  <button
-                    type="button"
-                    className="batch-popover-item"
-                    onClick={() => {
-                      setMoreOpen(false);
-                      notify('success', `已向 ${selectedCount} 个订单发起邀约采购`);
-                    }}
-                  >
-                    邀约采购
-                  </button>
-                  <div className="batch-popover-divider" />
-                  <button
-                    type="button"
-                    className="batch-popover-item batch-popover-item--danger"
-                    onClick={() => handleBatchDelete()}
-                  >
-                    删除
-                  </button>
-                </div>
-              ) : null}
             </div>
+            {batchLayout.visible.map((key) => {
+              const def = batchActionMap[key];
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  className={`batch-btn${def.danger ? ' batch-btn--danger' : ''}`}
+                  disabled={batchDisabled}
+                  onClick={def.onClick}
+                >
+                  {def.icon}
+                  <span>{def.label}</span>
+                </button>
+              );
+            })}
+            {batchLayout.overflow.length > 0 ? (
+              <div className="batch-more-wrap">
+                <button
+                  type="button"
+                  className="batch-btn batch-btn--more"
+                  disabled={batchDisabled}
+                  onClick={() => setMoreOpen((v) => !v)}
+                >
+                  <span>更多</span>
+                  <MoreHorizontal size={14} />
+                </button>
+                {moreOpen && !batchDisabled ? (
+                  <div className="batch-popover batch-more-popover">
+                    {batchLayout.overflow.map((key) => {
+                      const def = batchActionMap[key];
+                      return (
+                        <button
+                          type="button"
+                          key={key}
+                          className={`batch-popover-item${def.danger ? ' batch-popover-item--danger' : ''}`}
+                          onClick={() => {
+                            setMoreOpen(false);
+                            def.onClick();
+                          }}
+                        >
+                          {def.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
           </div>
 
           <div className="batch-pager">
@@ -2213,6 +2343,7 @@ export default function MyOrderSplitMergePage() {
               onChange={(value) => setPageSize(parseInt(value, 10) || 10)}
               width={88}
               size="small"
+              placement="top"
             />
             <div className="pager-btns">
               <button
@@ -2427,15 +2558,25 @@ export default function MyOrderSplitMergePage() {
       <PurchaseInfoDialog
         product={purchaseProduct}
         onClose={() => setPurchaseTarget(null)}
-        onPurchase={handlePurchase}
-        notify={notify}
+        onStartPurchase={handleStartPurchaseFromInfo}
       />
-      <DaifaPurchaseDialog
-        order={daifaOrder}
-        onClose={() => setDaifaOrderId(null)}
-        onConfirm={handleDaifaConfirm}
-        notify={notify}
-      />
+      {purchaseDialog ? (
+        <OrderPurchaseDialog
+          items={purchaseDialog.items}
+          onClose={() => {
+            setPurchaseDialog(null);
+            setDialogRequest(null);
+          }}
+          onSubmit={handlePurchaseDialogSubmit}
+          onExportManual={() => {
+            setPurchaseDialog(null);
+            setDialogRequest(null);
+            setExportManualTemplate('手工采购单导入模板');
+            setExportOpen(true);
+          }}
+          notify={notify}
+        />
+      ) : null}
       {declareOpen ? (
         <BatchDeclareDialog
           onClose={() => {
@@ -2462,15 +2603,17 @@ export default function MyOrderSplitMergePage() {
         />
       ) : null}
       {configOpen ? (
-        <OrderConfigDialog
-          value={orderConfig}
-          onClose={() => setConfigOpen(false)}
-          onSave={(next) => {
-            setOrderConfig(next);
-            setConfigOpen(false);
-            notify('success', '配置已保存');
-          }}
-        />
+        <div className="mo-order-config-layer">
+          <OrderConfigDialog
+            value={orderConfig}
+            onClose={() => setConfigOpen(false)}
+            onSave={(next) => {
+              setOrderConfig(next);
+              setConfigOpen(false);
+              notify('success', '配置已保存');
+            }}
+          />
+        </div>
       ) : null}
       <ImportSourceDialog
         open={importSourceOpen}
@@ -2480,16 +2623,19 @@ export default function MyOrderSplitMergePage() {
       />
       <UnifiedExportDialog
         open={exportOpen}
-        sourcePage={exportSourcePage}
+        sourcePage={exportManualTemplate ? 'procurement-logistics' : exportSourcePage}
         annotationId="export-dialog-mapped"
         initialDialog={exportInitialDialog}
+        initialTemplate={exportManualTemplate ?? undefined}
         dialogToken={dialogRequest?.token}
         onClose={() => {
           setExportOpen(false);
+          setExportManualTemplate(null);
           setDialogRequest(null);
         }}
         onExported={() => {
           setExportOpen(false);
+          setExportManualTemplate(null);
           setDialogRequest(null);
           setExportCreatedOpen(true);
         }}

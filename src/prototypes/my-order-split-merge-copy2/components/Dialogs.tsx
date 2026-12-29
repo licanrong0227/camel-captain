@@ -1,11 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Link2, MapPin, PackageOpen, Search, Truck, X } from 'lucide-react';
-import type { Order, OrderRowRef, Product, PurchaseRecord } from '../data/orders';
+import type { Order, OrderRowRef, Product } from '../data/orders';
 import {
   cny,
   money,
   DEFAULT_PROVIDER,
-  createPurchaseRecord,
   getPackageMembers,
   isCountedPurchase,
   sumQty,
@@ -13,7 +12,6 @@ import {
 } from '../data/orders';
 import { Copyable } from './ui';
 import { WarningFilled } from './icons';
-import { SelectBox } from './SelectBox';
 
 export const CHANNEL_OPTIONS = [
   DEFAULT_PROVIDER,
@@ -1105,559 +1103,149 @@ const PURCHASE_TAG_CLASS: Record<string, string> = {
   已作废: 'gray',
 };
 
-const PURCHASE_PLATFORMS: PurchaseRecord['platform'][] = ['1688', '线下采购', '其他平台'];
-const PURCHASE_SUPPLIERS = ['测试供应商', '李灿荣供应商', '义乌市晨光服饰有限公司'];
-const PURCHASE_SOURCES = [
-  'https://detail.1688.com/offer/789012345678.html',
-  'https://detail.1688.com/offer/679012345678.html',
-];
-const PURCHASE_ACCOUNTS = ['骆驼队长1688采购账号', '测试采购账号'];
-const OFFLINE_ADDRESS_LABELS = [
-  '浙江省 / 金华市 / 义乌市 / 稠城街道商贸大道 88 号 / 李灿荣 / 138****5678 / 322000',
-  '广东省 / 广州市 / 白云区 / 机场路 1688 号 / 测试收件人 / 139****1234 / 510000',
-];
-const SOURCE_UNIT_PRICE = 12.5;
-
 export function PurchaseInfoDialog({
   product,
   onClose,
-  onPurchase,
-  notify,
+  onStartPurchase,
 }: {
   product: Product | null;
   onClose: () => void;
-  onPurchase: (record: PurchaseRecord) => void;
-  notify: (type: 'warning' | 'error' | 'success', text: string) => void;
+  onStartPurchase?: () => void;
 }) {
-  const [mode, setMode] = useState<'info' | 'create'>('info');
-  const [platform, setPlatform] = useState<PurchaseRecord['platform']>('1688');
-  const [platformOrderNo, setPlatformOrderNo] = useState('');
-  const [purchaseQty, setPurchaseQty] = useState('');
-  const [supplierName, setSupplierName] = useState('');
-  const [receiptAddress, setReceiptAddress] = useState('');
-  const [purchaseLink, setPurchaseLink] = useState('');
-  const [compareOpen, setCompareOpen] = useState(false);
-  const [compareSkuQty, setCompareSkuQty] = useState(0);
-  const [compareAccount, setCompareAccount] = useState('');
-  const [compareAddress, setCompareAddress] = useState('');
-  const [compareQuoteMode, setCompareQuoteMode] = useState<'fenxiao' | 'general'>('general');
-  const [compareAutoPay, setCompareAutoPay] = useState(true);
-
-  const productId = product?.id;
-  useEffect(() => {
-    setMode('info');
-    setCompareOpen(false);
-  }, [productId]);
-
   if (!product) return null;
   const summary = summarizePurchase(product);
   const { state, ordered, purchased, remaining, records } = summary;
   const pillTone = state === '部分采购' ? 'partial' : state === '已采购' ? 'done' : 'none';
-  const offline = platform === '线下采购';
-  const specText = product.attrs.map((attr) => `${attr.label}: ${attr.value}`).join(' ') || '-';
-
-  const startCreate = () => {
-    setPlatform('1688');
-    setPlatformOrderNo('');
-    setPurchaseQty(String(Math.max(1, remaining)));
-    setSupplierName('');
-    setReceiptAddress('');
-    setPurchaseLink(PURCHASE_SOURCES[0]);
-    setCompareOpen(false);
-    setMode('create');
-  };
-
-  const changePlatform = (next: string) => {
-    setPlatform(next as PurchaseRecord['platform']);
-    if (next === '线下采购' && !receiptAddress) {
-      setReceiptAddress(OFFLINE_ADDRESS_LABELS[0]);
-    }
-  };
-
-  const openCompare = () => {
-    if (!purchaseLink) {
-      notify('warning', '请选择采购链接');
-      return;
-    }
-    const wanted = Math.floor(Number(purchaseQty) || 0) || Math.max(1, remaining);
-    setCompareSkuQty(Math.min(Math.max(0, wanted), Math.max(0, product.stock)));
-    setCompareAccount(PURCHASE_ACCOUNTS[0]);
-    setCompareAddress(OFFLINE_ADDRESS_LABELS[0]);
-    setCompareQuoteMode('general');
-    setCompareAutoPay(true);
-    setCompareOpen(true);
-  };
-
-  const submitCompare = () => {
-    if (compareSkuQty <= 0) {
-      notify('warning', '请填写采购数量');
-      return;
-    }
-    if (!compareAccount) {
-      notify('warning', '请选择采购账号');
-      return;
-    }
-    if (!compareAddress) {
-      notify('warning', '请选择收货地址');
-      return;
-    }
-    notify('success', '下单请求已提交');
-    setPlatformOrderNo(String(Date.now()));
-    setPurchaseQty(String(compareSkuQty));
-    setCompareOpen(false);
-  };
-
-  const submitCreate = () => {
-    const orderNo = offline ? '' : platformOrderNo.trim();
-    if (!offline && !orderNo) {
-      notify('warning', '请填写采购平台订单号，或选择线下采购');
-      return;
-    }
-    const qtyNum = Math.floor(Number(purchaseQty) || 0);
-    if (qtyNum < 1) {
-      notify('warning', '请填写采购数量（正整数）');
-      return;
-    }
-    if (offline) {
-      if (!supplierName) {
-        notify('warning', '请选择线下采购商品的供应商');
-        return;
-      }
-      if (!receiptAddress) {
-        notify('warning', '请选择线下采购商品的收货地址');
-        return;
-      }
-    }
-    onPurchase(
-      createPurchaseRecord({
-        platform,
-        quantity: qtyNum,
-        supplier: offline ? supplierName : undefined,
-        platformOrderNo: offline ? undefined : orderNo,
-      }),
-    );
-    notify('success', '操作成功');
-    setMode('info');
-  };
-
-  const creating = mode === 'create';
 
   return (
-    <>
-      <div className="mo-overlay" onMouseDown={onClose}>
-        <div
-          className="mo-dialog mo-purchase-dialog"
-          role="dialog"
-          aria-modal="true"
-          aria-label={creating ? '发起采购' : '采购信息'}
-          onMouseDown={(event) => event.stopPropagation()}
-        >
-          <div className="mo-dialog-head">
-            <span className="mo-dialog-title">{creating ? '发起采购' : '采购信息'}</span>
-            <button type="button" className="mo-dialog-close" aria-label="关闭" onClick={onClose}>
-              <X size={18} />
-            </button>
-          </div>
-          <div className="mo-dialog-body">
-            <div className="purchase-product">
-              <img src={product.img} alt="" />
-              <div className="purchase-product-info">
-                <div className="purchase-product-title">{product.itemName}</div>
-                <div className="prod-spec">
-                  {product.attrs.map((attr) => (
-                    <span className="prod-attr" key={attr.label}>
-                      <em>{attr.label}：</em>
-                      {attr.value}
-                    </span>
-                  ))}
-                  <span className="prod-sep">|</span>
-                  <span>SkuCode: {product.skuCode}</span>
-                  <span className="prod-sep">|</span>
-                  <span>线上产品编号：{product.itemCode}</span>
-                </div>
+    <div className="mo-overlay" onMouseDown={onClose}>
+      <div
+        className="mo-dialog mo-purchase-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label="采购信息"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <div className="mo-dialog-head">
+          <span className="mo-dialog-title">采购信息</span>
+          <button type="button" className="mo-dialog-close" aria-label="关闭" onClick={onClose}>
+            <X size={18} />
+          </button>
+        </div>
+        <div className="mo-dialog-body">
+          <div className="purchase-product">
+            <img src={product.img} alt="" />
+            <div className="purchase-product-info">
+              <div className="purchase-product-title">{product.itemName}</div>
+              <div className="prod-spec">
+                {product.attrs.map((attr) => (
+                  <span className="prod-attr" key={attr.label}>
+                    <em>{attr.label}：</em>
+                    {attr.value}
+                  </span>
+                ))}
+                <span className="prod-sep">|</span>
+                <span>SkuCode: {product.skuCode}</span>
+                <span className="prod-sep">|</span>
+                <span>线上产品编号：{product.itemCode}</span>
               </div>
-              <span className={`prod-purchase prod-purchase--${pillTone}`}>{state}</span>
             </div>
+            <span className={`prod-purchase prod-purchase--${pillTone}`}>{state}</span>
+          </div>
 
-            {creating ? (
-              <div className="purchase-form">
-                {offline ? (
-                  <div className="purchase-form-row">
-                    <label className="purchase-form-label">供应商名称</label>
-                    <div className="purchase-form-control">
-                      <SelectBox
-                        width={300}
-                        value={supplierName}
-                        options={PURCHASE_SUPPLIERS}
-                        placeholder="请选择供应商"
-                        allowClear
-                        onChange={setSupplierName}
-                      />
-                    </div>
-                  </div>
-                ) : null}
-                <div className="purchase-form-row">
-                  <label className="purchase-form-label">采购链接</label>
-                  <div className="purchase-form-control">
-                    {offline ? (
-                      <input className="mo-input" value="线下采购无需链接" disabled readOnly />
-                    ) : (
-                      <>
-                        <SelectBox
-                          width={300}
-                          value={purchaseLink}
-                          options={PURCHASE_SOURCES}
-                          placeholder="请选择采购链接"
-                          onChange={setPurchaseLink}
-                        />
-                        <button
-                          type="button"
-                          className="mo-btn mo-btn--primary purchase-link-btn"
-                          aria-label="打开采购链接"
-                          disabled={!purchaseLink}
-                          onClick={() => window.open(purchaseLink, '_blank', 'noopener,noreferrer')}
-                        >
-                          <Link2 size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          className="mo-btn mo-btn--primary"
-                          disabled={!purchaseLink}
-                          onClick={openCompare}
-                        >
-                          采购
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </div>
-                <div className="purchase-form-row">
-                  <label className="purchase-form-label">采购平台订单号</label>
-                  <div className="purchase-form-control">
-                    <SelectBox
-                      width={120}
-                      value={platform}
-                      options={PURCHASE_PLATFORMS}
-                      onChange={changePlatform}
-                    />
-                    {offline ? (
-                      <input className="mo-input" placeholder="自动生成采购单号" value="" disabled readOnly />
-                    ) : (
-                      <input
-                        className="mo-input"
-                        value={platformOrderNo}
-                        placeholder="请输入采购平台订单号"
-                        onChange={(event) => setPlatformOrderNo(event.target.value)}
-                      />
-                    )}
-                    <span className="restock-qty-tip">
-                      补采数量：
-                      <input
-                        className="mo-input restock-qty-input"
-                        type="number"
-                        min={1}
-                        step={1}
-                        disabled={!offline}
-                        value={purchaseQty}
-                        onChange={(event) => setPurchaseQty(event.target.value)}
-                      />
-                    </span>
-                  </div>
-                </div>
-                {offline ? (
-                  <div className="purchase-form-row">
-                    <label className="purchase-form-label">收货地址</label>
-                    <div className="purchase-form-control">
-                      <SelectBox
-                        width={420}
-                        value={receiptAddress}
-                        options={OFFLINE_ADDRESS_LABELS}
-                        placeholder="请选择收货地址"
-                        allowClear
-                        onChange={setReceiptAddress}
-                      />
-                    </div>
-                  </div>
-                ) : null}
-              </div>
+          <div className="purchase-stats">
+            <div className="purchase-stat">
+              <span className="purchase-stat-label">订单数量</span>
+              <strong className="purchase-stat-value">{ordered}</strong>
+            </div>
+            <div className="purchase-stat purchase-stat--done">
+              <span className="purchase-stat-label">已采购数量</span>
+              <strong className="purchase-stat-value">{purchased}</strong>
+            </div>
+            <div className="purchase-stat purchase-stat--remain">
+              <span className="purchase-stat-label">未采购数量</span>
+              <strong className="purchase-stat-value">{remaining}</strong>
+            </div>
+            <div className="purchase-stat purchase-stat--stock">
+              <span className="purchase-stat-label">库存数量</span>
+              <strong className="purchase-stat-value">{product.stock}</strong>
+            </div>
+          </div>
+
+          <div className="detail-section purchase-section">
+            <div className="detail-section-title purchase-section-head">
+              <span>采购单（{records.length}）</span>
+            </div>
+            {records.length === 0 ? (
+              <div className="purchase-empty">暂无采购单</div>
             ) : (
-              <>
-                <div className="purchase-stats">
-                  <div className="purchase-stat">
-                    <span className="purchase-stat-label">订单数量</span>
-                    <strong className="purchase-stat-value">{ordered}</strong>
-                  </div>
-                  <div className="purchase-stat purchase-stat--done">
-                    <span className="purchase-stat-label">已采购数量</span>
-                    <strong className="purchase-stat-value">{purchased}</strong>
-                  </div>
-                  <div className="purchase-stat purchase-stat--remain">
-                    <span className="purchase-stat-label">未采购数量</span>
-                    <strong className="purchase-stat-value">{remaining}</strong>
-                  </div>
-                  <div className="purchase-stat purchase-stat--stock">
-                    <span className="purchase-stat-label">库存数量</span>
-                    <strong className="purchase-stat-value">{product.stock}</strong>
-                  </div>
-                </div>
-
-                <div className="detail-section purchase-section">
-                  <div className="detail-section-title purchase-section-head">
-                    <span>采购单（{records.length}）</span>
-                  </div>
-                  {records.length === 0 ? (
-                    <div className="purchase-empty">暂无采购单</div>
-                  ) : (
-                    <table className="purchase-table">
-                      <thead>
-                        <tr>
-                          <th>采购单号</th>
-                          <th>采购渠道</th>
-                          <th>供应商</th>
-                          <th className="is-right">采购数量</th>
-                          <th>状态</th>
-                          <th>采购时间</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {records.map((record) => {
-                          const counted = isCountedPurchase(record);
-                          return (
-                            <tr key={record.purchaseNo} className={counted ? '' : 'is-excluded'}>
-                              <td className="purchase-no">
-                                <a
-                                  className="purchase-no-link"
-                                  href={`/prototypes/purchase-order-tracking/?searchType=platformOrderNo&searchValue=${encodeURIComponent(record.purchaseNo)}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                >
-                                  {record.purchaseNo}
-                                </a>
-                              </td>
-                              <td>{record.platform}</td>
-                              <td className="purchase-supplier">{record.supplier}</td>
-                              <td className="is-right">
-                                <span className="purchase-qty">{record.quantity}</span>
-                              </td>
-                              <td>
-                                <span className={`o-tag o-tag--${PURCHASE_TAG_CLASS[record.status] || 'gray'}`}>
-                                  {record.status}
-                                </span>
-                              </td>
-                              <td className="purchase-time">{record.createdAt}</td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  )}
-                </div>
-              </>
+              <table className="purchase-table">
+                <thead>
+                  <tr>
+                    <th>采购单号</th>
+                    <th>采购渠道</th>
+                    <th>供应商</th>
+                    <th className="is-right">采购数量</th>
+                    <th>状态</th>
+                    <th>采购时间</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {records.map((record, recordIndex) => {
+                    const counted = isCountedPurchase(record);
+                    return (
+                      <tr
+                        key={`${record.purchaseNo}-${record.platformSku || ''}-${recordIndex}`}
+                        className={counted ? '' : 'is-excluded'}
+                      >
+                        <td className="purchase-no">
+                          <a
+                            className="purchase-no-link"
+                            href={`/prototypes/purchase-order-tracking-copy2/?searchType=purchaseOrderNo&searchValue=${encodeURIComponent(record.purchaseNo)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            {record.purchaseNo}
+                          </a>
+                        </td>
+                        <td>{record.platform}</td>
+                        <td className="purchase-supplier">
+                          {record.supplier}
+                          {record.platformSku ? (
+                            <div className="purchase-sku">平台规格：{record.platformSku}</div>
+                          ) : null}
+                        </td>
+                        <td className="is-right">
+                          <span className="purchase-qty">{record.quantity}</span>
+                        </td>
+                        <td>
+                          <span className={`o-tag o-tag--${PURCHASE_TAG_CLASS[record.status] || 'gray'}`}>
+                            {record.status}
+                          </span>
+                        </td>
+                        <td className="purchase-time">{record.createdAt}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             )}
           </div>
-          <div className="mo-dialog-foot">
-            <div className="mo-dialog-actions mo-dialog-actions--right">
-              {creating ? (
-                <>
-                  <button type="button" className="mo-btn" onClick={() => setMode('info')}>
-                    取消
-                  </button>
-                  <button type="button" className="mo-btn mo-btn--primary" onClick={submitCreate}>
-                    确定
-                  </button>
-                </>
-              ) : state === '部分采购' ? (
-                <>
-                  <button type="button" className="mo-btn" onClick={onClose}>
-                    关闭
-                  </button>
-                  <button type="button" className="mo-btn mo-btn--primary" onClick={startCreate}>
-                    发起采购
-                  </button>
-                </>
-              ) : (
-                <button type="button" className="mo-btn mo-btn--primary" onClick={onClose}>
-                  关闭
-                </button>
-              )}
-            </div>
+        </div>
+        <div className="mo-dialog-foot">
+          <div className="mo-dialog-actions mo-dialog-actions--right">
+            <button type="button" className="mo-btn" onClick={onClose}>
+              关闭
+            </button>
+            {state === '部分采购' ? (
+              <button type="button" className="mo-btn mo-btn--primary" onClick={() => onStartPurchase?.()}>
+                发起采购
+              </button>
+            ) : null}
           </div>
         </div>
       </div>
-
-      {compareOpen ? (
-        <div className="mo-overlay mo-overlay--compare" onMouseDown={() => setCompareOpen(false)}>
-          <div
-            className="mo-dialog mo-compare-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-label="编辑采购信息"
-            onMouseDown={(event) => event.stopPropagation()}
-          >
-            <div className="mo-dialog-head">
-              <span className="mo-dialog-title">编辑采购信息</span>
-              <button
-                type="button"
-                className="mo-dialog-close"
-                aria-label="关闭"
-                onClick={() => setCompareOpen(false)}
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <div className="mo-dialog-body">
-              <div className="purchase-compare">
-                <div className="purchase-compare-col">
-                  <img className="purchase-compare-thumb" src={product.img} alt="" />
-                  <div className="purchase-compare-info">
-                    <div className="purchase-compare-title">{product.itemName}</div>
-                    <div className="purchase-compare-row">
-                      <span className="k">采购平台</span>
-                      <span className="v">1688</span>
-                    </div>
-                    <div className="purchase-compare-row">
-                      <span className="k">采购源 itemID</span>
-                      <span className="v">{product.itemCode}</span>
-                    </div>
-                    <div className="purchase-compare-row">
-                      <span className="k">SKUID</span>
-                      <span className="v">{product.skuCode}</span>
-                    </div>
-                    <div className="purchase-compare-row">
-                      <span className="k">规格型号</span>
-                      <span className="v">{specText}</span>
-                    </div>
-                    <div className="purchase-compare-row">
-                      <span className="k">供应商名称</span>
-                      <span className="v">义乌市晨光服饰有限公司</span>
-                    </div>
-                  </div>
-                </div>
-                <div className="purchase-compare-col">
-                  <img className="purchase-compare-thumb" src={product.img} alt="" />
-                  <div className="purchase-compare-info">
-                    <div className="purchase-compare-title">{product.itemName}</div>
-                    <div className="purchase-compare-row">
-                      <span className="k">下单数量</span>
-                      <span className="v">{remaining}件</span>
-                    </div>
-                    <div className="purchase-compare-row">
-                      <span className="k">规格型号</span>
-                      <span className="v">{specText}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div className="purchase-section-label">规格</div>
-              <div className="purchase-spec-row">
-                <span className="col-spec">{specText}</span>
-                <span className="col-price">¥{SOURCE_UNIT_PRICE.toFixed(2)}</span>
-                <span className="col-stock">{product.stock} 件</span>
-                <span className="col-qty">
-                  <input
-                    className="mo-input"
-                    type="number"
-                    min={0}
-                    max={product.stock}
-                    value={compareSkuQty}
-                    onChange={(event) => {
-                      const next = Math.max(
-                        0,
-                        Math.min(product.stock, Math.floor(Number(event.target.value) || 0)),
-                      );
-                      setCompareSkuQty(next);
-                    }}
-                  />
-                </span>
-              </div>
-              <div className="purchase-total">
-                总金额： <em>¥ {(compareSkuQty * SOURCE_UNIT_PRICE).toFixed(2)}</em>
-              </div>
-              <div className="purchase-compare-form">
-                <div className="purchase-form-row">
-                  <label className="purchase-form-label">采购账号</label>
-                  <div className="purchase-form-control">
-                    <SelectBox
-                      width={300}
-                      value={compareAccount}
-                      options={PURCHASE_ACCOUNTS}
-                      placeholder="请选择"
-                      onChange={setCompareAccount}
-                    />
-                  </div>
-                </div>
-                <div className="purchase-form-row">
-                  <label className="purchase-form-label">报价方式</label>
-                  <div className="purchase-form-control">
-                    <div className="purchase-radio-row">
-                      <button
-                        type="button"
-                        className={`channel-option${compareQuoteMode === 'fenxiao' ? ' is-checked' : ''}`}
-                        onClick={() => setCompareQuoteMode('fenxiao')}
-                      >
-                        <span className="merge-radio-dot" />
-                        <span>分销价</span>
-                      </button>
-                      <button
-                        type="button"
-                        className={`channel-option${compareQuoteMode === 'general' ? ' is-checked' : ''}`}
-                        onClick={() => setCompareQuoteMode('general')}
-                      >
-                        <span className="merge-radio-dot" />
-                        <span>批发价</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-                <div className="purchase-form-row">
-                  <label className="purchase-form-label">收货地址</label>
-                  <div className="purchase-form-control">
-                    <SelectBox
-                      width={360}
-                      value={compareAddress}
-                      options={OFFLINE_ADDRESS_LABELS}
-                      placeholder="请选择收货地址"
-                      onChange={setCompareAddress}
-                    />
-                    <button
-                      type="button"
-                      className="mo-btn mo-btn--primary"
-                      disabled={!compareAccount}
-                      onClick={() => notify('success', '同步收货地址成功')}
-                    >
-                      同步采购平台收货地址
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div className="mo-dialog-foot purchase-compare-foot">
-              <span className="purchase-auto-pay">
-                自动付款
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={compareAutoPay}
-                  aria-label="自动付款"
-                  className={`purchase-switch${compareAutoPay ? ' is-on' : ''}`}
-                  onClick={() => setCompareAutoPay(!compareAutoPay)}
-                >
-                  <span className="purchase-switch-dot" />
-                </button>
-              </span>
-              <div className="mo-dialog-actions mo-dialog-actions--right">
-                <button type="button" className="mo-btn" onClick={() => setCompareOpen(false)}>
-                  取消
-                </button>
-                <button type="button" className="mo-btn mo-btn--primary" onClick={submitCompare}>
-                  下单
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      ) : null}
-    </>
+    </div>
   );
 }
 

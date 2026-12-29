@@ -345,6 +345,7 @@ const PURCHASE_STATUS_TONE: Record<string, string> = {
 interface PurchaseCostRow {
   key: string;
   purchaseNo: string;
+  channelOrderNo?: string;
   virtual: boolean;
   img?: string;
   productName: string;
@@ -370,6 +371,7 @@ function PurchaseCostDialog({ order, onClose }: { order: Order; onClose: () => v
       rows.push({
         key: `${product.id}-${record.purchaseNo}-${recordIndex}`,
         purchaseNo: record.purchaseNo,
+        channelOrderNo: record.platformOrderNo,
         virtual: false,
         img: product.img,
         productName: product.itemName,
@@ -391,9 +393,9 @@ function PurchaseCostDialog({ order, onClose }: { order: Order; onClose: () => v
       key: item.purchaseNo,
       purchaseNo: item.purchaseNo,
       virtual: true,
-      productName: '补录采购单',
-      skuText: '整单补录',
-      platform: '补录',
+      productName: '手工采购单',
+      skuText: '手工录入',
+      platform: '手工采购',
       supplier: '-',
       quantity: '-',
       status: '有效',
@@ -427,7 +429,7 @@ function PurchaseCostDialog({ order, onClose }: { order: Order; onClose: () => v
               <span className="mo-oc-pc-stat-label">采购单总数</span>
               <span className="mo-oc-pc-stat-value">
                 {rows.length} 笔
-                {virtuals.length > 0 ? <em className="mo-oc-pc-stat-note">含补录 {virtuals.length} 笔</em> : null}
+                {virtuals.length > 0 ? <em className="mo-oc-pc-stat-note">含手工 {virtuals.length} 笔</em> : null}
               </span>
             </div>
             <div className="mo-oc-pc-stat">
@@ -472,18 +474,19 @@ function PurchaseCostDialog({ order, onClose }: { order: Order; onClose: () => v
                       ) : (
                         <a
                           className="purchase-no-link"
-                          href={`/prototypes/purchase-order-tracking/?searchType=platformOrderNo&searchValue=${encodeURIComponent(row.purchaseNo)}`}
+                          href={`/prototypes/purchase-order-tracking-copy2/?searchType=purchaseOrderNo&searchValue=${encodeURIComponent(row.purchaseNo)}`}
                           target="_blank"
                           rel="noopener noreferrer"
                         >
                           {row.purchaseNo}
                         </a>
                       )}
+                      {row.channelOrderNo ? <div className="mo-oc-pc-prod-sub">渠道单号 {row.channelOrderNo}</div> : null}
                     </td>
                     <td>
                       <div className="mo-oc-pc-prod">
                         {row.virtual ? (
-                          <span className="mo-oc-sku-virtual-icon mo-oc-pc-img">补</span>
+                          <span className="mo-oc-sku-virtual-icon mo-oc-pc-img">手</span>
                         ) : (
                           <img className="mo-oc-pc-img" src={row.img} alt="" />
                         )}
@@ -1081,8 +1084,8 @@ function OrderDetailContent({
     (product.purchases || []).forEach((record) => {
       logs.push({
         time: record.createdAt,
-        title: '代发采购',
-        content: `采购平台订单号 ${record.purchaseNo}，供应商 ${record.supplier || '-'}，采购数量 ${record.quantity}`,
+        title: '发起采购',
+        content: `采购单号 ${record.purchaseNo}，供应商 ${record.supplier || '-'}，采购数量 ${record.quantity}`,
         account: '采购员',
       });
     });
@@ -1141,7 +1144,7 @@ function OrderDetailContent({
       purchaseNo: record.purchaseNo,
       amount: money(product.price * 0.3 * record.quantity),
       fee: '0',
-      buyerAccount: record.platform === '线下采购' ? '-' : '骆驼队长1688采购',
+      buyerAccount: record.platform !== '线下采购' && record.platform !== '邀约采购' ? '骆驼队长1688采购' : '-',
       supplier: record.supplier || '-',
       status: ['运输中', '已签收待入库', '已入库', '已出库'].includes(record.status) ? '已发货' : '未发货',
       createdAt: slashTime(record.createdAt),
@@ -1150,11 +1153,11 @@ function OrderDetailContent({
 
   const openPurchaseTracking = (purchaseNo: string) => {
     if (!purchaseNo || purchaseNo === '-') {
-      notify('warning', '暂无采购平台订单号');
+      notify('warning', '暂无采购单号');
       return;
     }
     window.open(
-      `/prototypes/purchase-order-tracking/?searchType=platformOrderNo&searchValue=${encodeURIComponent(purchaseNo)}`,
+      `/prototypes/purchase-order-tracking-copy2/?searchType=purchaseOrderNo&searchValue=${encodeURIComponent(purchaseNo)}`,
       '_blank',
       'noopener,noreferrer',
     );
@@ -1323,7 +1326,7 @@ function OrderDetailContent({
     footerActions.push({ key: 'complete', label: '标记已完成', onClick: handleMarkComplete });
   }
   if (order.statusKey === 'picking') {
-    footerActions.push({ key: 'daifa', label: '代发采购', onClick: handleDaifaPurchase });
+    footerActions.push({ key: 'daifa', label: '发起采购', onClick: handleDaifaPurchase });
   }
   if (['picking', 'warehouse', 'shipping'].includes(order.statusKey)) {
     footerActions.push({
@@ -2310,9 +2313,9 @@ function OrderDetailContent({
                         ))}
                         {virtualPurchaseRows.map((item) => (
                           <div className="mo-oc-sku-row mo-oc-sku-row--virtual" key={item.purchaseNo}>
-                            <div className="mo-oc-sku-virtual-icon">补</div>
+                            <div className="mo-oc-sku-virtual-icon">手</div>
                             <div className="mo-oc-sku-main">
-                              <div className="mo-oc-sku-name">补录采购单</div>
+                              <div className="mo-oc-sku-name">手工采购单</div>
                               <div className="mo-oc-sku-sub">
                                 <span>采购单号 {item.purchaseNo}</span>
                               </div>

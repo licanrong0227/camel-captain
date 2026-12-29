@@ -11,7 +11,6 @@ import {
   Eye,
   ExternalLink,
   FileText,
-  Flag,
   Package,
   PackageOpen,
   PackageSearch,
@@ -21,6 +20,7 @@ import {
   RotateCw,
   Route,
   Send,
+  ShoppingCart,
   PackageCheck,
   Trash2,
   Truck,
@@ -29,8 +29,6 @@ import {
 import type { OrderBlock, OrderRowRef, Product } from '../data/orders';
 import { cny, isMergedOrder, money, summarizePurchase, sumQty } from '../data/orders';
 import { Copyable, copyText, Flag as CountryFlag } from './ui';
-
-export const MARK_TAGS = ['加急', '重要', '待跟进', '已备注'];
 
 const TAG_CLASS: Record<string, string> = {
   已支付: 'success',
@@ -67,11 +65,10 @@ interface RowProps {
   onVoid: (row: OrderRowRef) => void;
   onDelete: (row: OrderRowRef) => void;
   onRouteAudit: (row: OrderRowRef) => void;
-  onToggleMark: (row: OrderRowRef, tag: string) => void;
   onViewPurchase: (orderId: number, productIndex: number) => void;
   onApplyWaybill: (row: OrderRowRef) => void;
   onSpecifyWaybill: (row: OrderRowRef) => void;
-  onDaifaPurchase: (row: OrderRowRef) => void;
+  onStartPurchase: (row: OrderRowRef) => void;
   onMarkCompleted: (row: OrderRowRef) => void;
   onSubmitToPlatform: (row: OrderRowRef) => void;
   onApplyMoney: (row: OrderRowRef) => void;
@@ -221,11 +218,10 @@ function OrderRowItem({
   onVoid,
   onDelete,
   onRouteAudit,
-  onToggleMark,
   onViewPurchase,
   onApplyWaybill,
   onSpecifyWaybill,
-  onDaifaPurchase,
+  onStartPurchase,
   onMarkCompleted,
   onSubmitToPlatform,
   onApplyMoney,
@@ -235,7 +231,7 @@ function OrderRowItem({
   onReissue,
   onOutbound,
 }: RowProps) {
-  const [menu, setMenu] = useState<null | 'mark' | 'waybill' | 'back'>(null);
+  const [menu, setMenu] = useState<null | 'waybill' | 'back'>(null);
   const [refundTip, setRefundTip] = useState<{ top: number; left: number } | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const order = row.order;
@@ -499,7 +495,20 @@ function OrderRowItem({
                   {(() => {
                     const purchase = summarizePurchase(product);
                     if (purchase.state === '未采购') {
-                      return <span className="prod-purchase prod-purchase--none">未采购</span>;
+                      return (
+                        <button
+                          type="button"
+                          className="prod-purchase prod-purchase--none"
+                          title="发起采购"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onStartPurchase(row);
+                          }}
+                        >
+                          未采购
+                          <ChevronRight size={12} />
+                        </button>
+                      );
                     }
                     return (
                       <button
@@ -671,11 +680,11 @@ function OrderRowItem({
               className="row-action"
               onClick={(event) => {
                 event.stopPropagation();
-                onDaifaPurchase(row);
+                onStartPurchase(row);
               }}
             >
-              <Package size={14} />
-              <span>代发采购</span>
+              <ShoppingCart size={14} />
+              <span>发起采购</span>
             </button>
           ) : null}
           <button
@@ -689,40 +698,6 @@ function OrderRowItem({
             <Eye size={14} />
             <span>查看订单</span>
           </button>
-          <div className="o-menu-wrap">
-            <button
-              type="button"
-              className="row-action"
-              onClick={(event) => {
-                event.stopPropagation();
-                setMenu(menu === 'mark' ? null : 'mark');
-              }}
-            >
-              <Flag size={14} />
-              <span>标记</span>
-            </button>
-            {menu === 'mark' ? (
-              <div className="row-menu" onClick={(event) => event.stopPropagation()}>
-                {MARK_TAGS.map((tag) => {
-                  const active = order.tags.includes(tag);
-                  return (
-                    <button
-                      type="button"
-                      key={tag}
-                      className="row-menu-item row-menu-item--mark"
-                      onClick={() => {
-                        setMenu(null);
-                        onToggleMark(row, tag);
-                      }}
-                    >
-                      <span>{tag}</span>
-                      {active ? <Check size={13} className="row-menu-check" /> : null}
-                    </button>
-                  );
-                })}
-              </div>
-            ) : null}
-          </div>
           {showSplit ? (
             <button
               type="button"
@@ -926,11 +901,10 @@ export function OrderTable({
   onVoid,
   onDelete,
   onRouteAudit,
-  onToggleMark,
   onViewPurchase,
   onApplyWaybill,
   onSpecifyWaybill,
-  onDaifaPurchase,
+  onStartPurchase,
   onMarkCompleted,
   onSubmitToPlatform,
   onApplyMoney,
@@ -960,11 +934,10 @@ export function OrderTable({
   onVoid: (row: OrderRowRef) => void;
   onDelete: (row: OrderRowRef) => void;
   onRouteAudit: (row: OrderRowRef) => void;
-  onToggleMark: (row: OrderRowRef, tag: string) => void;
   onViewPurchase: (orderId: number, productIndex: number) => void;
   onApplyWaybill: (row: OrderRowRef) => void;
   onSpecifyWaybill: (row: OrderRowRef) => void;
-  onDaifaPurchase: (row: OrderRowRef) => void;
+  onStartPurchase: (row: OrderRowRef) => void;
   onMarkCompleted: (row: OrderRowRef) => void;
   onSubmitToPlatform: (row: OrderRowRef) => void;
   onApplyMoney: (row: OrderRowRef) => void;
@@ -1053,11 +1026,10 @@ export function OrderTable({
                         onVoid={onVoid}
                         onDelete={onDelete}
                         onRouteAudit={onRouteAudit}
-                        onToggleMark={onToggleMark}
                         onViewPurchase={onViewPurchase}
                         onApplyWaybill={onApplyWaybill}
                         onSpecifyWaybill={onSpecifyWaybill}
-                        onDaifaPurchase={onDaifaPurchase}
+                        onStartPurchase={onStartPurchase}
                         onMarkCompleted={onMarkCompleted}
                         onSubmitToPlatform={onSubmitToPlatform}
                         onApplyMoney={onApplyMoney}

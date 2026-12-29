@@ -10,6 +10,7 @@ export function SelectBox({
   className = '',
   size = 'default',
   portal = false,
+  placement = 'bottom',
   placeholder = '',
   allowClear = false,
   disabled = false,
@@ -21,6 +22,7 @@ export function SelectBox({
   className?: string;
   size?: 'default' | 'small';
   portal?: boolean;
+  placement?: 'bottom' | 'top';
   placeholder?: string;
   allowClear?: boolean;
   disabled?: boolean;
@@ -38,8 +40,8 @@ export function SelectBox({
       if (ref.current?.contains(target) || menuRef.current?.contains(target)) return;
       setOpen(false);
     };
-    document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
+    document.addEventListener('mousedown', onDown, true);
+    return () => document.removeEventListener('mousedown', onDown, true);
   }, [open]);
 
   useEffect(() => {
@@ -77,7 +79,9 @@ export function SelectBox({
 
   const menu = open && !disabled && (!portal || menuPos) ? (
     <div
-      className={`mo-select-menu${portal ? ' mo-select-menu--portal' : ''}`}
+      className={`mo-select-menu${portal ? ' mo-select-menu--portal' : ''}${
+        placement === 'top' ? ' mo-select-menu--top' : ''
+      }`}
       ref={menuRef}
       style={portal && menuPos ? { left: menuPos.left, top: menuPos.top, minWidth: menuPos.minWidth } : undefined}
     >
