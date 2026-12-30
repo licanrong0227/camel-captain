@@ -25,11 +25,15 @@ export function VirtualDateTimePicker({
   onChange,
   ariaLabel,
   error,
+  placeholder = '请选择采购时间',
+  disabled = false,
 }: {
   value: string;
   onChange: (next: string) => void;
   ariaLabel: string;
   error?: boolean;
+  placeholder?: string;
+  disabled?: boolean;
 }) {
   const today = new Date();
   const [open, setOpen] = useState(false);
@@ -104,12 +108,16 @@ export function VirtualDateTimePicker({
     <div className="vp-datetime" ref={rootRef}>
       <button
         type="button"
-        className={`vp-datetime-trigger${open ? ' is-open' : ''}${value ? ' is-filled' : ''}${error ? ' is-error' : ''}`}
+        className={`vp-datetime-trigger${open ? ' is-open' : ''}${value ? ' is-filled' : ''}${error ? ' is-error' : ''}${disabled ? ' is-disabled' : ''}`}
         aria-label={ariaLabel}
         aria-expanded={open}
-        onClick={() => setOpen((prev) => !prev)}
+        disabled={disabled}
+        onClick={() => {
+          if (disabled) return;
+          setOpen((prev) => !prev);
+        }}
       >
-        <span className="vp-datetime-text">{value || '请选择采购时间'}</span>
+        <span className="vp-datetime-text">{value || placeholder}</span>
         <svg className="vp-datetime-icon" width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
           <rect x="1.2" y="2.4" width="11.6" height="10.4" rx="1.6" stroke="currentColor" strokeWidth="1.1" />
           <path d="M1.2 5.4h11.6M4.4 1.2v2.4M9.6 1.2v2.4" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" />

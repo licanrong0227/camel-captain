@@ -236,6 +236,14 @@ export interface EditDialogData {
   saleItemSku: string;
   saleOrderNo: string;
   lastPurchasePrice?: number | null;
+  costSnapshot?: {
+    goodsCost: number;
+    shippingFee: number;
+    refundAmount: number;
+    shippingRefund: number;
+    adjustmentNet: number;
+    total: number;
+  };
 }
 
 const ADJUST_MODE_OPTIONS: SelectOption[] = [
@@ -395,6 +403,16 @@ export function EditDialog({
   const totalAmountValue = round2(
     goodsCostValue + shippingFeeNumber - refundAmountNumber + shippingRefundNumber + adjustmentNet,
   );
+  const readonlyCost = data.costSnapshot || {
+    goodsCost: goodsCostValue,
+    shippingFee: shippingFeeNumber,
+    refundAmount: refundAmountNumber,
+    shippingRefund: shippingRefundNumber,
+    adjustmentNet,
+    total: totalAmountValue,
+  };
+  const signedMoneyText = (value: number) =>
+    value === 0 ? '¥ 0.00' : `${value > 0 ? '+' : '−'} ¥ ${formatMoney(Math.abs(value))}`;
   const hasAmountInput =
     [unitPrice, purchaseQty, goodsCost, shippingFee, refundAmount, shippingRefund].some((value) => value !== '') ||
     adjustments.some((item) => Number(item.value) > 0);
@@ -714,6 +732,12 @@ export function EditDialog({
                       <input className="pt-input" readOnly value={shippingNo || '-'} aria-label="国内运单号" />
                     </div>
                   </div>
+                  <div className="pt-form-item pt-form-item--label-left">
+                    <label>采购数量</label>
+                    <div className="pt-form-control">
+                      <input className="pt-input" readOnly value={data.purchaseQty === null || data.purchaseQty === undefined || data.purchaseQty === '' ? '-' : String(data.purchaseQty)} aria-label="采购数量" />
+                    </div>
+                  </div>
                   {isOffline ? null : (
                     <>
                       <div className="pt-form-item">
@@ -750,76 +774,33 @@ export function EditDialog({
                 <div className="pr-section-head">
                   <div className="edit-section-title">金额与单号</div>
                 </div>
-                <div className="pr-cost-readonly-tip">
-                  <span>采购成本请在采购单管理中维护</span>
-                  <button
-                    type="button"
-                    className="pr-cost-maintain-link"
-                    onClick={() => onMaintainCost?.(data.purchaseOrderNo || data.platformOrderNo)}
-                  >
-                    去采购单管理维护成本
-                  </button>
-                </div>
-                <div className="pr-formula-wrap">
-                  <div className="pr-formula-row">
-                    <div className="pr-formula-result">
-                      <div className="pr-formula-label">商品成本（RMB）</div>
-                      <div className="pr-formula-result-row">
-                        <div className="pr-formula-value">{goodsCostDisplay}</div>
-                        {renderEditPencil('商品成本', () => openFieldEdit('goodsCost'))}
-                      </div>
-                    </div>
-                    <span className="pr-formula-eq">=</span>
-                    <div className="pr-formula-parts">
-                      {renderFormulaPart('商品单价', moneyText(unitPrice, unitPriceNumber), {
-                        onEdit: () => openFieldEdit('unitPrice'),
-                        editLabel: '商品单价',
-                      })}
-                      <span className="pr-formula-op">×</span>
-                      {renderFormulaPart('下单数量', qtyDisplay, {
-                        onEdit: () => openFieldEdit('purchaseQty'),
-                        editLabel: '下单数量',
-                        editDisabled: qtyLocked,
-                        editDisabledTip: `当前采购单状态为「${data.statusText || '-'}」，仅待确认状态可修改下单数量`,
-                        hint: isOffline ? '仅待确认状态可修改下单数量' : undefined,
-                        annotationId: 'supplier-qty-sync',
-                      })}
-                    </div>
+                <div className="pr-cost-readonly-grid">
+                  <div className="pr-cost-readonly-item">
+                    <div className="pr-cost-readonly-item__label">商品成本（RMB）</div>
+                    <div className="pr-cost-readonly-item__value">¥ {formatMoney(readonlyCost.goodsCost)}</div>
                   </div>
-                  <div className="pr-formula-row">
-                    <div className="pr-formula-result">
-                      <div className="pr-formula-label">采购总额（RMB）</div>
-                      <div className="pr-formula-value">{totalDisplay}</div>
+                  <div className="pr-cost-readonly-item">
+                    <div className="pr-cost-readonly-item__label">
+                      采购运费（RMB）
+                      <ExclaimTip text="按运单分摊后的采购侧运费份额（不含国际运费）" />
                     </div>
-                    <span className="pr-formula-eq">=</span>
-                    <div className="pr-formula-parts">
-                      {renderFormulaPart('商品成本', goodsCostDisplay, {
-                        onEdit: () => openFieldEdit('goodsCost'),
-                        editLabel: '商品成本',
-                      })}
-                      <span className="pr-formula-op">+</span>
-                      {renderFormulaPart('采购运费', moneyText(shippingFee, shippingFeeNumber), {
-                        onEdit: () => openFieldEdit('shippingFee'),
-                        editLabel: '采购运费',
-                        labelTip: '相同国内运单号的采购运费，在成本汇总时只计算一次',
-                      })}
-                      <span className="pr-formula-op">−</span>
-                      {renderFormulaPart('退款金额', moneyText(refundAmount, refundAmountNumber), {
-                        onEdit: () => openFieldEdit('refundAmount'),
-                        editLabel: '退款金额',
-                      })}
-                      <span className="pr-formula-op">+</span>
-                      {renderFormulaPart('运费退费', moneyText(shippingRefund, shippingRefundNumber), {
-                        onEdit: () => openFieldEdit('shippingRefund'),
-                        editLabel: '运费退费',
-                      })}
-                      <span className="pr-formula-op">{adjustmentOperator}</span>
-                      {renderFormulaPart('修正金额', adjustmentDisplay, {
-                        onEdit: openAdjustEdit,
-                        editLabel: '修正金额',
-                        editOnline: true,
-                      })}
-                    </div>
+                    <div className="pr-cost-readonly-item__value">¥ {formatMoney(readonlyCost.shippingFee)}</div>
+                  </div>
+                  <div className="pr-cost-readonly-item">
+                    <div className="pr-cost-readonly-item__label">退款金额（RMB）</div>
+                    <div className="pr-cost-readonly-item__value">¥ {formatMoney(readonlyCost.refundAmount)}</div>
+                  </div>
+                  <div className="pr-cost-readonly-item">
+                    <div className="pr-cost-readonly-item__label">运费退费（RMB）</div>
+                    <div className="pr-cost-readonly-item__value">¥ {formatMoney(readonlyCost.shippingRefund)}</div>
+                  </div>
+                  <div className="pr-cost-readonly-item">
+                    <div className="pr-cost-readonly-item__label">修正金额（RMB）</div>
+                    <div className="pr-cost-readonly-item__value">{signedMoneyText(readonlyCost.adjustmentNet)}</div>
+                  </div>
+                  <div className="pr-cost-readonly-item pr-cost-readonly-item--total">
+                    <div className="pr-cost-readonly-item__label">采购总额（RMB）</div>
+                    <div className="pr-cost-readonly-item__value">¥ {formatMoney(readonlyCost.total)}</div>
                   </div>
                 </div>
                 <div className="pr-formula-meta">

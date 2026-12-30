@@ -1,5 +1,6 @@
 import ordersJson from './orders.json';
 import { VIRTUAL_ORDERS, type VirtualPurchaseRow } from './virtualOrders';
+import type { GoodsRefundRecord } from './goodsRefundManagement';
 
 export type PurchaseMethod = 'online' | 'invite' | 'manual';
 export type PurchaseLifecycle = 'purchasing' | 'completed' | 'archived' | 'void';
@@ -52,6 +53,7 @@ export interface PurchaseGoodsItem {
   actualQty: string;
   unitPrice: string;
   goodsCost?: string;
+  refundAmount?: string;
   trackingNo: string;
   adjustments?: PurchaseAdjustment[];
   closedQty?: number;
@@ -83,6 +85,7 @@ export interface PurchaseRecord {
   voidReason?: string;
   costSyncedAt?: string;
   costLogs?: PurchaseCostLog[];
+  refunds?: GoodsRefundRecord[];
   goods: PurchaseGoodsItem[];
 }
 
@@ -185,6 +188,7 @@ function buildSystemRecords(): PurchaseRecord[] {
         ? rawPrice
         : 12 + ((Number(row.id) || index) % 5) * 7;
       const rowActual = effective ? supplyActual(row) : 0;
+      const rawRefund = Number(po.refundAmount);
       return {
         key: `${orderNo}-${row.id ?? index}`,
         title: decodeHtmlEntities(String(row.saleItemName || '')),
@@ -197,6 +201,7 @@ function buildSystemRecords(): PurchaseRecord[] {
         actualQty: effective ? String(rowActual) : '',
         unitPrice: unitPrice.toFixed(2),
         goodsCost: effective && rowActual > 0 ? (Math.round(unitPrice * rowActual * 100) / 100).toFixed(2) : '',
+        refundAmount: Number.isFinite(rawRefund) && rawRefund > 0 ? rawRefund.toFixed(2) : '',
         trackingNo: String(po.shippingNo || ''),
       };
     });
@@ -265,6 +270,247 @@ const MANUAL_PRODUCT_POOL: { title: string; image: string }[] = [
   },
 ];
 
+function buildInviteRecords(): PurchaseRecord[] {
+  return [
+    {
+      id: 'sys-PO20261229000001',
+      orderNo: 'PO20261229000001',
+      method: 'invite',
+      lifecycle: 'purchasing',
+      channel: '邀约采购',
+      suppliers: ['广州箱包工厂', '李灿荣供应商', '深圳皮具供应商'],
+      purchasers: ['周运营', '林采购'],
+      planQty: 16,
+      actualQty: 7,
+      createdAt: '2026-12-29 15:40:00',
+      purchaseTime: '2026-12-29 15:35:00',
+      shippingFee: '40',
+      trackingNo: '',
+      remark: '',
+      refunds: [
+        {
+          id: 'grf-PO20261229000001-1',
+          scope: 'goods',
+          goodsKey: 'PO20261229000001-1',
+          amount: '30.00',
+          happenedAt: '2026-12-30 10:00:00',
+          returnGoods: true,
+          returnQty: 1,
+          source: 'manual',
+        },
+        {
+          id: 'grf-PO20261229000001-2',
+          scope: 'goods',
+          goodsKey: 'PO20261229000001-3',
+          amount: '10.00',
+          happenedAt: '2027-01-05 09:30:00',
+          returnGoods: false,
+          source: 'manual',
+        },
+      ],
+      goods: [
+        {
+          key: 'PO20261229000001-1',
+          title: 'Hot Selling Designer Cow Leather Diamond Quilted Drawstring Bag',
+          image: 'https://image.dhgate.com/f3/albu/bw/y/02/72e01dd2-3bf7-4eef-a81e-4421515084b4.jpg',
+          platformOrderNo: '324683001001',
+          productCode: '1108649788',
+          skuCode: 'SC-MINI-20',
+          productSpec: '颜色: 黑色 / 尺寸: 大号',
+          planQty: 10,
+          actualQty: '5',
+          unitPrice: '30.00',
+          goodsCost: '180.00',
+          refundAmount: '30.00',
+          trackingNo: 'SF334455667788',
+        },
+        {
+          key: 'PO20261229000001-2',
+          title: 'Classic Designer Bag Fullnever Monogram Canvas Luxury',
+          image: 'https://image.dhgate.com/f3/albu/bw/g/01/4339ab29-f15e-4dcb-b55f-1d840a52963e.jpg',
+          platformOrderNo: '324445752751',
+          productCode: '1123519396',
+          skuCode: '9qc1gdy736',
+          productSpec: '颜色: 棕色 / 尺寸: 中号',
+          planQty: 4,
+          actualQty: '0',
+          unitPrice: '58.00',
+          goodsCost: '',
+          trackingNo: '',
+        },
+        {
+          key: 'PO20261229000001-3',
+          title: 'Designer Women Tassel Handbags Large Shoulder Crossbody Bag',
+          image: 'https://image.dhgate.com/f3/albu/bw/n/16/c4721f75-75d8-4638-bebf-6d82ec6bd5db.jpg',
+          platformOrderNo: '324406130368',
+          productCode: '1140794932',
+          skuCode: 'f19f5b-14-893179184847',
+          productSpec: '颜色: 焦糖色 / 尺寸: 均码',
+          planQty: 2,
+          actualQty: '2',
+          unitPrice: '32.00',
+          goodsCost: '64.00',
+          trackingNo: 'ZTO345678900002',
+        },
+      ],
+    },
+    {
+      id: 'sys-PO20261229000002',
+      orderNo: 'PO20261229000002',
+      method: 'invite',
+      lifecycle: 'purchasing',
+      channel: '邀约采购',
+      suppliers: ['深圳皮具供应商'],
+      purchasers: ['林采购'],
+      planQty: 8,
+      actualQty: 5,
+      createdAt: '2026-12-29 10:15:00',
+      purchaseTime: '2026-12-29 10:10:00',
+      shippingFee: '15',
+      trackingNo: 'SF9876543210002',
+      remark: '',
+      goods: [
+        {
+          key: 'PO20261229000002-1',
+          title: 'Luxury Bag Shoulder Crossbody Bag Purse Designer 2026',
+          image: 'https://image.dhgate.com/f3/albu/bw/l/14/e03fda58-de8c-4c65-bcab-f5087b2bc53c.jpg',
+          platformOrderNo: '3246901239001',
+          productCode: '1098327144',
+          skuCode: 'tnfqe2fxye',
+          productSpec: '颜色: 棕色 / 尺寸: 中号',
+          planQty: 8,
+          actualQty: '5',
+          unitPrice: '46.00',
+          goodsCost: '230.00',
+          trackingNo: 'SF9876543210002',
+        },
+      ],
+    },
+    {
+      id: 'sys-PO20261224000001',
+      orderNo: 'PO20261224000001',
+      method: 'invite',
+      lifecycle: 'completed',
+      channel: '邀约采购',
+      suppliers: ['深圳皮具供应商', '广州箱包工厂'],
+      purchasers: ['周运营'],
+      planQty: 9,
+      actualQty: 9,
+      createdAt: '2026-12-24 11:20:00',
+      purchaseTime: '2026-12-24 11:10:00',
+      shippingFee: '28',
+      trackingNo: '',
+      remark: '供应商已全部发货并入库',
+      refunds: [
+        {
+          id: 'grf-PO20261224000001-1',
+          scope: 'order',
+          amount: '12.00',
+          happenedAt: '2026-12-30 11:00:00',
+          returnGoods: false,
+          source: 'manual',
+        },
+      ],
+      goods: [
+        {
+          key: 'PO20261224000001-1',
+          title: 'Designer Shoes DR Parisian Home Luxury Track Dad Shoes',
+          image: 'https://image.dhgate.com/f3/albu/bw/n/15/baf4f832-9339-4d3e-9b7a-724a365354de.jpg',
+          platformOrderNo: '324648168515',
+          productCode: '1140678887',
+          skuCode: 'DR-37-GB',
+          productSpec: '颜色: 灰色 / 尺码: 37',
+          planQty: 6,
+          actualQty: '6',
+          unitPrice: '47.00',
+          goodsCost: '282.00',
+          refundAmount: '8.55',
+          trackingNo: 'YT5566778899',
+        },
+        {
+          key: 'PO20261224000001-2',
+          title: "Fashion Women's Patent Leather Crossbody Bag",
+          image: 'https://image.dhgate.com/f3/albu/bw/l/22/448e4174-1166-4072-bed1-6bd87d3b41a4.png',
+          platformOrderNo: '324445752799',
+          productCode: '1101970196',
+          skuCode: 'o044khjfnn',
+          productSpec: '颜色: 黑色 / 尺寸: 均码',
+          planQty: 3,
+          actualQty: '3',
+          unitPrice: '38.00',
+          goodsCost: '114.00',
+          refundAmount: '3.45',
+          trackingNo: 'ZTO9988776655003',
+        },
+      ],
+    },
+    {
+      id: 'sys-PO20261222000001',
+      orderNo: 'PO20261222000001',
+      method: 'invite',
+      lifecycle: 'completed',
+      channel: '邀约采购',
+      suppliers: ['广州箱包工厂'],
+      purchasers: ['周运营'],
+      planQty: 4,
+      actualQty: 4,
+      createdAt: '2026-12-22 10:00:00',
+      purchaseTime: '2026-12-22 09:55:00',
+      shippingFee: '12',
+      trackingNo: 'SF998877665544',
+      remark: '',
+      goods: [
+        {
+          key: 'PO20261222000001-1',
+          title: 'Classic Designer Bag Fullnever Monogram Canvas Luxury',
+          image: 'https://image.dhgate.com/f3/albu/bw/g/01/4339ab29-f15e-4dcb-b55f-1d840a52963e.jpg',
+          platformOrderNo: '324445752751',
+          productCode: '1123519396',
+          skuCode: '9qc1gdy736',
+          productSpec: '颜色: 棕色 / 尺寸: 中号',
+          planQty: 4,
+          actualQty: '4',
+          unitPrice: '56.00',
+          goodsCost: '224.00',
+          trackingNo: 'SF998877665544',
+        },
+      ],
+    },
+    {
+      id: 'sys-PO20261223000001',
+      orderNo: 'PO20261223000001',
+      method: 'invite',
+      lifecycle: 'void',
+      channel: '邀约采购',
+      suppliers: ['义乌箱包厂'],
+      purchasers: ['林采购'],
+      planQty: 6,
+      actualQty: 0,
+      createdAt: '2026-12-23 09:20:00',
+      purchaseTime: '2026-12-23 09:15:00',
+      shippingFee: '',
+      trackingNo: '',
+      remark: '',
+      goods: [
+        {
+          key: 'PO20261223000001-1',
+          title: "Designer Quality Brand Women's Rubber Rain Boots",
+          image: 'https://image.dhgate.com/f3/albu/bw/m/16/736651e6-9db0-4fc6-b139-82ef48bdbf75.jpeg',
+          platformOrderNo: '324648168599',
+          productCode: '1106527389',
+          skuCode: 'a0wy193udk',
+          productSpec: '颜色: 黑色 / 尺码: 38',
+          planQty: 6,
+          actualQty: '0',
+          unitPrice: '42.00',
+          goodsCost: '',
+          trackingNo: '',
+        },
+      ],
+    },
+  ];
+}
+
 function virtualUnitPrice(row: VirtualPurchaseRow): string {
   const qty = Number(row.purchaseQty);
   const total = Number(row.totalAmount);
@@ -326,5 +572,5 @@ export function buildVirtualPurchaseRecords(rows: VirtualPurchaseRow[] = VIRTUAL
 }
 
 export function createPurchaseRecords(): PurchaseRecord[] {
-  return [...buildSystemRecords(), ...buildVirtualPurchaseRecords()];
+  return [...buildSystemRecords(), ...buildInviteRecords(), ...buildVirtualPurchaseRecords()];
 }

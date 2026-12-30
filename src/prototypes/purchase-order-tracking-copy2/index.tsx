@@ -197,6 +197,195 @@ const PURCHASE_STATUS_BY_TEXT: Record<string, number[]> = {
   已作废: [],
 };
 
+function splitSpecVarietals(spec: string): { label: string; value: string }[] {
+  return String(spec || '')
+    .split('/')
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => {
+      const idx = part.indexOf(':');
+      if (idx < 0) return { label: '规格', value: part };
+      return { label: part.slice(0, idx).trim(), value: part.slice(idx + 1).trim() };
+    })
+    .filter((item) => item.label && item.value);
+}
+
+function buildInviteTrackingRows(): Row[] {
+  const records = createPurchaseRecords().filter((record) => record.method === 'invite');
+  const rows: Row[] = [];
+  let seq = 0;
+  records.forEach((record) => {
+    const goodsList = record.goods || [];
+    const weights = goodsList.map((item) => Number(item.planQty) || 0);
+    const totalWeight = weights.reduce((sum, qty) => sum + qty, 0);
+    const totalFee = Number(record.shippingFee) || 0;
+    let allocatedFee = 0;
+    goodsList.forEach((item, index) => {
+      const planQty = Number(item.planQty) || 0;
+      const actualQty = Number(item.actualQty) || 0;
+      const unitPrice = Number(item.unitPrice) || 0;
+      const goodsCost = Number(item.goodsCost) || 0;
+      const resolvedCost = goodsCost > 0 ? goodsCost : Math.round(unitPrice * planQty * 100) / 100;
+      let fee = 0;
+      if (totalWeight > 0) {
+        if (index === goodsList.length - 1) {
+          fee = Math.round((totalFee - allocatedFee) * 100) / 100;
+        } else {
+          fee = Math.round(((totalFee * planQty) / totalWeight) * 100) / 100;
+          allocatedFee = Math.round((allocatedFee + fee) * 100) / 100;
+        }
+      }
+      const trackingNo = String(item.trackingNo || '').trim();
+      const isVoid = record.lifecycle === 'void';
+      const isCompleted = record.lifecycle === 'completed';
+      let status = 0;
+      let statusText = '待确认';
+      let supplyStatus = 0;
+      let supplyQty = 0;
+      if (isVoid) {
+        status = 4;
+        statusText = '已作废';
+        supplyStatus = 6;
+      } else if (isCompleted) {
+        status = 40;
+        statusText = '已入库';
+        supplyStatus = 2;
+        supplyQty = planQty;
+      } else if (actualQty > 0 && trackingNo) {
+        status = 20;
+        statusText = '运输中';
+        supplyStatus = 2;
+        supplyQty = actualQty;
+      } else if (actualQty > 0) {
+        status = 10;
+        statusText = '待发货';
+        supplyStatus = 1;
+        supplyQty = actualQty;
+      }
+      seq += 1;
+      const specs = splitSpecVarietals(item.productSpec);
+      const varietals = [
+        ...(item.title ? [{ label: '商品名称', value: String(item.title) }] : []),
+        ...specs,
+      ];
+      const skuInfo = [
+        ...(item.skuCode ? [{ label: 'SKU规格型号', value: String(item.skuCode) }] : []),
+        ...specs,
+      ];
+      const carrier = trackingNo.startsWith('SF')
+        ? '顺丰速运'
+        : trackingNo.startsWith('ZTO')
+          ? '中通快递'
+          : trackingNo.startsWith('YT')
+            ? '圆通速递'
+            : '快递';
+      const rowId = 600 + seq;
+      rows.push({
+        id: rowId,
+        purchaseId: 6000 + seq,
+        saleOrderNo: String(item.platformOrderNo || ''),
+        saleItemName: String(item.title || ''),
+        saleItemCode: String(item.productCode || ''),
+        saleItemSku: String(item.skuCode || ''),
+        saleOrderId: 0,
+        saleSkuVarietals: varietals,
+        image: String(item.image || ''),
+        purchaseUrl: '',
+        purchaseItemCode: String(item.productCode || ''),
+        purchaseItemSku: String(item.skuCode || ''),
+        purchaseRemark: '',
+        purchaseQty: planQty,
+        price: unitPrice,
+        totalPrice: resolvedCost,
+        receiptStatus: isCompleted ? 2 : 0,
+        receiptQty: isCompleted ? planQty : 0,
+        receiptRemark: '',
+        receiptAt: isCompleted ? record.purchaseTime : null,
+        deliveryStatus: 0,
+        deliveryQty: 0,
+        deliveryRemark: '',
+        deliveryAt: null,
+        saleOrder: {
+          orderId: 0,
+          orderNo: String(item.platformOrderNo || ''),
+          storeId: 0,
+          storeName: '',
+          orderStatus: '',
+          orderStatusText: '',
+          orderAmount: resolvedCost,
+          orderDate: record.purchaseTime,
+          submitDate: null,
+          payDate: record.purchaseTime,
+          labels: null,
+          buyerRemark: '',
+          orderRemark: '',
+          orderRemarkImg: [],
+          pickingRemark: '',
+          pickingRemarkImg: [],
+          reissueRemark: '',
+          packageNo: '',
+          isSplitOrder: false,
+        },
+        purchaseOrder: {
+          purchaseId: 6000 + seq,
+          orderNo: record.orderNo,
+          platformCode: 'invite',
+          platformName: record.channel || '邀约采购',
+          platformOrderNo: record.orderNo,
+          platformStatus: '0',
+          buyerNo: '',
+          payStatus: isVoid ? 0 : 1,
+          orderAmount: resolvedCost,
+          unitPrice,
+          goodsCost: resolvedCost,
+          shippingFee: fee,
+          refundAmount: Number(item.refundAmount) || 0,
+          shippingRefund: 0,
+          payTime: null,
+          buyerId: '',
+          buyerAccount: '',
+          status: 0,
+          orderDate: record.purchaseTime,
+          createdAt: record.purchaseTime,
+          supplierId: 0,
+          supplierName: record.suppliers[0] || '',
+          purchaseAccountId: 0,
+          purchaseAccountName: '',
+          shippingTrace: trackingNo ? `快递;快递单号:${trackingNo}` : '',
+          shippingNo: trackingNo,
+          shippingStatus: trackingNo ? 1 : 0,
+          signedAt: isCompleted ? record.purchaseTime : null,
+        },
+        platformCode: '',
+        internationalLogistics: [],
+        status,
+        statusText,
+        purchaseStatus: undefined,
+        purchaseStatusText: '',
+        purchaseSpecId: String(item.skuCode || ''),
+        purchaseSkuInfo: skuInfo,
+        purchaseItemImage: String(item.image || ''),
+        orderProducts: null,
+        supplyQty,
+        supplyStatus,
+        isPrintLabel: 0,
+        userNickname: record.purchasers[0] || '',
+        supplierShipRecord: trackingNo
+          ? {
+              shipMethod: 1,
+              expressCompany: carrier,
+              trackingNo,
+              shipAt: record.purchaseTime,
+            }
+          : null,
+        rejectReason: '',
+        voidReason: '',
+      });
+    });
+  });
+  return rows;
+}
+
 function cloneRows(): Row[] {
   const rows: Row[] = JSON.parse(JSON.stringify((ordersJson as any).rows || []));
   const counters: Record<string, number> = {};
@@ -220,7 +409,7 @@ function cloneRows(): Row[] {
     row.purchaseStatus = status;
     row.purchaseStatusText = PURCHASE_STATUS_LIST.find((item) => item.value === status)?.label || '';
   });
-  return rows;
+  return [...buildInviteTrackingRows(), ...rows];
 }
 
 /* ---------- 成本与日志辅助 ---------- */
@@ -1419,7 +1608,19 @@ function TrackingPage({
           refundAmount: Number(po.refundAmount) || 0,
           shippingRefund: Number(po.shippingRefund) || 0,
         };
+    const readonlyCost = getReadonlyRowCost(
+      row,
+      seedFreightMap.get(`${po.orderNo || ''}-${row.id}`),
+    );
     return {
+      costSnapshot: {
+        goodsCost: readonlyCost.goodsCost,
+        shippingFee: readonlyCost.shippingFee,
+        refundAmount: readonlyCost.refundAmount,
+        shippingRefund: readonlyCost.shippingRefund,
+        adjustmentNet: readonlyCost.adjustmentNet,
+        total: readonlyCost.total,
+      },
       id: po.purchaseId ?? row.purchaseId,
       purchaseOrderNo: po.orderNo || '',
       supplierName: po.supplierName || '',
@@ -1449,7 +1650,7 @@ function TrackingPage({
       saleOrderNo: row.saleOrderNo || '',
       lastPurchasePrice: findLastPurchasePrice(row),
     };
-  }, [findLastPurchasePrice]);
+  }, [findLastPurchasePrice, seedFreightMap]);
 
   const openEditDialog = useCallback(
     (row: Row) => {
@@ -1737,12 +1938,6 @@ function TrackingPage({
             </div>
 
             <div className="logistics-body">
-              <div className="pt-cost-readonly-banner">
-                <span className="pt-cost-readonly-banner__text">采购成本请在采购单管理中维护</span>
-                <button type="button" className="pt-cost-readonly-banner__link" onClick={() => onNavigate('采购单管理')}>
-                  去采购单管理维护成本
-                </button>
-              </div>
               <div className="page-query-form search-form">
                 <div className="page-query-form__primary">
                   <div className="page-query-form__fields">
@@ -2109,6 +2304,7 @@ function TrackingPage({
                                     ) : null}
                                   </div>
                                 ) : null}
+                                {!row.statusText && pStatus.label !== '-' ? <span className="pt-code-align-spacer" aria-hidden="true" /> : null}
                               </td>
                               <td>
                                 <span
@@ -2145,6 +2341,7 @@ function TrackingPage({
                                     ) : null}
                                   </div>
                                 ) : null}
+                                {pStatus.label === '-' && row.statusText ? <span className="pt-code-align-spacer" aria-hidden="true" /> : null}
                               </td>
                               <td>
                                 <span
@@ -2506,16 +2703,6 @@ function TrackingPage({
                                         <path d="M8.2 1.6l2.2 2.2-6 6H2.2V7.6l6-6z" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinejoin="round" />
                                       </svg>
                                       <span>编辑</span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className="pt-action-btn"
-                                      onClick={(event) => {
-                                        event.stopPropagation();
-                                        onMaintainCost(String(po.orderNo || ''));
-                                      }}
-                                    >
-                                      维护成本
                                     </button>
                                     <button
                                       type="button"

@@ -3192,14 +3192,142 @@
 }
 
 .ae-rich-toolbar {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
+  padding: 6px 220px 6px 10px;
   border-bottom: 1px solid var(--ae-border-light);
   background: #fafafa;
   font-size: 12px;
   color: var(--ae-text-regular);
+}
+
+.ae-rich-toolbar .ae-rich-tpl-trigger {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  transform: translateY(-50%);
+}
+
+.ae-rich-tpl-trigger {
+  width: 200px;
+  height: 28px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  border: 1px solid var(--ae-border);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--ae-text-regular);
+  font-size: 12px;
+  cursor: pointer;
+  outline: none;
+}
+
+.ae-detail-tpl-select {
+  width: 240px;
+}
+
+.ae-rich-tpl-trigger:hover,
+.ae-rich-tpl-trigger.is-open {
+  border-color: var(--ae-primary);
+}
+
+.ae-rich-tpl-trigger svg {
+  flex-shrink: 0;
+  color: var(--ae-text-placeholder);
+  transition: transform 0.2s;
+}
+
+.ae-rich-tpl-trigger.is-open svg {
+  transform: rotate(180deg);
+}
+
+.ae-rich-tpl-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.ae-rich-tpl-label.is-placeholder {
+  color: var(--ae-text-placeholder);
+}
+
+.ae-rich-tpl-panel {
+  position: fixed;
+  z-index: 3000;
+  box-sizing: border-box;
+  padding: 6px 0;
+  background: #fff;
+  border: 1px solid var(--ae-border-light);
+  border-radius: 4px;
+  box-shadow: var(--ae-shadow);
+  font-family: var(--ae-font);
+}
+
+.ae-rich-tpl-search {
+  display: block;
+  width: calc(100% - 16px);
+  height: 26px;
+  margin: 0 8px 6px;
+  padding: 0 8px;
+  border: 1px solid var(--ae-border);
+  border-radius: 4px;
+  font-size: 12px;
+  color: var(--ae-text-regular);
+  font-family: inherit;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.ae-rich-tpl-search:focus {
+  border-color: var(--ae-primary);
+}
+
+.ae-rich-tpl-opts {
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.ae-rich-tpl-opt {
+  display: block;
+  width: 100%;
+  padding: 0 12px;
+  height: 30px;
+  line-height: 30px;
+  border: none;
+  background: transparent;
+  color: var(--ae-text-regular);
+  font-size: 12px;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ae-rich-tpl-opt:hover {
+  background: #f5f7fa;
+}
+
+.ae-rich-tpl-opt.is-selected {
+  color: var(--ae-primary);
+  font-weight: 500;
+}
+
+.ae-rich-tpl-empty {
+  padding: 12px 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--ae-text-secondary);
 }
 
 .ae-rich-tool {

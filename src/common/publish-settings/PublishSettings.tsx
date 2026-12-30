@@ -1180,11 +1180,11 @@ export const PublishSettings = forwardRef<PublishSettingsHandle, { className?: s
   const [loopLimit, setLoopLimit] = useState('1');
 
   const [titleOn, setTitleOn] = useState(false);
-  const [titleMode, setTitleMode] = useState<'shuffle' | 'increment' | 'ai' | 'backup'>('shuffle');
+  const [titleMode, setTitleMode] = useState<'increment' | 'ai' | 'backup'>('increment');
   const [titleAiKeywords, setTitleAiKeywords] = useState('');
   const [titleIncrement, setTitleIncrement] = useState<IncrementValue>(defaultIncrement);
   const [backupTitles, setBackupTitles] = useState<string[]>(['']);
-  const [backupTitleStrategy, setBackupTitleStrategy] = useState<'shuffle' | 'increment' | 'ai'>('shuffle');
+  const [backupTitleStrategy, setBackupTitleStrategy] = useState<'increment' | 'ai'>('increment');
   const [backupAiKeywords, setBackupAiKeywords] = useState('');
   const [backupIncrement, setBackupIncrement] = useState<IncrementValue>(defaultIncrement);
 
@@ -1440,7 +1440,6 @@ export const PublishSettings = forwardRef<PublishSettingsHandle, { className?: s
             {titleOn ? (
               <>
                 <div className="up-option-list">
-                  <Radio checked={titleMode === 'shuffle'} label="随机打乱" onChange={() => setTitleMode('shuffle')} />
                   <Radio checked={titleMode === 'increment'} label="插入增量前、后缀" onChange={() => setTitleMode('increment')} />
                   <Radio checked={titleMode === 'ai'} label="AI 重新生成" creditCost="每生成一次消耗 xx 算力" onChange={() => setTitleMode('ai')} />
                   <Radio checked={titleMode === 'backup'} label="备选标题" onChange={() => setTitleMode('backup')} />
@@ -1482,7 +1481,6 @@ export const PublishSettings = forwardRef<PublishSettingsHandle, { className?: s
                         <span className="up-sub-strategy__desc">当备选标题已用完但循环刊登未结束时启用</span>
                       </div>
                       <div className="up-option-list up-option-list--inline">
-                        <Radio checked={backupTitleStrategy === 'shuffle'} label="随机打乱" onChange={() => setBackupTitleStrategy('shuffle')} />
                         <Radio checked={backupTitleStrategy === 'increment'} label="插入增量前、后缀" onChange={() => setBackupTitleStrategy('increment')} />
                         <Radio checked={backupTitleStrategy === 'ai'} label="AI 重新生成" creditCost="每生成一次消耗 xx 算力" onChange={() => setBackupTitleStrategy('ai')} />
                       </div>

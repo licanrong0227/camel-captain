@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Calendar, ChevronDown, ChevronUp, Search, X } from 'lucide-react';
 import './advanced-filter.css';
+import { CategoryCascader } from './CategoryCascader';
 import {
   DEFAULT_PROVIDER,
   isHighRiskOrder,
@@ -30,6 +31,7 @@ export interface AdvFilterValues {
   tracking: AdvRange;
   itemCode: string;
   productName: string;
+  categories: string[];
   qtyMin: string;
   qtyMax: string;
   itemCount: string;
@@ -84,6 +86,7 @@ export function createEmptyAdvFilter(): AdvFilterValues {
     tracking: emptyRange(),
     itemCode: '',
     productName: '',
+    categories: [],
     qtyMin: '',
     qtyMax: '',
     itemCount: '全部',
@@ -427,6 +430,15 @@ function orderMatches(order: Order, v: AdvFilterValues): boolean {
     const kw = v.productName.trim().toLowerCase();
     if (!order.products.some((p) => p.itemName.toLowerCase().includes(kw))) return false;
   }
+  if (v.categories.length > 0) {
+    if (
+      !order.products.some((p) =>
+        v.categories.some((c) => p.category === c || p.category.startsWith(`${c} > `)),
+      )
+    ) {
+      return false;
+    }
+  }
   const qty = sumQty(order.products);
   if (!inRange(qty, v.qtyMin, v.qtyMax)) return false;
   if (v.itemCount === '单件订单' && qty !== 1) return false;
@@ -608,6 +620,7 @@ export function buildActiveFilterTags(v: AdvFilterValues): ActiveFilterTag[] {
   addMulti('countries', '买家国家', v.countries);
   addSingle('itemCode', '在线商品编码', v.itemCode.trim(), ['itemCode']);
   addSingle('productName', '商品名称', v.productName.trim(), ['productName']);
+  addMulti('categories', '商品所属类目', v.categories);
   addRange('qty', '购买数量', v.qtyMin, v.qtyMax, ['qtyMin', 'qtyMax']);
   if (v.itemCount && v.itemCount !== '全部') addEnum('itemCount', '订单商品件数', v.itemCount);
   addRange('amount', '初始订单金额', v.amountMin, v.amountMax, ['amountMin', 'amountMax'], 'USD');
@@ -816,7 +829,7 @@ export function AdvancedFilterDialog({
 
   const showTime =
     match('时间', '订单5天上网', ...TIME_FIELDS.map((f) => f.label)) || (!kw.trim() && true);
-  const showGoods = match('商品信息', '在线商品编码', '商品名称', '购买数量', '订单商品件数', '全部', '单件订单', '多件订单') || !kw.trim();
+  const showGoods = match('商品信息', '在线商品编码', '商品名称', '商品所属类目', '购买数量', '订单商品件数', '全部', '单件订单', '多件订单') || !kw.trim();
   const showAmount = match('金额信息', '初始订单金额', '合计收入', '商品单价', '美元') || !kw.trim();
   const showRemark =
     match('备注标记', '买家备注', '卖家备注', '拣货备注', '标记', '测试', '哈吉米', '补发单', 'IM自动回复', '请款标识', '未请款', '已请款') || !kw.trim();
@@ -952,6 +965,16 @@ export function AdvancedFilterDialog({
                         onMax={(v) => set('qtyMax', v)}
                         placeholderMin="最小件数"
                         placeholderMax="最大件数"
+                      />
+                    </div>
+                  ) : null}
+                  {match('商品所属类目') ? (
+                    <div className="adv-field">
+                      <span className="adv-label">商品所属类目</span>
+                      <CategoryCascader
+                        width={170}
+                        value={draft.categories}
+                        onChange={(next) => set('categories', next)}
                       />
                     </div>
                   ) : null}

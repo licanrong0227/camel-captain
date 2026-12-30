@@ -1,12 +1,17 @@
 import React, { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+export const WAYBILL_RULE_TIP =
+  `按商品成本金额比例：按各商品成本金额占比自动分摊，尾差并入分摊额最大的一行。
+手工指定：逐行填写分摊金额，合计须等于运费池净额。`;
 export const SHIPPING_FEE_COLUMN_TIP =
-  '仅分摊采购侧运费（不含国际运费）；按运单分摊到商品行与订单，过对账日的调整记入下期冲抵';
+  '仅分摊采购侧运费（不含国际运费）；按运单分摊到商品行与订单，同月退费直接冲减原运单分摊，次月退费记入发生月并回溯关联原采购记录';
 export const FREIGHT_ADJUST_COLUMN_TIP =
-  '对账日后发生的退款 / 退运费 / 商品成本调整，按分摊流水记入下期冲抵';
+  '次月发生的退费 / 退运费按分摊流水记入发生月，并回溯关联原采购记录';
+export const GOODS_REFUND_COLUMN_TIP =
+  '商品退款按采购单退款记录归集：指定商品退款直接冲减对应商品成本；整单退款按商品成本金额比例分摊，尾差计入成本金额最大行；同月退款冲减原商品成本，跨月退款记入发生月并回溯关联原采购单';
 
-export function ExclaimTip({ text, className = '' }: { text: string; className?: string }) {
+function TipIcon({ text, symbol, className = '' }: { text: string; symbol: string; className?: string }) {
   const anchorRef = useRef<HTMLSpanElement>(null);
   const [tip, setTip] = useState<{ left: number; top: number } | null>(null);
   const showTip = () => {
@@ -31,7 +36,7 @@ export function ExclaimTip({ text, className = '' }: { text: string; className?:
         onBlur={hideTip}
         onClick={(event) => event.stopPropagation()}
       >
-        !
+        {symbol}
       </span>
       {tip
         ? createPortal(
@@ -43,4 +48,12 @@ export function ExclaimTip({ text, className = '' }: { text: string; className?:
         : null}
     </>
   );
+}
+
+export function ExclaimTip({ text, className = '' }: { text: string; className?: string }) {
+  return <TipIcon text={text} symbol="!" className={className} />;
+}
+
+export function QuestionTip({ text, className = '' }: { text: string; className?: string }) {
+  return <TipIcon text={text} symbol="?" className={className} />;
 }

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, X, ZoomIn } from 'lucide-react';
+import { Check, ChevronDown, ExternalLink, X, ZoomIn } from 'lucide-react';
 import type { Order, OrderPurchaseMethod, OrderPurchaseSelection, Product } from '../data/orders';
 import { ORDER_PURCHASE_METHOD_LABELS, summarizePurchase } from '../data/orders';
 import type { ToastType } from './ui';
@@ -1263,18 +1263,33 @@ export function OrderPurchaseDialog({
                             <div className="mo-po-item-source" onClick={(event) => event.stopPropagation()}>
                               <span className="mo-po-item-source-label">采购源</span>
                               {rowSources.length > 0 ? (
-                                <SelectBox
-                                  value={sourceValue}
-                                  options={rowSources}
-                                  width={420}
-                                  size="small"
-                                  portal
-                                  placeholder="请选择采购源"
-                                  onChange={(value) => {
-                                    setSourceMap((prev) => ({ ...prev, [key]: value }));
-                                    setError('');
-                                  }}
-                                />
+                                <>
+                                  <SelectBox
+                                    value={sourceValue}
+                                    options={rowSources}
+                                    width={420}
+                                    size="small"
+                                    portal
+                                    placeholder="请选择采购源"
+                                    onChange={(value) => {
+                                      setSourceMap((prev) => ({ ...prev, [key]: value }));
+                                      setError('');
+                                    }}
+                                  />
+                                  {sourceValue ? (
+                                    <button
+                                      type="button"
+                                      className="mo-po-source-jump"
+                                      title="跳转到采购源页面"
+                                      onClick={() =>
+                                        window.open(sourceValue, '_blank', 'noopener,noreferrer')
+                                      }
+                                    >
+                                      跳转
+                                      <ExternalLink size={12} />
+                                    </button>
+                                  ) : null}
+                                </>
                               ) : (
                                 <span className="mo-po-item-source-empty">
                                   当前商品没有对应平台的采购源，无法采购

@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import type { OrderBlock, OrderRowRef, Product } from '../data/orders';
 import { cny, isMergedOrder, money, summarizePurchase, sumQty } from '../data/orders';
+import { topCategory } from '../data/categories';
 import { Copyable, copyText, Flag as CountryFlag } from './ui';
 
 const TAG_CLASS: Record<string, string> = {
@@ -459,6 +460,9 @@ function OrderRowItem({
               <div className="prod-info">
                 <div className="prod-title" title={product.itemName}>
                   {product.itemName}
+                </div>
+                <div className="prod-category" title={topCategory(product.category)}>
+                  {topCategory(product.category)}
                 </div>
                 <div className="prod-spec">
                   {product.attrs.map((attr) => (

@@ -237,6 +237,18 @@
   border-color: #f56c6c;
 }
 
+.vp-datetime-trigger.is-disabled,
+.vp-datetime-trigger.is-disabled:hover {
+  background: #f5f7fa;
+  border-color: #e4e7ed;
+  color: #606266;
+  cursor: not-allowed;
+}
+
+.vp-datetime-trigger.is-disabled .vp-datetime-icon {
+  color: #c0c4cc;
+}
+
 .vp-datetime-text {
   flex: 1;
   min-width: 0;

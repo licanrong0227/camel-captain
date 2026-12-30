@@ -1008,7 +1008,7 @@ const AiCloneDialog = () => {
   const [keyword, setKeyword] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [titleOn, setTitleOn] = useState(false);
-  const [titleMode, setTitleMode] = useState<'shuffle' | 'ai'>('shuffle');
+  const [titleMode, setTitleMode] = useState<'ai'>('ai');
   const [titleKeywords, setTitleKeywords] = useState('');
   const [imageOn, setImageOn] = useState(false);
   const [imageMode, setImageMode] = useState<'shuffle' | 'sku' | 'upload' | 'watermark' | 'collage'>('shuffle');
@@ -1309,7 +1309,7 @@ const AiCloneDialog = () => {
       }
     }
     const configs = [
-      titleOn ? (titleMode === 'ai' ? '标题 AI 重新生成' : '标题随机打乱') : '',
+      titleOn ? '标题 AI 重新生成' : '',
       imageOn
         ? (
           imageMode === 'sku'
@@ -1470,18 +1470,11 @@ const AiCloneDialog = () => {
                       {titleOn ? (
                         <>
                           <div className="acd-option-list">
-                            <Radio checked={titleMode === 'shuffle'} onChange={() => setTitleMode('shuffle')}>
-                              随机打乱
-                            </Radio>
                             <Radio checked={titleMode === 'ai'} onChange={() => setTitleMode('ai')}>
                               AI 重新生成
                             </Radio>
                           </div>
-                          {titleMode === 'shuffle' ? (
-                            <p className="acd-hint">打乱标题中的词序，降低重复铺货风险。</p>
-                          ) : (
-                            <AiKeywordField value={titleKeywords} onChange={setTitleKeywords} />
-                          )}
+                          <AiKeywordField value={titleKeywords} onChange={setTitleKeywords} />
                         </>
                       ) : null}
                     </div>

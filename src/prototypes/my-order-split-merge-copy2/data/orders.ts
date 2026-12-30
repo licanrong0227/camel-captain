@@ -252,6 +252,7 @@ export interface Product {
   remarkBuyer: string;
   remarkSeller: string;
   pickingRemark: string;
+  category: string;
 }
 
 export interface DeclareRow {
@@ -533,6 +534,7 @@ export function pBrush(qty = 1, purchases?: PurchaseRecord[]): Product {
   return {
     id: 'p-brush',
     itemName: "Men's White Graphic Print Crew Neck T-Shirt with Short Sleeves",
+    category: '服装 > 男装 > 男士T恤和Polo衫 > 男士T恤',
     img: brushImg,
     sources: [
       { platform: '1688', url: 'https://detail.1688.com/offer/838582300239.html' },
@@ -559,6 +561,7 @@ export function pTote(qty = 1, purchases?: PurchaseRecord[]): Product {
   return {
     id: 'p-tote',
     itemName: "Women's Black Large-Capacity Tote Bag with Long Shoulder Strap",
+    category: '箱包及箱包辅料 > 时装包 > 单肩包',
     img: toteImg,
     sources: [{ platform: '1688', url: 'https://detail.1688.com/offer/789012345678.html' }],
     purchases,
@@ -582,6 +585,7 @@ export function pChain(qty = 1, purchases?: PurchaseRecord[]): Product {
   return {
     id: 'p-chain',
     itemName: 'Ivory Soft Leather Underarm Bag with Circular Clasp',
+    category: '箱包及箱包辅料 > 时装包 > 腋下包',
     img: chainImg,
     sources: [
       { platform: '1688', url: 'https://detail.1688.com/offer/679012345678.html' },
@@ -608,6 +612,7 @@ export function pClogs(qty = 1, purchases?: PurchaseRecord[]): Product {
   return {
     id: 'p-clogs',
     itemName: 'Khaki Closed-Toe Clogs with Buckle Strap and Non-Slip Sole',
+    category: '鞋 > 男鞋 > 休闲鞋',
     img: clogsImg,
     sources: [{ platform: '1688', url: 'https://detail.1688.com/offer/821556703341.html' }],
     purchases,
@@ -631,6 +636,7 @@ export function pBurgundy(qty = 1, purchases?: PurchaseRecord[]): Product {
   return {
     id: 'p-burgundy',
     itemName: "Women's Grey Two-Piece Set with Zip Front Top and Wide-Leg Pants",
+    category: '服装 > 女装 > 女式套装',
     img: burgundyImg,
     sources: [
       { platform: '1688', url: 'https://detail.1688.com/offer/831204567890.html' },
@@ -924,6 +930,248 @@ export function createInitialOrders(): Order[] {
     mergeStatus: 2,
   };
 
+  const cancelSplitBaseTimes = () =>
+    times({
+      create: '2026-12-26 09:10:00',
+      pay: '2026-12-26 09:12:00',
+      audit: '2026-12-26 09:40:00',
+      purchase: '2026-12-26 10:05:00',
+      deadline: '2027-01-09 09:12:00',
+    });
+  const cancelSplitBaseWarnings = { purchase: '-', ship: '发货剩余9天22时', onlineStatus: '-', trackUpdate: '-' };
+
+  const cancelSplitNone: Order = {
+    id: 80130,
+    platOrderNo: '323800625101',
+    tags: ['已支付', '等待发货'],
+    statusKey: 'picking',
+    storeId: 2,
+    storeName: '日常精选',
+    products: [pTote(2), pChain(1)],
+    buyer: LENA,
+    times: cancelSplitBaseTimes(),
+    warnings: { ...cancelSplitBaseWarnings },
+    logistics: { provider: DEFAULT_PROVIDER, deliveryNos: [] },
+    salesUsd: 88.0,
+    incomeUsd: 72.16,
+    childOrders: [
+      {
+        id: 80253,
+        platOrderNo: '323800625101',
+        tags: ['等待发货'],
+        statusKey: 'picking',
+        storeId: 2,
+        storeName: '日常精选',
+        products: [pTote(1)],
+        buyer: LENA,
+        times: cancelSplitBaseTimes(),
+        warnings: { ...cancelSplitBaseWarnings },
+        logistics: { provider: DEFAULT_PROVIDER, deliveryNos: [] },
+        salesUsd: 32.0,
+        incomeUsd: 0,
+        packageNo: '80253',
+        splitParentId: 80130,
+      },
+      {
+        id: 80254,
+        platOrderNo: '323800625101',
+        tags: ['等待发货'],
+        statusKey: 'picking',
+        storeId: 2,
+        storeName: '日常精选',
+        products: [pTote(1), pChain(1)],
+        buyer: LENA,
+        times: cancelSplitBaseTimes(),
+        warnings: { ...cancelSplitBaseWarnings },
+        logistics: { provider: DEFAULT_PROVIDER, deliveryNos: [] },
+        salesUsd: 56.0,
+        incomeUsd: 0,
+        packageNo: '80254',
+        splitParentId: 80130,
+      },
+    ],
+  };
+
+  const cancelSplitSingle: Order = {
+    id: 80131,
+    platOrderNo: '323800625102',
+    tags: ['已支付', '等待发货'],
+    statusKey: 'picking',
+    storeId: 2,
+    storeName: '日常精选',
+    products: [pTote(1), pChain(2)],
+    buyer: LENA,
+    times: cancelSplitBaseTimes(),
+    warnings: { ...cancelSplitBaseWarnings },
+    logistics: { provider: DEFAULT_PROVIDER, deliveryNos: [] },
+    salesUsd: 80.0,
+    incomeUsd: 65.6,
+    childOrders: [
+      {
+        id: 80255,
+        platOrderNo: '323800625102',
+        tags: ['等待发货'],
+        statusKey: 'picking',
+        storeId: 2,
+        storeName: '日常精选',
+        products: [pTote(1)],
+        buyer: LENA,
+        times: cancelSplitBaseTimes(),
+        warnings: { ...cancelSplitBaseWarnings },
+        logistics: { provider: DEFAULT_PROVIDER, deliveryNos: ['LP425834501CN'] },
+        salesUsd: 32.0,
+        incomeUsd: 0,
+        packageNo: '80255',
+        splitParentId: 80131,
+      },
+      {
+        id: 80256,
+        platOrderNo: '323800625102',
+        tags: ['等待发货'],
+        statusKey: 'picking',
+        storeId: 2,
+        storeName: '日常精选',
+        products: [pChain(2)],
+        buyer: LENA,
+        times: cancelSplitBaseTimes(),
+        warnings: { ...cancelSplitBaseWarnings },
+        logistics: { provider: DEFAULT_PROVIDER, deliveryNos: [] },
+        salesUsd: 48.0,
+        incomeUsd: 0,
+        packageNo: '80256',
+        splitParentId: 80131,
+      },
+    ],
+  };
+
+  const cancelSplitMulti: Order = {
+    id: 80132,
+    platOrderNo: '323800625103',
+    tags: ['已支付', '等待发货'],
+    statusKey: 'picking',
+    storeId: 2,
+    storeName: '日常精选',
+    products: [pTote(1), pClogs(1), pChain(1)],
+    buyer: LENA,
+    times: cancelSplitBaseTimes(),
+    warnings: { ...cancelSplitBaseWarnings },
+    logistics: { provider: DEFAULT_PROVIDER, deliveryNos: [] },
+    salesUsd: 73.1,
+    incomeUsd: 59.94,
+    childOrders: [
+      {
+        id: 80257,
+        platOrderNo: '323800625103',
+        tags: ['等待发货'],
+        statusKey: 'picking',
+        storeId: 2,
+        storeName: '日常精选',
+        products: [pTote(1)],
+        buyer: LENA,
+        times: cancelSplitBaseTimes(),
+        warnings: { ...cancelSplitBaseWarnings },
+        logistics: { provider: DEFAULT_PROVIDER, deliveryNos: ['LP425834502CN'] },
+        salesUsd: 32.0,
+        incomeUsd: 0,
+        packageNo: '80257',
+        splitParentId: 80132,
+      },
+      {
+        id: 80258,
+        platOrderNo: '323800625103',
+        tags: ['等待发货'],
+        statusKey: 'picking',
+        storeId: 2,
+        storeName: '日常精选',
+        products: [pClogs(1)],
+        buyer: LENA,
+        times: cancelSplitBaseTimes(),
+        warnings: { ...cancelSplitBaseWarnings },
+        logistics: { provider: DEFAULT_PROVIDER, deliveryNos: ['LP425834503CN'] },
+        salesUsd: 17.1,
+        incomeUsd: 0,
+        packageNo: '80258',
+        splitParentId: 80132,
+      },
+      {
+        id: 80259,
+        platOrderNo: '323800625103',
+        tags: ['等待发货'],
+        statusKey: 'picking',
+        storeId: 2,
+        storeName: '日常精选',
+        products: [pChain(1)],
+        buyer: LENA,
+        times: cancelSplitBaseTimes(),
+        warnings: { ...cancelSplitBaseWarnings },
+        logistics: { provider: DEFAULT_PROVIDER, deliveryNos: [] },
+        salesUsd: 24.0,
+        incomeUsd: 0,
+        packageNo: '80259',
+        splitParentId: 80132,
+      },
+    ],
+  };
+
+  const cancelSplitSubmitted: Order = {
+    id: 80133,
+    platOrderNo: '323800625104',
+    tags: ['已支付', '等待发货'],
+    statusKey: 'warehouse',
+    storeId: 2,
+    storeName: '日常精选',
+    products: [pTote(2)],
+    buyer: LENA,
+    times: cancelSplitBaseTimes(),
+    warnings: { ...cancelSplitBaseWarnings },
+    logistics: { provider: DEFAULT_PROVIDER, deliveryNos: [] },
+    salesUsd: 64.0,
+    incomeUsd: 52.48,
+    childOrders: [
+      {
+        id: 80260,
+        platOrderNo: '323800625104',
+        tags: ['等待发货'],
+        statusKey: 'warehouse',
+        storeId: 2,
+        storeName: '日常精选',
+        products: [pTote(1)],
+        buyer: LENA,
+        times: times({
+          create: '2026-12-26 09:10:00',
+          pay: '2026-12-26 09:12:00',
+          audit: '2026-12-26 09:40:00',
+          purchase: '2026-12-26 10:05:00',
+          tracking: '2026-12-26 10:20:00',
+          deadline: '2027-01-09 09:12:00',
+        }),
+        warnings: { ...cancelSplitBaseWarnings },
+        logistics: { provider: DEFAULT_PROVIDER, deliveryNos: ['LP425834505CN'], trackSubmitted: true },
+        salesUsd: 32.0,
+        incomeUsd: 0,
+        packageNo: '80260',
+        splitParentId: 80133,
+      },
+      {
+        id: 80261,
+        platOrderNo: '323800625104',
+        tags: ['等待发货'],
+        statusKey: 'warehouse',
+        storeId: 2,
+        storeName: '日常精选',
+        products: [pTote(1)],
+        buyer: LENA,
+        times: cancelSplitBaseTimes(),
+        warnings: { ...cancelSplitBaseWarnings },
+        logistics: { provider: DEFAULT_PROVIDER, deliveryNos: ['LP425834506CN'] },
+        salesUsd: 32.0,
+        incomeUsd: 0,
+        packageNo: '80261',
+        splitParentId: 80133,
+      },
+    ],
+  };
+
   return [
     {
       id: 80111,
@@ -1028,6 +1276,10 @@ export function createInitialOrders(): Order[] {
     mergedPickingA,
     mergedPickingB,
     splitOrigin,
+    cancelSplitNone,
+    cancelSplitSingle,
+    cancelSplitMulti,
+    cancelSplitSubmitted,
     {
       id: 80101,
       platOrderNo: '323800620137',
@@ -1329,7 +1581,7 @@ export function genMergePackageNo(): string {
   return `261219${tail}${packageSeq % 10}`;
 }
 
-let packageIdSeq = 80252;
+let packageIdSeq = 80261;
 let syntheticIdSeq = 81000;
 
 export function genSplitPackageId(): string {

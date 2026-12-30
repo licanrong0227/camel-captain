@@ -35,7 +35,7 @@ import { OrderTable } from './components/OrderTable';
 import { SelectBox } from './components/SelectBox';
 import { SplitDialog, type SplitInitialScenario } from './components/SplitDialog';
 import { MergeDialog, type MergeInitialScenario, type MergeTrackChoice } from './components/MergeDialog';
-import { SplitOriginDialog, PackageDialog, UnmergeDialog, RowPromptDialog, RouteAuditDialog, ApplyWaybillDialog, type UnmergePackageInfo, ChannelDialog, ZipDialog, PurchaseInfoDialog, ImportSourceDialog } from './components/Dialogs';
+import { SplitOriginDialog, PackageDialog, UnmergeDialog, CancelSplitDialog, RowPromptDialog, RouteAuditDialog, ApplyWaybillDialog, type UnmergePackageInfo, ChannelDialog, ZipDialog, PurchaseInfoDialog, ImportSourceDialog } from './components/Dialogs';
 import { OrderPurchaseDialog, type OrderPurchaseItem } from './components/OrderPurchaseDialog';
 import UnifiedExportDialog from '../common/UnifiedExportDialog';
 import { EXPORT_PAGE_KEYS, type ExportSourcePage } from '../common/unified-export-data';
@@ -55,7 +55,7 @@ import {
   createDefaultOrderConfig,
   type OrderConfigValues,
 } from './components/OrderConfigDialog';
-import { ToastHost, ConfirmDialog, Copyable, type ToastState, type ToastType } from './components/ui';
+import { ToastHost, ConfirmDialog, type ToastState, type ToastType } from './components/ui';
 import {
   TABS,
   createInitialOrders,
@@ -350,6 +350,7 @@ export default function MyOrderSplitMergePage() {
   } | null>(null);
   const [declareOpen, setDeclareOpen] = useState(false);
   const [originParentId, setOriginParentId] = useState<number | null>(null);
+  const [cancelSplitParentId, setCancelSplitParentId] = useState<number | null>(null);
   const [channelTarget, setChannelTarget] = useState<{
     rows: OrderRowRef[];
     current: string;
@@ -664,6 +665,14 @@ export default function MyOrderSplitMergePage() {
       notify('error', '运单号已提交到平台，无法拆包');
       return;
     }
+    if (o.statusKey === 'completed') {
+      notify('error', '订单已妥投，无法拆包');
+      return;
+    }
+    if (o.statusKey === 'void') {
+      notify('error', '订单已作废，无法拆包');
+      return;
+    }
     if (sumQty(o.products) < 2) {
       notify('warning', '订单商品不足以拆成多个包裹');
       return;
@@ -720,52 +729,48 @@ export default function MyOrderSplitMergePage() {
     notify('success', '拆包成功');
   };
 
+  const isChildOrderShipped = (child: Order) =>
+    child.statusKey === 'shipping' ||
+    child.statusKey === 'completed' ||
+    (child.statusKey === 'warehouse' && child.times.outbound !== '-') ||
+    child.tags.some((tag) => ['已发货', '已签收', '部分发货'].includes(tag));
+
   const handleCancelSplit = (parent: Order) => {
-    const childTracks = (parent.childOrders || [])
-      .map((child) => ({ child, nos: child.logistics.deliveryNos.filter(Boolean) }))
-      .filter((item) => item.nos.length > 0);
-    setConfirmState({
-      title: '取消拆包',
-      content: (
-        <>
-          <div>确定取消该订单的拆包吗？</div>
-          {childTracks.length > 0 ? (
-            <div className="cancel-split-tracks">
-              <div className="cancel-split-tracks-tip">
-                以下子单已申请运单号，未发货的运单号可在其他运单中复用，点击可复制：
-              </div>
-              {childTracks.map(({ child, nos }) => {
-                const shipped =
-                  child.tags.includes('已发货') || child.tags.includes('已签收') || child.statusKey === 'completed';
-                return (
-                  <div className="cancel-split-track-row" key={child.id}>
-                    <span className="cancel-split-track-pkg">包裹 ID {child.packageNo || '-'}</span>
-                    <span className={`o-tag ${shipped ? 'o-tag--success' : 'o-tag--warn'}`}>
-                      {shipped ? '已发货' : '未发货'}
-                    </span>
-                    <span className="cancel-split-track-nos">
-                      {nos.map((no) => (
-                        <Copyable key={no} value={no} className="cancel-split-track-no" onCopied={handleCopy}>
-                          {no}
-                        </Copyable>
-                      ))}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          ) : null}
-        </>
-      ),
-      onConfirm: () => {
-        setOrders((prev) => prev.map((o) => (o.id === parent.id ? { ...o, childOrders: undefined } : o)));
-        setOriginParentId(null);
-        setExpandedId(null);
-        clearSelection();
-        notify('success', '取消拆包成功');
-      },
-    });
+    const children = parent.childOrders || [];
+    if (parent.tags.includes('部分发货') || children.some(isChildOrderShipped)) {
+      notify('error', '已有子单发货，无法取消拆包');
+      return;
+    }
+    if (children.some((child) => orderSubmittedToPlatform(child))) {
+      notify('error', '子单运单号已提交平台，无法取消拆包');
+      return;
+    }
+    setCancelSplitParentId(parent.id);
   };
+
+  const handleCancelSplitConfirm = (parent: Order, selectedNo: string | null) => {
+    setOrders((prev) =>
+      prev.map((o) => {
+        if (o.id !== parent.id) return o;
+        return {
+          ...o,
+          childOrders: undefined,
+          logistics: { ...o.logistics, deliveryNos: selectedNo ? [selectedNo] : [] },
+          delivery: { ...(o.delivery || {}), deliveryNo: selectedNo || '' },
+        };
+      }),
+    );
+    setCancelSplitParentId(null);
+    setOriginParentId(null);
+    setExpandedId(null);
+    clearSelection();
+    notify('success', '取消拆包成功');
+  };
+
+  const cancelSplitParent = useMemo(
+    () => orders.find((o) => o.id === cancelSplitParentId && o.childOrders && o.childOrders.length > 0) || null,
+    [orders, cancelSplitParentId],
+  );
 
   const originParent = useMemo(
     () => orders.find((o) => o.id === originParentId && o.childOrders && o.childOrders.length > 0) || null,
@@ -1594,6 +1599,7 @@ export default function MyOrderSplitMergePage() {
     setUnmergeState(null);
     setDeclareOpen(false);
     setOriginParentId(null);
+    setCancelSplitParentId(null);
     setChannelTarget(null);
     setZipOpen(false);
     setPurchaseTarget(null);
@@ -1652,6 +1658,12 @@ export default function MyOrderSplitMergePage() {
         else notify('warning', '未找到可拆包的演示订单');
         break;
       }
+      case 'split-no-track': {
+        const order = orders.find((o) => o.id === 80104);
+        if (order) setSplitOrder(order);
+        else notify('warning', '未找到可拆包的演示订单');
+        break;
+      }
       case 'split-child': {
         const row = rowOf(80251);
         if (row) handleSplitClick(row);
@@ -1700,8 +1712,28 @@ export default function MyOrderSplitMergePage() {
         break;
       }
       case 'split-not-enough': {
-        const row = rowOf(80104);
+        const row = rowOf(80105);
         if (row) handleSplitClick(row);
+        break;
+      }
+      case 'split-completed': {
+        const row = rowOf(80104);
+        if (row) {
+          handleSplitClick({
+            ...row,
+            order: { ...row.order, statusKey: 'completed', tags: ['已支付', '已签收'] },
+          });
+        }
+        break;
+      }
+      case 'split-void': {
+        const row = rowOf(80104);
+        if (row) {
+          handleSplitClick({
+            ...row,
+            order: { ...row.order, statusKey: 'void', tags: ['已作废'] },
+          });
+        }
         break;
       }
       case 'merge': {
@@ -1806,7 +1838,27 @@ export default function MyOrderSplitMergePage() {
         break;
       }
       case 'cancel-split': {
+        const parent = orders.find((o) => o.id === 80132);
+        if (parent) handleCancelSplit(parent);
+        break;
+      }
+      case 'cancel-split-none': {
+        const parent = orders.find((o) => o.id === 80130);
+        if (parent) handleCancelSplit(parent);
+        break;
+      }
+      case 'cancel-split-single': {
+        const parent = orders.find((o) => o.id === 80131);
+        if (parent) handleCancelSplit(parent);
+        break;
+      }
+      case 'cancel-split-shipped': {
         const parent = orders.find((o) => o.id === 80099);
+        if (parent) handleCancelSplit(parent);
+        break;
+      }
+      case 'cancel-split-submitted': {
+        const parent = orders.find((o) => o.id === 80133);
         if (parent) handleCancelSplit(parent);
         break;
       }
@@ -2453,6 +2505,18 @@ export default function MyOrderSplitMergePage() {
         parent={originParent}
         onClose={() => setOriginParentId(null)}
         onCancelSplit={handleCancelSplit}
+        onCopy={handleCopy}
+      />
+      <CancelSplitDialog
+        open={!!cancelSplitParent}
+        parent={cancelSplitParent}
+        onClose={() => {
+          setCancelSplitParentId(null);
+          setDialogRequest(null);
+        }}
+        onConfirm={(selectedNo) => {
+          if (cancelSplitParent) handleCancelSplitConfirm(cancelSplitParent, selectedNo);
+        }}
         onCopy={handleCopy}
       />
       <PackageDialog

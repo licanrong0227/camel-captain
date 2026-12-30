@@ -20,7 +20,7 @@
 .pr-metrics {
   flex-shrink: 0;
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 12px;
   padding: 2px 20px 12px;
 }
@@ -155,14 +155,14 @@
   color: #ff781f;
 }
 
-.pr-source-tags {
+.pr-method-tags {
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 4px;
 }
 
-.pr-source-tag {
+.pr-method-tag {
   display: inline-flex;
   align-items: center;
   height: 20px;
@@ -173,12 +173,17 @@
   white-space: nowrap;
 }
 
-.pr-source-tag--system {
+.pr-method-tag--online {
   background: #e8f3ff;
   color: #2c7bfc;
 }
 
-.pr-source-tag--virtual {
+.pr-method-tag--invite {
+  background: #f0f9eb;
+  color: #67c23a;
+}
+
+.pr-method-tag--manual {
   background: #fff1e3;
   color: #ff7d29;
 }

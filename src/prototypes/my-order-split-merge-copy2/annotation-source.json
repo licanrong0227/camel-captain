@@ -100,6 +100,12 @@
                       },
                       {
                         "type": "route",
+                        "id": "route-my-order-split-no-track",
+                        "title": "拆包弹窗（无运单号）",
+                        "route": "my-order-split-merge:split-no-track"
+                      },
+                      {
+                        "type": "route",
                         "id": "route-my-order-origin",
                         "title": "原订单信息",
                         "route": "my-order-split-merge:origin"
@@ -142,6 +148,18 @@
                       },
                       {
                         "type": "route",
+                        "id": "route-my-order-split-completed",
+                        "title": "订单已妥投无法拆包",
+                        "route": "my-order-split-merge:split-completed"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-split-void",
+                        "title": "订单已作废无法拆包",
+                        "route": "my-order-split-merge:split-void"
+                      },
+                      {
+                        "type": "route",
                         "id": "route-my-order-split-not-enough",
                         "title": "商品不足无法拆包",
                         "route": "my-order-split-merge:split-not-enough"
@@ -181,8 +199,32 @@
                       {
                         "type": "route",
                         "id": "route-my-order-cancel-split",
-                        "title": "取消拆包确认",
+                        "title": "取消拆包确认（多个运单号）",
                         "route": "my-order-split-merge:cancel-split"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-cancel-split-none",
+                        "title": "取消拆包确认（无运单号）",
+                        "route": "my-order-split-merge:cancel-split-none"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-cancel-split-single",
+                        "title": "取消拆包确认（单个运单号）",
+                        "route": "my-order-split-merge:cancel-split-single"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-cancel-split-shipped",
+                        "title": "部分子单已发货无法取消拆包",
+                        "route": "my-order-split-merge:cancel-split-shipped"
+                      },
+                      {
+                        "type": "route",
+                        "id": "route-my-order-cancel-split-submitted",
+                        "title": "子单运单号已提交平台无法取消拆包",
+                        "route": "my-order-split-merge:cancel-split-submitted"
                       }
                     ]
                   },

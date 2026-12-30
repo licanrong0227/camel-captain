@@ -1549,6 +1549,16 @@ input {
   cursor: pointer;
 }
 
+.prod-category {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--mo-text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: -2px 0 4px;
+}
+
 .prod-spec {
   display: flex;
   flex-wrap: wrap;
@@ -3392,6 +3402,26 @@ input {
 
 .cancel-split-track-no {
   font-size: 12px;
+}
+
+.mo-cancel-split-confirm {
+  width: 460px;
+}
+
+.mo-cancel-split-confirm .mo-confirm-body {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.cancel-split-options {
+  gap: 6px;
+}
+
+.cancel-split-choice-hint {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--mo-text-2);
 }
 
 .mo-toast-wrap {

@@ -834,6 +834,7 @@ const detailOps: { id: string; label: string }[] = [
   { id: 'image-post', label: '图像附加到详情后面' },
   { id: 'delete-image', label: '删除详情图像' },
   { id: 'rel-template', label: '插入产品模板' },
+  { id: 'detail-template', label: '选择详情模板' },
 ];
 
 // 插入产品模板：按店铺分别选择模板，模板内容可选择附加到详情前面或后面
@@ -1524,7 +1525,140 @@ function WeightTierStepper({
 }
 
 // ===== 详情页面：富文本编辑器外壳 =====
+const detailRichTemplates = [
+  { id: 'detail-tpl-1', name: '通用产品详情模板', html: '<p><strong>产品亮点</strong></p><p>精选优质材质，做工细致，适合日常使用与礼品赠送。</p>' },
+  { id: 'detail-tpl-2', name: '新品推荐模板', html: '<p><strong>新品上市</strong></p><p>全新款式，限时上新，欢迎选购。</p>' },
+  { id: 'detail-tpl-3', name: '促销活动模板', html: '<p><strong>活动说明</strong></p><p>活动期间下单享专属优惠，数量有限，售完即止。</p>' },
+  { id: 'detail-tpl-4', name: '售后说明模板', html: '<p><strong>售后说明</strong></p><p>如收到商品有任何问题，请及时联系在线客服为您处理。</p>' },
+];
+
+type DetailRichTemplate = (typeof detailRichTemplates)[number];
+
+function DetailTemplateSelect({ value, placeholder, className, onChange }: {
+  value: string;
+  placeholder: string;
+  className?: string;
+  onChange: (tpl: DetailRichTemplate) => void;
+}) {
+  const triggerRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [tplOpen, setTplOpen] = useState(false);
+  const [tplKeyword, setTplKeyword] = useState('');
+  const [tplPos, setTplPos] = useState<{ left: number; top?: number; bottom?: number; width: number }>({ left: 0, width: 200 });
+  const selectedTpl = detailRichTemplates.find((item) => item.id === value);
+  const filteredTemplates = detailRichTemplates.filter((item) => item.name.includes(tplKeyword.trim()));
+
+  const placePanel = () => {
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const openUp = rect.bottom + 4 + 200 > window.innerHeight;
+    setTplPos({
+      left: rect.left,
+      width: rect.width,
+      ...(openUp ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }),
+    });
+  };
+
+  useEffect(() => {
+    if (!tplOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (triggerRef.current?.contains(e.target as Node) || panelRef.current?.contains(e.target as Node)) return;
+      setTplOpen(false);
+    };
+    const reposition = () => placePanel();
+    document.addEventListener('mousedown', onDown);
+    window.addEventListener('resize', reposition);
+    window.addEventListener('scroll', reposition, true);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      window.removeEventListener('resize', reposition);
+      window.removeEventListener('scroll', reposition, true);
+    };
+  }, [tplOpen]);
+
+  const toggleTplPanel = () => {
+    if (tplOpen) {
+      setTplOpen(false);
+      return;
+    }
+    placePanel();
+    setTplKeyword('');
+    setTplOpen(true);
+  };
+
+  const pickTemplate = (id: string) => {
+    const tpl = detailRichTemplates.find((item) => item.id === id);
+    if (!tpl) return;
+    setTplOpen(false);
+    onChange(tpl);
+  };
+
+  return (
+    <>
+      <div
+        ref={triggerRef}
+        className={`ae-rich-tpl-trigger${tplOpen ? ' is-open' : ''}${className ? ` ${className}` : ''}`}
+        role="combobox"
+        tabIndex={0}
+        aria-expanded={tplOpen}
+        onClick={toggleTplPanel}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            toggleTplPanel();
+          }
+        }}
+      >
+        <span className={`ae-rich-tpl-label${selectedTpl ? '' : ' is-placeholder'}`}>
+          {selectedTpl ? selectedTpl.name : placeholder}
+        </span>
+        <ChevronDown />
+      </div>
+      {tplOpen &&
+        createPortal(
+          <div
+            className="ae-rich-tpl-panel"
+            ref={panelRef}
+            style={{
+              left: tplPos.left,
+              width: tplPos.width,
+              ...(tplPos.top !== undefined ? { top: tplPos.top } : { bottom: tplPos.bottom }),
+            }}
+          >
+            <input
+              className="ae-rich-tpl-search"
+              autoFocus
+              placeholder="搜索模板名称"
+              value={tplKeyword}
+              onChange={(e) => setTplKeyword(e.target.value)}
+            />
+            <div className="ae-rich-tpl-opts">
+              {filteredTemplates.length ? (
+                filteredTemplates.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`ae-rich-tpl-opt${item.id === value ? ' is-selected' : ''}`}
+                    onClick={() => pickTemplate(item.id)}
+                  >
+                    {item.name}
+                  </button>
+                ))
+              ) : (
+                <div className="ae-rich-tpl-empty">无数据</div>
+              )}
+            </div>
+          </div>,
+          document.body,
+        )}
+    </>
+  );
+}
+
 function RichEditor({ placeholder, height = 200 }: { placeholder: string; height?: number }) {
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [tplId, setTplId] = useState('');
+
   return (
     <div className="ae-rich" style={{ height }}>
       <div className="ae-rich-toolbar">
@@ -1534,9 +1668,16 @@ function RichEditor({ placeholder, height = 200 }: { placeholder: string; height
         <span className="ae-rich-sep" />
         <span className="ae-rich-tool">字号</span>
         <span className="ae-rich-tool">图片</span>
-        <span className="ae-rich-tool">模板</span>
+        <DetailTemplateSelect
+          value={tplId}
+          placeholder="选择已有详情模板快速替换"
+          onChange={(tpl) => {
+            setTplId(tpl.id);
+            if (bodyRef.current) bodyRef.current.innerHTML = tpl.html;
+          }}
+        />
       </div>
-      <div className="ae-rich-body" contentEditable suppressContentEditableWarning data-placeholder={placeholder} />
+      <div className="ae-rich-body" ref={bodyRef} contentEditable suppressContentEditableWarning data-placeholder={placeholder} />
     </div>
   );
 }
@@ -1797,6 +1938,7 @@ export default function AutoEditDialog() {
   const [detailOpsOn, setDetailOpsOn] = useState<string[]>([]);
   const [detailReplaceMode, setDetailReplaceMode] = useState<'text' | 'rich'>('text');
   const [detailReplaceText, setDetailReplaceText] = useState('');
+  const [detailTemplateId, setDetailTemplateId] = useState('');
   const [detailFilterChecks, setDetailFilterChecks] = useState<string[]>([]);
   const [detailFilterText, setDetailFilterText] = useState('');
   const [detailFilterLimit, setDetailFilterLimit] = useState('');
@@ -2454,6 +2596,7 @@ export default function AutoEditDialog() {
       setDetailAppendSuffix({ on: false, mode: '', text: '', len: '', rich: '' });
       setDetailReplaceMode('text');
       setDetailReplaceText('');
+      setDetailTemplateId('');
     }
     setDetailChecked(!detailChecked);
   };
@@ -2904,6 +3047,18 @@ export default function AutoEditDialog() {
                                 <RichEditor placeholder="请输入替换文本" />
                               )}
                             </>
+                          )}
+
+                          {id === 'detail-template' && (
+                            <div className="ae-proc-field">
+                              <span className="ae-proc-field-label">详情模板</span>
+                              <DetailTemplateSelect
+                                value={detailTemplateId}
+                                placeholder="请选择详情模板"
+                                className="ae-detail-tpl-select"
+                                onChange={(tpl) => setDetailTemplateId(tpl.id)}
+                              />
+                            </div>
                           )}
 
                           {id === 'filter' && (

@@ -1,27 +1,5 @@
 import type { PurchaseGoodsItem, PurchaseRecord } from './purchaseManagement';
 
-export type ReconcileMode = 'current' | 'next';
-
-export interface ReconcileConfig {
-  cutoffDay: number;
-  mode: ReconcileMode;
-}
-
-export const DEFAULT_RECONCILE_CONFIG: ReconcileConfig = { cutoffDay: 25, mode: 'current' };
-
-export const RECONCILE_MODE_OPTIONS: { value: ReconcileMode; label: string; desc: string }[] = [
-  {
-    value: 'current',
-    label: '当月 N 日截账',
-    desc: '当前自然月账期在当月 N 日（含）截止；N 日（含）前直接重算原单原分摊，N 日后追加调整流水记入下个月冲抵。',
-  },
-  {
-    value: 'next',
-    label: '次月 N 日关账上月',
-    desc: '上月账期在次月 N 日（含）关账；次月 N 日（含）前仍直接重算原单，N 日后上月账期锁定，调整流水记入下一个未关账账期冲抵。',
-  },
-];
-
 export interface WaybillRefund {
   id: string;
   amount: number | string;
@@ -90,8 +68,16 @@ export function waybillRefundTotal(waybill: Waybill): number {
   );
 }
 
+export function waybillSameMonthRefundTotal(waybill: Waybill): number {
+  return round2(
+    (waybill.refunds || [])
+      .filter((refund) => !isCrossMonthRefund(waybill, refund))
+      .reduce((sum, refund) => sum + (Number(refund.amount) || 0), 0),
+  );
+}
+
 export function waybillPool(waybill: Waybill): number {
-  return round2((Number(waybill.purchaseFee) || 0) - waybillRefundTotal(waybill));
+  return round2((Number(waybill.purchaseFee) || 0) - waybillSameMonthRefundTotal(waybill));
 }
 
 export function goodsEffectiveQty(item: PurchaseGoodsItem): number {
@@ -300,108 +286,86 @@ export function recordUnassignedQty(
   return unassigned;
 }
 
-function parseDateTimeMs(value: string): number {
-  const match = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/.exec(String(value || '').trim());
-  if (!match) {
-    const parsed = new Date(value);
-    return Number.isNaN(parsed.getTime()) ? 0 : parsed.getTime();
-  }
-  return new Date(
-    Number(match[1]),
-    Number(match[2]) - 1,
-    Number(match[3]),
-    Number(match[4] || 0),
-    Number(match[5] || 0),
-    Number(match[6] || 0),
-  ).getTime();
-}
-
 function pad2(value: number): string {
   return String(value).padStart(2, '0');
 }
 
-function cutoffMsForPeriod(periodYear: number, periodMonth: number, config: ReconcileConfig): number {
-  const day = Math.min(Math.max(1, Math.round(Number(config.cutoffDay) || 25)), 28);
-  if (config.mode === 'next') {
-    const nextYear = periodMonth === 12 ? periodYear + 1 : periodYear;
-    const nextMonth = periodMonth === 12 ? 1 : periodMonth + 1;
-    return new Date(nextYear, nextMonth - 1, day, 23, 59, 59).getTime();
-  }
-  return new Date(periodYear, periodMonth - 1, day, 23, 59, 59).getTime();
+export function monthKeyOf(value: string): string {
+  const text = String(value || '').trim();
+  if (!text) return '';
+  const match = /^(\d{4})[-/](\d{1,2})/.exec(text);
+  if (match) return `${match[1]}-${pad2(Number(match[2]))}`;
+  const parsed = new Date(text);
+  if (Number.isNaN(parsed.getTime())) return '';
+  return `${parsed.getFullYear()}-${pad2(parsed.getMonth() + 1)}`;
 }
 
-export function isAfterCutoff(occurredAt: string, config: ReconcileConfig): boolean {
-  if (!occurredAt) return false;
-  const ms = parseDateTimeMs(occurredAt);
-  if (!ms) return false;
-  const date = new Date(ms);
-  const cutoff = cutoffMsForPeriod(date.getFullYear(), date.getMonth() + 1, config);
-  return ms > cutoff;
+export function monthLabelOf(value: string): string {
+  const key = monthKeyOf(value);
+  if (!key) return '';
+  const [year, month] = key.split('-');
+  return `${year} 年 ${Number(month)} 月`;
 }
 
-export interface ReconcileInfo {
-  afterCutoff: boolean;
+export interface PeriodInfo {
   periodLabel: string;
-  nextPeriodLabel: string;
-  cutoffLabel: string;
   hint: string;
   shortHint: string;
 }
 
-export function getReconcileInfo(config: ReconcileConfig, now: Date = new Date()): ReconcileInfo {
-  const day = Math.min(Math.max(1, Math.round(Number(config.cutoffDay) || 25)), 28);
-  const year = now.getFullYear();
-  const month = now.getMonth() + 1;
-  const afterCutoff = now.getDate() > day;
-  const periodLabel = `${year} 年 ${month} 月`;
-  const nextYear = month === 12 ? year + 1 : year;
-  const nextMonth = month === 12 ? 1 : month + 1;
-  const nextPeriodLabel = `${nextYear} 年 ${nextMonth} 月`;
-  const cutoffLabel = `${year}-${pad2(month)}-${pad2(day)}`;
-
-  if (config.mode === 'next') {
-    const prevYear = month === 1 ? year - 1 : year;
-    const prevMonth = month === 1 ? 12 : month - 1;
-    const lastClosedLabel = `${prevYear} 年 ${prevMonth} 月`;
-    const currentCloseLabel = `${nextYear}-${pad2(nextMonth)}-${pad2(day)}`;
-    const hint = afterCutoff
-      ? `上一月（${lastClosedLabel}）账期已于 ${year}-${pad2(month)}-${pad2(day)} 关账；当前 ${periodLabel}账期将在 ${currentCloseLabel} 关账，关账前修改直接重算原单原分摊，关账后的调整记入下一个未关账账期冲抵。`
-      : `上一月（${lastClosedLabel}）账期将在 ${year}-${pad2(month)}-${pad2(day)} 关账，关账前修改仍直接重算原单原分摊。`;
-    return {
-      afterCutoff,
-      periodLabel,
-      nextPeriodLabel,
-      cutoffLabel: currentCloseLabel,
-      hint,
-      shortHint: afterCutoff
-        ? `当前 ${periodLabel}账期将于 ${currentCloseLabel} 关账，关账后调整记入下期冲抵`
-        : `上一月账期将于 ${year}-${pad2(month)}-${pad2(day)} 关账，关账前直接重算原单`,
-    };
-  }
-
-  const hint = afterCutoff
-    ? `当前为 ${periodLabel}账期，每月 ${day} 日对账日已过（${cutoffLabel}）；对账日后的退款 / 退运费 / 商品成本调整不改已对账账期，记入 ${nextPeriodLabel}冲抵。`
-    : `当前为 ${periodLabel}账期，每月 ${day} 日对账（${cutoffLabel}）；对账日（含）前的退款 / 退运费 / 商品成本修改直接重算并修改原单原分摊，当期报表即时更新。`;
+export function getPeriodInfo(now: Date = new Date()): PeriodInfo {
+  const periodLabel = `${now.getFullYear()} 年 ${now.getMonth() + 1} 月`;
   return {
-    afterCutoff,
     periodLabel,
-    nextPeriodLabel,
-    cutoffLabel,
-    hint,
-    shortHint: afterCutoff
-      ? `已过 ${month} 月对账日（${day} 日），调整记入 ${nextPeriodLabel}冲抵`
-      : `${month} 月 ${day} 日（含）前调整直接重算原单原分摊`,
+    hint: `当前为 ${periodLabel}账期，按自然月对账：当月产生的采购计入当月数据；次月产生的退费记入退费发生月，并回溯关联原采购单。`,
+    shortHint: '按自然月对账：当月采购计入当月，次月退费记入发生月并回溯关联原采购单',
   };
 }
 
-export function refundCutoffHint(
-  happenedAt: string,
-  config: ReconcileConfig,
-  now: Date = new Date(),
-): string {
-  const info = getReconcileInfo(config, now);
-  if (isAfterCutoff(happenedAt, config)) return `对账日后发生，记入 ${info.nextPeriodLabel}冲抵`;
-  return '对账日前发生，直接冲减原运单分摊';
+export function isCrossMonthRefund(waybill: Waybill, refund: WaybillRefund): boolean {
+  const waybillMonth = monthKeyOf(waybill.shippedAt);
+  const refundMonth = monthKeyOf(refund.happenedAt);
+  return !!(waybillMonth && refundMonth && waybillMonth !== refundMonth);
+}
+
+export interface RefundPeriodInfo {
+  crossMonth: boolean;
+  monthKey: string;
+  monthLabel: string;
+  hint: string;
+}
+
+function originalOrderNoOfWaybill(waybill: Waybill, records: PurchaseRecord[]): string {
+  const record =
+    records.find((item) => item.id === waybill.ownerRecordId) ||
+    records.find((item) => (waybill.lines || []).some((line) => line.recordId === item.id));
+  return record?.orderNo || '';
+}
+
+export function refundPeriodInfo(
+  refund: WaybillRefund,
+  waybill: Waybill,
+  records: PurchaseRecord[],
+): RefundPeriodInfo {
+  const monthKey = monthKeyOf(refund.happenedAt);
+  const label = monthLabelOf(monthKey);
+  if (!monthKey) return { crossMonth: false, monthKey: '', monthLabel: '', hint: '' };
+  const crossMonth = isCrossMonthRefund(waybill, refund);
+  if (crossMonth) {
+    const orderNo = originalOrderNoOfWaybill(waybill, records);
+    return {
+      crossMonth,
+      monthKey,
+      monthLabel: label,
+      hint: `记入 ${label}，回溯关联原采购单 ${orderNo || '-'}`,
+    };
+  }
+  return {
+    crossMonth,
+    monthKey,
+    monthLabel: label,
+    hint: `记入当月（${label}），直接冲减原运单分摊`,
+  };
 }
 
 export function createSeedWaybills(records: PurchaseRecord[]): Waybill[] {
@@ -454,7 +418,10 @@ export function createSeedWaybills(records: PurchaseRecord[]): Waybill[] {
       supplier: ztoRecord.suppliers[0] || '义乌箱包厂',
       shippedAt: '2026-12-19 15:00:00',
       purchaseFee: 12,
-      refunds: [{ id: 'rf-zto-1', amount: 1.5, happenedAt: '2026-12-27 14:10:00' }],
+      refunds: [
+        { id: 'rf-zto-1', amount: 1.5, happenedAt: '2026-12-27 14:10:00' },
+        { id: 'rf-zto-2', amount: 3, happenedAt: '2027-01-05 10:00:00' },
+      ],
       lines: [{ recordId: ztoRecord.id, goodsKey: ztoGoodsKey, qty: 8 }],
       rule: 'manual',
       manualShares: { [shareKey]: '10.50' },
@@ -500,16 +467,15 @@ export interface OrderFreightOverride {
 export function buildReportFreightOverrides(
   records: PurchaseRecord[],
   waybills: Waybill[],
-  config: ReconcileConfig,
 ): Record<string, OrderFreightOverride> {
   const result: Record<string, OrderFreightOverride> = {};
   const recordById = new Map(records.map((record) => [record.id, record]));
 
   waybills.forEach((waybill) => {
     const fullAlloc = allocateWaybill(waybill, records);
-    const postRefund = round2(
+    const crossRefund = round2(
       (waybill.refunds || [])
-        .filter((refund) => isAfterCutoff(refund.happenedAt, config))
+        .filter((refund) => isCrossMonthRefund(waybill, refund))
         .reduce((sum, refund) => sum + (Number(refund.amount) || 0), 0),
     );
     const weightTotal = fullAlloc.entries.reduce((sum, entry) => sum + entry.goodsCost, 0);
@@ -527,15 +493,15 @@ export function buildReportFreightOverrides(
       const entryWeight = fullAlloc.entries
         .filter((entry) => entry.recordId === recordId)
         .reduce((sum, entry) => sum + entry.goodsCost, 0);
-      let postShare = 0;
-      if (postRefund !== 0) {
-        if (weightTotal > 0) postShare = round2((postRefund * entryWeight) / weightTotal);
-        else postShare = round2(postRefund / Math.max(recordIds.size, 1));
+      let crossShare = 0;
+      if (crossRefund !== 0) {
+        if (weightTotal > 0) crossShare = round2((crossRefund * entryWeight) / weightTotal);
+        else crossShare = round2(crossRefund / Math.max(recordIds.size, 1));
       }
       const current = result[record.orderNo] || { freight: 0, adjust: 0 };
       result[record.orderNo] = {
-        freight: round2(current.freight + fullShare + postShare),
-        adjust: round2(current.adjust - postShare),
+        freight: round2(current.freight + fullShare),
+        adjust: round2(current.adjust - crossShare),
       };
     });
   });

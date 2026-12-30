@@ -1,37 +1,26 @@
 import ordersJson from './orders.json';
 import { VIRTUAL_ORDERS } from './virtualOrders';
 import { PURCHASE_PLATFORMS } from '../components/purchasePlatforms';
-import { createPurchaseRecords } from './purchaseManagement';
-import {
-  buildReportFreightOverrides,
-  createSeedWaybills,
-  DEFAULT_RECONCILE_CONFIG,
-} from './freightManagement';
-
-export type ReportSource = 'system' | 'virtual';
+import { createPurchaseRecords, type PurchaseMethod } from './purchaseManagement';
+import { buildReportFreightOverrides, createSeedWaybills } from './freightManagement';
+import { allocateGoodsRefunds } from './goodsRefundManagement';
 
 export interface ReportRow {
   key: string;
-  source: ReportSource;
+  method: PurchaseMethod;
   purchaseNo: string;
   platformOrderNo: string;
   productCode: string;
   skuSpec: string;
   purchaseQty: number;
   purchaseAmount: number;
+  goodsRefund: number;
   shippingFee: number;
   freightAdjust: number;
-  channel: string;
-  channelOrderNo: string;
   supplierName: string;
   purchaseTime: string;
   domesticTrackingNo: string;
 }
-
-export const SOURCE_LABEL: Record<ReportSource, string> = {
-  system: '系统采购单',
-  virtual: '手工采购',
-};
 
 export const CHANNEL_OPTIONS = PURCHASE_PLATFORMS.map((platform) => platform.name).filter(Boolean);
 
@@ -47,6 +36,17 @@ const MOCK_SHIPPING_FEE: Record<string, number> = {
 };
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
+
+export const REPORT_METHOD_OPTIONS: { label: string; value: '' | PurchaseMethod }[] = [
+  { label: '全部', value: '' },
+  { label: '线上采购', value: 'online' },
+  { label: '邀约采购', value: 'invite' },
+  { label: '手工采购', value: 'manual' },
+];
+
+function methodOfChannel(channel: string): PurchaseMethod {
+  return channel === '邀约采购' ? 'invite' : channel === '线下采购' ? 'manual' : 'online';
+}
 
 function formatDateTime(value: unknown): string {
   const text = String(value ?? '').trim();
@@ -128,26 +128,21 @@ function buildSystemRows(): ReportRow[] {
     const fees = rows.length === 1 ? [feeBase] : splitByQuantity(feeBase, quantities);
 
     const channel = String(po.platformName ?? '').trim();
-    const platformOrderNoRaw = String(po.platformOrderNo ?? '').trim();
-    const channelOrderNo =
-      channel === '1688' && /^\d{10,}$/.test(platformOrderNoRaw) && platformOrderNoRaw !== poNo
-        ? platformOrderNoRaw
-        : '';
+    const method = methodOfChannel(channel);
 
     rows.forEach((row, index) => {
       result.push({
         key: `system-${row.id ?? `${poNo}-${index}`}`,
-        source: 'system',
+        method,
         purchaseNo: poNo,
         platformOrderNo: String(row.saleOrderNo ?? '').trim(),
         productCode: String(row.saleItemCode ?? '').trim(),
         skuSpec: systemSkuSpec(row),
         purchaseQty: quantities[index],
         purchaseAmount: round2(amounts[index] || 0),
+        goodsRefund: 0,
         shippingFee: round2(fees[index] || 0),
         freightAdjust: 0,
-        channel,
-        channelOrderNo,
         supplierName: String(po.supplierName ?? '').trim(),
         purchaseTime: formatDateTime(po.orderDate),
         domesticTrackingNo: String(po.shippingNo ?? '').trim(),
@@ -172,7 +167,7 @@ function buildVirtualRows(): ReportRow[] {
     const override = VIRTUAL_OVERRIDES[row.id] || {};
     return {
       key: `virtual-${row.id}`,
-      source: 'virtual',
+      method: 'manual',
       purchaseNo: String(row.purchaseOrderNo ?? '').trim(),
       platformOrderNo:
         (override.platformOrderNo !== undefined ? override.platformOrderNo : row.platformOrderNo) || '',
@@ -180,15 +175,53 @@ function buildVirtualRows(): ReportRow[] {
       skuSpec: String(override.skuSpec ?? row.skuCode ?? '').trim() || '-',
       purchaseQty: Number(row.purchaseQty) || 0,
       purchaseAmount: round2(Number(row.totalAmount) || 0),
+      goodsRefund: 0,
       shippingFee: round2(Number(row.shippingFee) || 0),
       freightAdjust: 0,
-      channel: String(row.platformName ?? '').trim(),
-      channelOrderNo: '',
       supplierName: String(row.supplierName ?? '').trim(),
       purchaseTime: formatDateTime(row.purchaseTime),
       domesticTrackingNo: String(row.domesticTrackingNo ?? '').trim(),
     };
   });
+}
+
+function buildInviteRows(): ReportRow[] {
+  const records = createPurchaseRecords().filter(
+    (record) => record.method === 'invite' && record.lifecycle !== 'void',
+  );
+  const result: ReportRow[] = [];
+  records.forEach((record) => {
+    const goods = record.goods || [];
+    const weights = goods.map((item) => Number(item.planQty) || 0);
+    const fees = splitByQuantity(Number(record.shippingFee) || 0, weights);
+    const refunds = allocateGoodsRefunds(
+      record.refunds || [],
+      goods.map((item) => ({ key: item.key, goodsCost: Number(item.goodsCost) || 0 })),
+      record.purchaseTime || '',
+    );
+    goods.forEach((item, index) => {
+      const qty = Number(item.planQty) || 0;
+      const unitPrice = Number(item.unitPrice) || 0;
+      const goodsCost = Number(item.goodsCost) || 0;
+      result.push({
+        key: `invite-${item.key}`,
+        method: 'invite',
+        purchaseNo: record.orderNo,
+        platformOrderNo: String(item.platformOrderNo ?? '').trim(),
+        productCode: String(item.productCode ?? '').trim(),
+        skuSpec: String(item.skuCode ?? item.productSpec ?? '').trim() || '-',
+        purchaseQty: qty,
+        purchaseAmount: round2(goodsCost > 0 ? goodsCost : qty * unitPrice),
+        goodsRefund: round2(refunds.byGoods[item.key]?.total || 0),
+        shippingFee: round2(fees[index] || 0),
+        freightAdjust: 0,
+        supplierName: record.suppliers[0] || '',
+        purchaseTime: formatDateTime(record.purchaseTime),
+        domesticTrackingNo: String(item.trackingNo ?? '').trim(),
+      });
+    });
+  });
+  return result;
 }
 
 // 演示数据补齐：让聚合视图展开时尽量多行（采购单 / 订单聚合组不少于 3 行，SKU 组不少于 2 行）
@@ -200,12 +233,12 @@ interface SkuPoolItem {
   unitPrice: number;
 }
 
-function buildSkuPools(rows: ReportRow[]): Record<ReportSource, SkuPoolItem[]> {
-  const result: Record<ReportSource, SkuPoolItem[]> = { system: [], virtual: [] };
-  (Object.keys(result) as ReportSource[]).forEach((source) => {
+function buildSkuPools(rows: ReportRow[]): Record<PurchaseMethod, SkuPoolItem[]> {
+  const result: Record<PurchaseMethod, SkuPoolItem[]> = { online: [], invite: [], manual: [] };
+  (Object.keys(result) as PurchaseMethod[]).forEach((method) => {
     const map = new Map<string, { productCode: string; skuSpec: string; amount: number; qty: number }>();
     rows
-      .filter((row) => row.source === source)
+      .filter((row) => row.method === method)
       .forEach((row) => {
         const productCode = (row.productCode || '').trim();
         const skuSpec = (row.skuSpec || '').trim();
@@ -216,7 +249,7 @@ function buildSkuPools(rows: ReportRow[]): Record<ReportSource, SkuPoolItem[]> {
         hit.qty += row.purchaseQty;
         map.set(key, hit);
       });
-    result[source] = Array.from(map.values()).map((item, index) => ({
+    result[method] = Array.from(map.values()).map((item, index) => ({
       productCode: item.productCode,
       skuSpec: item.skuSpec,
       unitPrice: item.qty > 0 && item.amount > 0 ? round2(item.amount / item.qty) : 12 + (index % 5) * 7,
@@ -227,38 +260,37 @@ function buildSkuPools(rows: ReportRow[]): Record<ReportSource, SkuPoolItem[]> {
 
 function withAggregationDemoRows(base: ReportRow[]): ReportRow[] {
   const pools = buildSkuPools(base);
-  const cursors: Record<ReportSource, number> = { system: 0, virtual: 0 };
+  const cursors: Record<PurchaseMethod, number> = { online: 0, invite: 0, manual: 0 };
   let seq = 0;
 
-  const pickCombo = (source: ReportSource, used: Set<string>): SkuPoolItem | null => {
-    const pool = pools[source];
+  const pickCombo = (method: PurchaseMethod, used: Set<string>): SkuPoolItem | null => {
+    const pool = pools[method];
     for (let guard = 0; guard < pool.length; guard += 1) {
-      const item = pool[cursors[source] % pool.length];
-      cursors[source] += 1;
+      const item = pool[cursors[method] % pool.length];
+      cursors[method] += 1;
       if (!used.has(`${item.productCode}||${item.skuSpec}`)) return item;
     }
     return null;
   };
 
   const appendExtra = (target: ReportRow[], template: ReportRow, used: Set<string>) => {
-    const combo = pickCombo(template.source, used);
+    const combo = pickCombo(template.method, used);
     if (!combo) return;
     used.add(`${combo.productCode}||${combo.skuSpec}`);
     seq += 1;
     const qty = 1 + (seq % 4);
     target.push({
       key: `extra-${template.purchaseNo || 'po'}-${seq}`,
-      source: template.source,
+      method: template.method,
       purchaseNo: template.purchaseNo,
       platformOrderNo: template.platformOrderNo,
       productCode: combo.productCode,
       skuSpec: combo.skuSpec,
       purchaseQty: qty,
       purchaseAmount: round2(qty * combo.unitPrice),
+      goodsRefund: 0,
       shippingFee: EXTRA_FEE_CYCLE[seq % EXTRA_FEE_CYCLE.length],
       freightAdjust: 0,
-      channel: template.channel,
-      channelOrderNo: template.channelOrderNo,
       supplierName: template.supplierName,
       purchaseTime: template.purchaseTime,
       domesticTrackingNo: template.domesticTrackingNo,
@@ -319,7 +351,7 @@ function dedupeShippingFeeByTrackingNo(rows: ReportRow[]): ReportRow[] {
 function applyFreightOverrides(rows: ReportRow[]): ReportRow[] {
   const records = createPurchaseRecords();
   const waybills = createSeedWaybills(records);
-  const overrides = buildReportFreightOverrides(records, waybills, DEFAULT_RECONCILE_CONFIG);
+  const overrides = buildReportFreightOverrides(records, waybills);
   const groups = new Map<string, number[]>();
   rows.forEach((row, index) => {
     if (!overrides[row.purchaseNo]) return;
@@ -343,7 +375,7 @@ function applyFreightOverrides(rows: ReportRow[]): ReportRow[] {
 
 export const REPORT_ROWS: ReportRow[] = applyFreightOverrides(
   dedupeShippingFeeByTrackingNo(
-    withAggregationDemoRows([...buildSystemRows(), ...buildVirtualRows()]),
+    withAggregationDemoRows([...buildSystemRows(), ...buildInviteRows(), ...buildVirtualRows()]),
   ),
 );
 

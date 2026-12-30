@@ -1092,6 +1092,112 @@ export function UnmergeDialog({
   );
 }
 
+export function CancelSplitDialog({
+  open,
+  parent,
+  onClose,
+  onConfirm,
+  onCopy,
+}: {
+  open: boolean;
+  parent: Order | null;
+  onClose: () => void;
+  onConfirm: (selectedNo: string | null) => void;
+  onCopy: (value: string) => void;
+}) {
+  const children = parent?.childOrders || [];
+  const trackItems = children.flatMap((child) =>
+    child.logistics.deliveryNos.filter(Boolean).map((no) => ({ child, no })),
+  );
+  const trackKey = trackItems.map((item) => `${item.child.id}:${item.no}`).join('|');
+  const firstNo = trackItems[0]?.no || '';
+  const [selected, setSelected] = useState(firstNo);
+
+  useEffect(() => {
+    if (open) setSelected(firstNo);
+  }, [open, parent?.id, trackKey]);
+
+  if (!open || !parent) return null;
+  const singleNo = trackItems.length === 1 ? trackItems[0].no : '';
+  const chosenNo = singleNo || selected || firstNo;
+
+  return (
+    <div className="mo-overlay mo-overlay--confirm" onMouseDown={onClose}>
+      <div
+        className="mo-confirm mo-cancel-split-confirm"
+        role="dialog"
+        aria-modal="true"
+        aria-label="取消拆包"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <div className="mo-confirm-head">
+          <WarningFilled size={20} color="#FF7D29" />
+          <span>取消拆包</span>
+        </div>
+        <div className="mo-confirm-body">
+          <div>确定取消该订单的拆包吗？</div>
+          {trackItems.length === 1 ? (
+            <div className="cancel-split-tracks">
+              <div className="cancel-split-tracks-tip">子单已申请运单号，取消拆包后主单将使用该运单号：</div>
+              <div className="cancel-split-track-row">
+                <span className="cancel-split-track-pkg">包裹 ID {trackItems[0].child.packageNo || '-'}</span>
+                <Copyable value={singleNo} className="cancel-split-track-no" onCopied={onCopy}>
+                  {singleNo}
+                </Copyable>
+              </div>
+            </div>
+          ) : null}
+          {trackItems.length > 1 ? (
+            <div className="cancel-split-tracks">
+              <div className="cancel-split-tracks-tip">
+                以下子单已申请运单号，请选择 1 个运单号指定给主单，未指定的运单号将被清空；未发货的运单号可在其他运单中复用，点击可复制保存：
+              </div>
+              <div className="channel-options cancel-split-options">
+                {trackItems.map(({ child, no }) => (
+                  <div
+                    key={`${child.id}-${no}`}
+                    role="button"
+                    tabIndex={0}
+                    className={`channel-option${chosenNo === no ? ' is-checked' : ''}`}
+                    onClick={() => setSelected(no)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        setSelected(no);
+                      }
+                    }}
+                  >
+                    <span className="merge-radio-dot" />
+                    <span className="cancel-split-track-pkg">包裹 ID {child.packageNo || '-'}</span>
+                    <Copyable value={no} className="cancel-split-track-no" onCopied={onCopy}>
+                      {no}
+                    </Copyable>
+                  </div>
+                ))}
+              </div>
+              <div className="cancel-split-choice-hint">
+                取消拆包后主单将使用运单号 {chosenNo}。
+              </div>
+            </div>
+          ) : null}
+        </div>
+        <div className="mo-confirm-foot">
+          <button type="button" className="mo-btn" onClick={onClose}>
+            取消
+          </button>
+          <button
+            type="button"
+            className="mo-btn mo-btn--primary"
+            onClick={() => onConfirm(chosenNo || null)}
+          >
+            确定
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const PURCHASE_TAG_CLASS: Record<string, string> = {
   待确认: 'warn',
   待发货: 'warn',
