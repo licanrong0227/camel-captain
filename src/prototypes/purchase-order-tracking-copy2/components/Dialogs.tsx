@@ -411,8 +411,6 @@ export function EditDialog({
     adjustmentNet,
     total: totalAmountValue,
   };
-  const signedMoneyText = (value: number) =>
-    value === 0 ? '¥ 0.00' : `${value > 0 ? '+' : '−'} ¥ ${formatMoney(Math.abs(value))}`;
   const hasAmountInput =
     [unitPrice, purchaseQty, goodsCost, shippingFee, refundAmount, shippingRefund].some((value) => value !== '') ||
     adjustments.some((item) => Number(item.value) > 0);
@@ -774,33 +772,40 @@ export function EditDialog({
                 <div className="pr-section-head">
                   <div className="edit-section-title">金额与单号</div>
                 </div>
-                <div className="pr-cost-readonly-grid">
-                  <div className="pr-cost-readonly-item">
-                    <div className="pr-cost-readonly-item__label">商品成本（RMB）</div>
-                    <div className="pr-cost-readonly-item__value">¥ {formatMoney(readonlyCost.goodsCost)}</div>
-                  </div>
-                  <div className="pr-cost-readonly-item">
-                    <div className="pr-cost-readonly-item__label">
-                      采购运费（RMB）
-                      <ExclaimTip text="按运单分摊后的采购侧运费份额（不含国际运费）" />
-                    </div>
-                    <div className="pr-cost-readonly-item__value">¥ {formatMoney(readonlyCost.shippingFee)}</div>
-                  </div>
-                  <div className="pr-cost-readonly-item">
-                    <div className="pr-cost-readonly-item__label">退款金额（RMB）</div>
-                    <div className="pr-cost-readonly-item__value">¥ {formatMoney(readonlyCost.refundAmount)}</div>
-                  </div>
-                  <div className="pr-cost-readonly-item">
-                    <div className="pr-cost-readonly-item__label">运费退费（RMB）</div>
-                    <div className="pr-cost-readonly-item__value">¥ {formatMoney(readonlyCost.shippingRefund)}</div>
-                  </div>
-                  <div className="pr-cost-readonly-item">
-                    <div className="pr-cost-readonly-item__label">修正金额（RMB）</div>
-                    <div className="pr-cost-readonly-item__value">{signedMoneyText(readonlyCost.adjustmentNet)}</div>
-                  </div>
-                  <div className="pr-cost-readonly-item pr-cost-readonly-item--total">
+                <div className="pr-cost-formula">
+                  <div className="pr-cost-readonly-item pr-cost-readonly-item--total pr-cost-formula__total">
                     <div className="pr-cost-readonly-item__label">采购总额（RMB）</div>
                     <div className="pr-cost-readonly-item__value">¥ {formatMoney(readonlyCost.total)}</div>
+                  </div>
+                  <span className="pr-cost-formula__eq">=</span>
+                  <div className="pr-cost-formula__group">
+                    <div className="pr-cost-readonly-item pr-cost-formula__card">
+                      <div className="pr-cost-readonly-item__label">商品成本（RMB）</div>
+                      <div className="pr-cost-readonly-item__value">¥ {formatMoney(readonlyCost.goodsCost)}</div>
+                    </div>
+                    <span className="pr-cost-formula__op">+</span>
+                    <div className="pr-cost-readonly-item pr-cost-formula__card">
+                      <div className="pr-cost-readonly-item__label">
+                        采购运费（RMB）
+                        <ExclaimTip text="按运单分摊后的采购侧运费份额（不含国际运费）" />
+                      </div>
+                      <div className="pr-cost-readonly-item__value">¥ {formatMoney(readonlyCost.shippingFee)}</div>
+                    </div>
+                    <span className={"pr-cost-formula__op" + (readonlyCost.refundAmount ? " is-deduction" : "")}>−</span>
+                    <div className="pr-cost-readonly-item pr-cost-formula__card">
+                      <div className="pr-cost-readonly-item__label">退款金额（RMB）</div>
+                      <div className={"pr-cost-readonly-item__value" + (readonlyCost.refundAmount ? " is-deduction" : "")}>¥ {formatMoney(readonlyCost.refundAmount)}</div>
+                    </div>
+                    <span className="pr-cost-formula__op">+</span>
+                    <div className="pr-cost-readonly-item pr-cost-formula__card">
+                      <div className="pr-cost-readonly-item__label">运费退费（RMB）</div>
+                      <div className="pr-cost-readonly-item__value">¥ {formatMoney(readonlyCost.shippingRefund)}</div>
+                    </div>
+                    <span className={"pr-cost-formula__op" + (readonlyCost.adjustmentNet < 0 ? " is-deduction" : "")}>{readonlyCost.adjustmentNet < 0 ? '−' : '+'}</span>
+                    <div className="pr-cost-readonly-item pr-cost-formula__card">
+                      <div className="pr-cost-readonly-item__label">修正金额（RMB）</div>
+                      <div className={"pr-cost-readonly-item__value" + (readonlyCost.adjustmentNet < 0 ? " is-deduction" : "")}>¥ {formatMoney(Math.abs(readonlyCost.adjustmentNet))}</div>
+                    </div>
                   </div>
                 </div>
                 <div className="pr-formula-meta">
@@ -1877,6 +1882,57 @@ export function CloseRemainDialog({
               />
             ) : null}
             {error ? <div className="pt-void-error">{error}</div> : null}
+          </div>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/* ---------- 关闭采购确认 ---------- */
+export function ClosePurchaseDialog({
+  orderNo,
+  supplierName,
+  statusLabel,
+  onClose,
+  onConfirm,
+}: {
+  orderNo?: string;
+  supplierName?: string;
+  statusLabel: string;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <Modal
+      title="关闭采购"
+      width={460}
+      top="22vh"
+      className="pt-close-purchase-modal"
+      onClose={onClose}
+      footer={
+        <div>
+          <Btn onClick={onClose}>取消</Btn>
+          <Btn type="primary" onClick={onConfirm}>确定关闭</Btn>
+        </div>
+      }
+    >
+      <div className="pt-close-remain-body">
+        <div className="pt-close-remain-tip">
+          关闭后该采购单状态将变为「已关闭」，供应商端将同步显示「已关闭」；关闭后不可重新邀约，也不可恢复。
+        </div>
+        <div className="pt-close-remain-info">
+          <div>
+            <span>采购单号</span>
+            <b>{orderNo || '-'}</b>
+          </div>
+          <div>
+            <span>当前状态</span>
+            <b>{statusLabel || '-'}</b>
+          </div>
+          <div className="pt-close-remain-product">
+            <span>供应商</span>
+            <b title={supplierName}>{supplierName || '-'}</b>
           </div>
         </div>
       </div>

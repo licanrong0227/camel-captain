@@ -355,6 +355,7 @@ function rejectReasonText(row: PurchaseRow): string {
   if (Number(row.supplyStatus) === 5) return '买家取消订单，运营已作废采购单';
   if (Number(row.supplyStatus) === 4) return '（下单后 48 小时未处理，系统自动标记）';
   if (Number(row.supplyStatus) === 6) return '运营已作废采购单';
+  if (Number(row.supplyStatus) === 7) return '商家已关闭采购';
   return '-';
 }
 
@@ -470,7 +471,7 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
       if (activeTab === 0) return row.supplyStatus === 0;
       if (activeTab === 1) return row.supplyStatus === 1;
       if (activeTab === 2) return row.supplyStatus === 2;
-      return row.supplyStatus === 3 || row.supplyStatus === 4 || row.supplyStatus === 5 || row.supplyStatus === 6;
+      return row.supplyStatus === 3 || row.supplyStatus === 4 || row.supplyStatus === 5 || row.supplyStatus === 6 || row.supplyStatus === 7;
     });
 
     const searchValue = q.searchValue.trim();
@@ -1396,10 +1397,11 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
         if (Number(row.supplyStatus) === 4) return <Tag type="info" effect="plain">超时未响应</Tag>;
         if (Number(row.supplyStatus) === 5) return <Tag type="danger" effect="dark">买家已取消</Tag>;
         if (Number(row.supplyStatus) === 6) return <Tag type="info" effect="plain">已作废</Tag>;
+        if (Number(row.supplyStatus) === 7) return <Tag type="info" effect="plain">已关闭</Tag>;
         return <Tag type="info" effect="plain">已拒绝/超时</Tag>;
       },
     },
-    { key: 'rejectReason', label: '驳回/作废原因', width: 220, render: (row) => rejectReasonText(row) },
+    { key: 'rejectReason', label: '驳回/作废/关闭原因', width: 220, render: (row) => rejectReasonText(row) },
     { key: 'orderTime', label: '下单时间', width: 165, render: (row) => row.orderTime || '-' },
     { key: 'handleTime', label: '处理时间', width: 165, render: (row) => row.handleTime || '-' },
     remarkColumn,
@@ -1445,7 +1447,7 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
         <Alert
           type="warning"
           className="rejected-tab-alert"
-          message="已拒绝、超时未响应、买家已取消及已作废的采购单集中在此。已拒绝/超时可联系运营重新发布；买家已取消/已作废不可重新邀约。"
+          message="已拒绝、超时未响应、买家已取消、已关闭及已作废的采购单集中在此。已拒绝/超时可联系运营重新发布；买家已取消、商家已关闭及已作废不可重新邀约。"
         />
       ) : null}
 
@@ -1561,7 +1563,7 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
             {isRejectedTab ? (
               <>
                 <div className="se-query-item se-query-item--labeled">
-                  <span className="se-query-label">驳回/作废原因</span>
+                  <span className="se-query-label">驳回/作废/关闭原因</span>
                   <ClearableInput
                     value={filters.rejectReason}
                     onChange={(value) => setFilters((prev) => ({ ...prev, rejectReason: value }))}

@@ -1,7 +1,13 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-29T01:43:09.196Z",
+  "updatedAt": "2026-12-31T07:36:01.412Z",
   "prototypes": [
+    {
+      "id": "item-prototypes-order-config-dialog-copy",
+      "kind": "item",
+      "title": "order config dialog copy",
+      "itemKey": "prototypes/order-config-dialog-copy"
+    },
     {
       "id": "folder-1798271686843-q7buml",
       "kind": "folder",

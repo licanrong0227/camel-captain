@@ -2233,6 +2233,7 @@ input {
 }
 
 .batch-more-wrap,
+.batch-purchase-wrap,
 .batch-mark-wrap {
   position: relative;
   flex-shrink: 0;
@@ -2254,6 +2255,36 @@ input {
 .batch-mark-popover {
   left: 0;
   right: auto;
+}
+
+.batch-purchase-popover {
+  left: 0;
+  right: auto;
+  min-width: 132px;
+}
+
+.batch-popover-item--expand {
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.batch-popover-caret {
+  flex-shrink: 0;
+  color: var(--mo-text-3);
+  transition: transform 0.15s;
+}
+
+.batch-popover-caret.is-open {
+  transform: rotate(180deg);
+}
+
+.batch-popover-item--nested {
+  padding-left: 26px;
+  color: var(--mo-text-3);
+}
+
+.batch-popover-item--nested:hover {
+  color: var(--mo-primary);
 }
 
 .batch-popover-item {

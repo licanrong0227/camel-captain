@@ -23,6 +23,7 @@ import {
 import { Select, type SelectOption } from './components/Select';
 import { DateRange } from './components/DateRange';
 import {
+  ClosePurchaseDialog,
   CloseRemainDialog,
   EditDialog,
   TraceDialog,
@@ -133,7 +134,10 @@ const BASE_STATUS_OPTIONS: { status: number | ''; label: string }[] = [
   { status: 40, label: '已入库' },
   { status: 50, label: '已出库' },
   { status: 3, label: '已拒绝' },
+  { status: 60, label: '超时未响应' },
+  { status: 70, label: '已取消' },
   { status: 4, label: '已作废' },
+  { status: 80, label: '已关闭' },
 ];
 
 interface QueryParams {
@@ -194,7 +198,10 @@ const PURCHASE_STATUS_BY_TEXT: Record<string, number[]> = {
   已入库: [7, 8],
   已出库: [],
   已拒绝: [11, 12, 13],
+  超时未响应: [],
+  已取消: [],
   已作废: [],
+  已关闭: [],
 };
 
 function splitSpecVarietals(spec: string): { label: string; value: string }[] {
@@ -238,11 +245,28 @@ function buildInviteTrackingRows(): Row[] {
       const trackingNo = String(item.trackingNo || '').trim();
       const isVoid = record.lifecycle === 'void';
       const isCompleted = record.lifecycle === 'completed';
+      const itemAbnormal = item.abnormalStatus;
       let status = 0;
       let statusText = '待确认';
       let supplyStatus = 0;
       let supplyQty = 0;
       if (isVoid) {
+        status = 4;
+        statusText = '已作废';
+        supplyStatus = 6;
+      } else if (itemAbnormal === 'rejected') {
+        status = 3;
+        statusText = '已拒绝';
+        supplyStatus = 3;
+      } else if (itemAbnormal === 'timeout') {
+        status = 60;
+        statusText = '超时未响应';
+        supplyStatus = 4;
+      } else if (itemAbnormal === 'cancelled') {
+        status = 70;
+        statusText = '已取消';
+        supplyStatus = 5;
+      } else if (itemAbnormal === 'void') {
         status = 4;
         statusText = '已作废';
         supplyStatus = 6;
@@ -511,8 +535,22 @@ function getReadonlyRowCost(row: Row, freightShare?: number) {
 
 function canCloseRemaining(row: Row): boolean {
   const status = String((row && row.statusText) || '').trim();
-  if (['已入库', '已出库', '已作废', '已拒绝', '已关闭'].includes(status)) return false;
+  if (['已入库', '已出库', '已作废', '已拒绝', '超时未响应', '已取消', '已关闭'].includes(status)) return false;
   return remainingReceiptQty(row) > 0;
+}
+
+const CLOSED_PURCHASE_STATUS = 80;
+
+function isClosedPurchaseRow(row: Row): boolean {
+  return String(row.status) === String(CLOSED_PURCHASE_STATUS) || String(row.statusText || '').trim() === '已关闭';
+}
+
+function rowStatusKey(row: Row): number | string {
+  return isClosedPurchaseRow(row) ? CLOSED_PURCHASE_STATUS : row.status;
+}
+
+function canClosePurchase(row: Row): boolean {
+  return ['已拒绝', '超时未响应'].includes(String((row && row.statusText) || '').trim());
 }
 
 function remainingReceiptQty(row: Row): number {
@@ -663,6 +701,8 @@ function purchaseStatusTagTone(statusText: string): string {
     已入库: 'success',
     已出库: 'success',
     已拒绝: 'danger',
+    超时未响应: 'danger',
+    已取消: 'gray',
     已作废: 'gray',
     已关闭: 'gray',
   };
@@ -706,7 +746,7 @@ function intlStatusLabel(item: any): string {
 }
 
 function supplyStatusLabel(value: any): string {
-  const map: Record<string, string> = { 0: '待确认', 1: '已确认', 2: '已发货', 3: '已拒绝', 4: '超时未响应', 5: '买家已取消', 6: '已作废' };
+  const map: Record<string, string> = { 0: '待确认', 1: '已确认', 2: '已发货', 3: '已拒绝', 4: '超时未响应', 5: '买家已取消', 6: '已作废', 7: '已关闭' };
   return map[String(value)] !== undefined ? map[String(value)] : '-';
 }
 
@@ -1064,6 +1104,13 @@ function TrackingPage({
   const [exportOpen, setExportOpen] = useState(false);
   const [exportCreatedOpen, setExportCreatedOpen] = useState(false);
   const [voidState, setVoidState] = useState<{ key: number; ids: number[]; orderNo: string } | null>(null);
+  const [closePurchaseState, setClosePurchaseState] = useState<{
+    key: number;
+    rowId: number;
+    orderNo: string;
+    supplierName: string;
+    statusText: string;
+  } | null>(null);
   const [previewSrc, setPreviewSrc] = useState<string | null>(null);
 
   const seedFreightMap = useMemo(() => {
@@ -1182,7 +1229,7 @@ function TrackingPage({
     const options = BASE_STATUS_OPTIONS.map((opt) => ({
       status: opt.status,
       label: opt.label,
-      value: nonStatusRows.filter((row) => String(row.status) === String(opt.status)).length,
+      value: nonStatusRows.filter((row) => String(rowStatusKey(row)) === String(opt.status)).length,
     }));
     const allCount = nonStatusRows.length;
     return [{ status: '' as const, label: '全部', value: allCount }, ...options];
@@ -1190,7 +1237,7 @@ function TrackingPage({
 
   const filteredRows = useMemo(() => {
     if (params.status === '') return nonStatusRows;
-    return nonStatusRows.filter((row) => String(row.status) === String(params.status));
+    return nonStatusRows.filter((row) => String(rowStatusKey(row)) === String(params.status));
   }, [nonStatusRows, params.status]);
 
   const total = filteredRows.length;
@@ -1448,6 +1495,36 @@ function TrackingPage({
     [voidState, applyRowsUpdate, notify, refreshAfterBatch],
   );
 
+  const handleClosePurchase = useCallback((row: Row) => {
+    const po = row.purchaseOrder || {};
+    setClosePurchaseState({
+      key: Date.now(),
+      rowId: row.id,
+      orderNo: String(po.orderNo || ''),
+      supplierName: String(po.supplierName || ''),
+      statusText: String(row.statusText || ''),
+    });
+  }, []);
+
+  const confirmClosePurchase = useCallback(() => {
+    if (!closePurchaseState) return;
+    applyRowsUpdate([closePurchaseState.rowId], (target) => {
+      const prevStatus = String(target.statusText || '').trim();
+      const closedReason = prevStatus === '已拒绝' ? '供应商已拒绝' : '供应商超时未响应';
+      return {
+        ...target,
+        status: CLOSED_PURCHASE_STATUS,
+        statusText: '已关闭',
+        supplyStatus: 7,
+        closedReason,
+        updatedAt: formatNow(),
+      };
+    });
+    setClosePurchaseState(null);
+    notify('success', '已关闭采购单');
+    refreshAfterBatch();
+  }, [closePurchaseState, applyRowsUpdate, notify, refreshAfterBatch]);
+
   const handleReinvite = useCallback(
     (row?: Row) => {
       const ids = row ? [row.id] : effectiveSelectedIds;
@@ -1578,7 +1655,7 @@ function TrackingPage({
           (item) => Number((item.purchaseOrder && item.purchaseOrder.purchaseId) ?? item.purchaseId) !== currentPurchaseId,
         )
         .filter((item) => String(item.saleItemSku || item.purchaseItemSku || '').trim() === sku)
-        .filter((item) => !['已拒绝', '已作废'].includes(String(item.statusText || '')))
+        .filter((item) => !['已拒绝', '超时未响应', '已取消', '已作废'].includes(String(item.statusText || '')))
         .map((item) => ({ time: getRowPurchaseTime(item), price: getRowUnitPrice(item) }))
         .filter((item): item is { time: number; price: number } => item.price !== null && item.price > 0)
         .sort((a, b) => b.time - a.time);
@@ -1888,7 +1965,7 @@ function TrackingPage({
 
         <div className="commodity-page logistics-page">
           <div className="products-card">
-            <div className="order-status-tabs commodity-tabs no-copy">
+            <div className="order-status-tabs commodity-tabs pt-tracking-tabs no-copy">
               <div className="tabs-track">
                 {statusOptions.map((tab, index) => {
                   const active = String(params.status) === String(tab.status);
@@ -2243,7 +2320,11 @@ function TrackingPage({
                         const closedQty = Number(row.closedQty) || 0;
                         const closedReason = String(row.closedReason || '').trim();
                         const closedReasonText =
-                          closedQty > 0 ? `关闭原因：${closedReason || '-'}，少发 ${closedQty} 件` : '';
+                          closedQty > 0
+                            ? `关闭原因：${closedReason || '-'}，少发 ${closedQty} 件`
+                            : closedReason
+                              ? `关闭原因：${closedReason}`
+                              : '';
                         const purchaseStatusReason = rejectReason
                           ? `拒绝原因：${rejectReason}`
                           : voidReason
@@ -2738,6 +2819,18 @@ function TrackingPage({
                                         重新邀约
                                       </button>
                                     ) : null}
+                                    {canClosePurchase(row) ? (
+                                      <button
+                                        type="button"
+                                        className="pt-action-btn"
+                                        onClick={(event) => {
+                                          event.stopPropagation();
+                                          handleClosePurchase(row);
+                                        }}
+                                      >
+                                        关闭采购
+                                      </button>
+                                    ) : null}
                                     <button
                                       type="button"
                                       className="pt-action-btn"
@@ -2930,6 +3023,17 @@ function TrackingPage({
           qty={closeRemainState.qty}
           onClose={() => setCloseRemainState(null)}
           onConfirm={confirmCloseRemain}
+        />
+      ) : null}
+
+      {closePurchaseState ? (
+        <ClosePurchaseDialog
+          key={closePurchaseState.key}
+          orderNo={closePurchaseState.orderNo}
+          supplierName={closePurchaseState.supplierName}
+          statusLabel={closePurchaseState.statusText}
+          onClose={() => setClosePurchaseState(null)}
+          onConfirm={confirmClosePurchase}
         />
       ) : null}
 

@@ -3,7 +3,10 @@ import { VIRTUAL_ORDERS, type VirtualPurchaseRow } from './virtualOrders';
 import type { GoodsRefundRecord } from './goodsRefundManagement';
 
 export type PurchaseMethod = 'online' | 'invite' | 'manual';
-export type PurchaseLifecycle = 'purchasing' | 'completed' | 'archived' | 'void';
+export type PurchaseLifecycle = 'purchasing' | 'completed' | 'archived' | 'void' | 'failed';
+export type PurchaseLifecycleTab = '' | 'purchasing' | 'completed' | 'archived' | 'failed' | 'void';
+export type PurchaseGoodsAbnormalStatus = 'rejected' | 'timeout' | 'cancelled' | 'void';
+export const TERMINAL_LIFECYCLES: PurchaseLifecycle[] = ['failed', 'void'];
 
 export const PURCHASE_METHOD_LABELS: Record<PurchaseMethod, string> = {
   online: '线上采购',
@@ -16,6 +19,21 @@ export const PURCHASE_LIFECYCLE_LABELS: Record<PurchaseLifecycle, string> = {
   completed: '采购完成',
   archived: '已归档',
   void: '已作废',
+  failed: '采购失败',
+};
+
+export const PURCHASE_GOODS_ABNORMAL_LABELS: Record<PurchaseGoodsAbnormalStatus, string> = {
+  rejected: '已拒绝',
+  timeout: '超时未响应',
+  cancelled: '已取消',
+  void: '已作废',
+};
+
+const GOODS_ABNORMAL_STATUS_MAP: Record<string, PurchaseGoodsAbnormalStatus> = {
+  已拒绝: 'rejected',
+  超时未响应: 'timeout',
+  已取消: 'cancelled',
+  已作废: 'void',
 };
 
 export const SYS_SUPPLIERS = ['测试供应商', '李灿荣供应商', '广州箱包工厂', '深圳皮具供应商', '义乌箱包厂', '杭州服饰供应商', '义乌饰品厂', '东莞市长安迈泽服装厂', '义乌市晨光服饰有限公司', '广州白云区皮具厂', '温州市瓯海区鞋业有限公司', '杭州市临平区服饰厂'];
@@ -27,12 +45,13 @@ export const PURCHASE_METHOD_OPTIONS: { label: string; value: '' | PurchaseMetho
   { label: '手工采购', value: 'manual' },
 ];
 
-export const PURCHASE_LIFECYCLE_TABS: { lifecycle: '' | PurchaseLifecycle; label: string }[] = [
+export const PURCHASE_LIFECYCLE_TABS: { lifecycle: PurchaseLifecycleTab; label: string }[] = [
   { lifecycle: '', label: '全部' },
   { lifecycle: 'purchasing', label: '采购中' },
   { lifecycle: 'completed', label: '采购完成' },
   { lifecycle: 'archived', label: '已归档' },
   { lifecycle: 'void', label: '已作废' },
+  { lifecycle: 'failed', label: '采购失败' },
 ];
 
 export interface PurchaseAdjustment {
@@ -58,6 +77,7 @@ export interface PurchaseGoodsItem {
   adjustments?: PurchaseAdjustment[];
   closedQty?: number;
   closedReason?: string;
+  abnormalStatus?: PurchaseGoodsAbnormalStatus;
 }
 
 export interface PurchaseCostLog {
@@ -65,6 +85,19 @@ export interface PurchaseCostLog {
   time: string;
   action: string;
   detail: string;
+}
+
+export interface SupplierShipment {
+  id: string;
+  shipMethod: 1 | 2 | 3;
+  expressCompany: string;
+  trackingNo: string;
+  contactName: string;
+  contactPhone: string;
+  plateNo: string;
+  shippedAt: string;
+  remark: string;
+  goodsKeys: string[];
 }
 
 export interface PurchaseRecord {
@@ -86,12 +119,43 @@ export interface PurchaseRecord {
   costSyncedAt?: string;
   costLogs?: PurchaseCostLog[];
   refunds?: GoodsRefundRecord[];
+  supplierShipments?: SupplierShipment[];
   goods: PurchaseGoodsItem[];
 }
 
 export function summarizeList(list: string[], unit: string): string {
   if (!list.length) return '-';
   return list.length === 1 ? list[0] : `${list[0]} 等${list.length}${unit}`;
+}
+
+export function getAbnormalGoods(record: PurchaseRecord): PurchaseGoodsItem[] {
+  if (record.lifecycle === 'void') return [];
+  return record.goods.filter((item) => Boolean(item.abnormalStatus));
+}
+
+export function hasAbnormalGoods(record: PurchaseRecord): boolean {
+  return getAbnormalGoods(record).length > 0;
+}
+
+export function abnormalGoodsBreakdown(record: PurchaseRecord): string {
+  const counts: Record<PurchaseGoodsAbnormalStatus, number> = {
+    rejected: 0,
+    timeout: 0,
+    cancelled: 0,
+    void: 0,
+  };
+  getAbnormalGoods(record).forEach((item) => {
+    if (item.abnormalStatus) counts[item.abnormalStatus] += 1;
+  });
+  return (Object.keys(PURCHASE_GOODS_ABNORMAL_LABELS) as PurchaseGoodsAbnormalStatus[])
+    .filter((status) => counts[status] > 0)
+    .map((status) => PURCHASE_GOODS_ABNORMAL_LABELS[status] + ' ' + counts[status])
+    .join('、');
+}
+
+export function matchLifecycleTab(record: PurchaseRecord, tab: PurchaseLifecycleTab): boolean {
+  if (!tab) return true;
+  return record.lifecycle === tab;
 }
 
 function decodeHtmlEntities(value: string): string {
@@ -160,15 +224,16 @@ function buildSystemRecords(): PurchaseRecord[] {
     const method: PurchaseMethod =
       channelName === '邀约采购' ? 'invite' : channelCode === 'offline' || channelName === '线下采购' ? 'manual' : 'online';
     const statuses = list.map((row) => String(row.statusText || '').trim());
-    const effectiveRows = list.filter((row) => !['已作废', '已拒绝'].includes(String(row.statusText || '').trim()));
+    const effectiveRows = list.filter((row) => !GOODS_ABNORMAL_STATUS_MAP[String(row.statusText || '').trim()]);
+    const abnormalRows = list.filter((row) => GOODS_ABNORMAL_STATUS_MAP[String(row.statusText || '').trim()]);
     const allVoid = statuses.length > 0 && statuses.every((status) => status === '已作废');
-    const allRejected = !allVoid && statuses.length > 0 && effectiveRows.length === 0;
+    const allAbnormal = !allVoid && statuses.length > 0 && effectiveRows.length === 0 && abnormalRows.length > 0;
     const allDone =
       !allVoid &&
-      !allRejected &&
+      !allAbnormal &&
       effectiveRows.length > 0 &&
       effectiveRows.every((row) => ['已入库', '已出库', '已关闭'].includes(String(row.statusText || '').trim()));
-    const lifecycle: PurchaseLifecycle = allVoid ? 'void' : allDone || allRejected ? 'completed' : 'purchasing';
+    const lifecycle: PurchaseLifecycle = allVoid ? 'void' : allAbnormal ? 'failed' : allDone ? 'completed' : 'purchasing';
     const supplyActual = (row: Record<string, any>): number => {
       const purchaseQty = Number(row.purchaseQty) || 0;
       const supplyStatus = Number(row.supplyStatus);
@@ -180,6 +245,7 @@ function buildSystemRecords(): PurchaseRecord[] {
     const actualQty = effectiveRows.reduce((sum, row) => sum + supplyActual(row), 0);
     const planQty = list.reduce((sum, row) => sum + (Number(row.purchaseQty) || 0), 0);
 
+    const goodsKeyByRowId = new Map<string, string>();
     const goods: PurchaseGoodsItem[] = list.map((row, index) => {
       const po = row.purchaseOrder || {};
       const effective = effectiveRows.includes(row);
@@ -189,8 +255,11 @@ function buildSystemRecords(): PurchaseRecord[] {
         : 12 + ((Number(row.id) || index) % 5) * 7;
       const rowActual = effective ? supplyActual(row) : 0;
       const rawRefund = Number(po.refundAmount);
+      const abnormalStatus = GOODS_ABNORMAL_STATUS_MAP[String(row.statusText || '').trim()];
+      const goodsKey = `${orderNo}-${row.id ?? index}`;
+      goodsKeyByRowId.set(String(row.id), goodsKey);
       return {
-        key: `${orderNo}-${row.id ?? index}`,
+        key: goodsKey,
         title: decodeHtmlEntities(String(row.saleItemName || '')),
         image: String(row.image || ''),
         platformOrderNo: String(row.saleOrderNo || ''),
@@ -203,8 +272,49 @@ function buildSystemRecords(): PurchaseRecord[] {
         goodsCost: effective && rowActual > 0 ? (Math.round(unitPrice * rowActual * 100) / 100).toFixed(2) : '',
         refundAmount: Number.isFinite(rawRefund) && rawRefund > 0 ? rawRefund.toFixed(2) : '',
         trackingNo: String(po.shippingNo || ''),
+        ...(abnormalStatus ? { abnormalStatus } : {}),
       };
     });
+
+    const supplierShipments: SupplierShipment[] = [];
+    if (lifecycle !== 'void') {
+      const shipmentByKey = new Map<string, SupplierShipment>();
+      list.forEach((row) => {
+        const raw = row.supplierShipRecord;
+        if (!raw) return;
+        const shipMethod = Number(raw.shipMethod);
+        if (shipMethod !== 1 && shipMethod !== 2 && shipMethod !== 3) return;
+        const goodsKey = goodsKeyByRowId.get(String(row.id));
+        if (!goodsKey) return;
+        const goodsItem = goods.find((item) => item.key === goodsKey);
+        if (!goodsItem || !goodsItem.actualQty || goodsItem.abnormalStatus) return;
+        const qty = Number(goodsItem.actualQty);
+        if (!Number.isFinite(qty) || qty <= 0) return;
+        const trackingNo = String(raw.trackingNo || '').trim();
+        const contactPhone = String(raw.contactPhone || '').trim();
+        const identity = shipMethod === 1 ? trackingNo.toLowerCase() : contactPhone;
+        const shipKey = identity ? `${shipMethod}|${identity}` : `${shipMethod}|row|${row.id ?? supplierShipments.length}`;
+        const existing = shipmentByKey.get(shipKey);
+        if (existing) {
+          if (!existing.goodsKeys.includes(goodsKey)) existing.goodsKeys.push(goodsKey);
+          return;
+        }
+        const shipment: SupplierShipment = {
+          id: `ship-${orderNo}-${raw.id ?? supplierShipments.length}`,
+          shipMethod: shipMethod as 1 | 2 | 3,
+          expressCompany: String(raw.expressCompany || '').trim(),
+          trackingNo,
+          contactName: String(raw.contactName || '').trim(),
+          contactPhone,
+          plateNo: String(raw.plateNo || '').trim(),
+          shippedAt: normalizeDateTime(raw.shipAt),
+          remark: String(raw.remark || '').trim(),
+          goodsKeys: [goodsKey],
+        };
+        shipmentByKey.set(shipKey, shipment);
+        supplierShipments.push(shipment);
+      });
+    }
 
     records.push({
       id: `sys-${orderNo}`,
@@ -221,6 +331,7 @@ function buildSystemRecords(): PurchaseRecord[] {
       shippingFee: firstPo.shippingFee === undefined || firstPo.shippingFee === null ? '' : String(firstPo.shippingFee),
       trackingNo: String(firstPo.shippingNo || ''),
       remark: '',
+      ...(supplierShipments.length ? { supplierShipments } : {}),
       goods,
     });
   });
@@ -295,7 +406,8 @@ function buildInviteRecords(): PurchaseRecord[] {
           amount: '30.00',
           happenedAt: '2026-12-30 10:00:00',
           returnGoods: true,
-          returnQty: 1,
+          returnQtyByGoods: { 'PO20261229000001-1': 1 },
+          returnShippingFee: '10.00',
           source: 'manual',
         },
         {
@@ -337,6 +449,7 @@ function buildInviteRecords(): PurchaseRecord[] {
           unitPrice: '58.00',
           goodsCost: '',
           trackingNo: '',
+          abnormalStatus: 'timeout',
         },
         {
           key: 'PO20261229000001-3',
@@ -505,6 +618,132 @@ function buildInviteRecords(): PurchaseRecord[] {
           unitPrice: '42.00',
           goodsCost: '',
           trackingNo: '',
+        },
+      ],
+    },
+    {
+      id: 'sys-PO20261220000001',
+      orderNo: 'PO20261220000001',
+      method: 'invite',
+      lifecycle: 'failed',
+      channel: '邀约采购',
+      suppliers: ['义乌饰品厂'],
+      purchasers: ['林采购'],
+      planQty: 10,
+      actualQty: 0,
+      createdAt: '2026-12-20 14:35:00',
+      purchaseTime: '2026-12-20 14:30:00',
+      shippingFee: '',
+      trackingNo: '',
+      remark: '部分商品供应商超时未响应，其余商品被拒绝或买家取消',
+      goods: [
+        {
+          key: 'PO20261220000001-1',
+          title: 'Minimalist Leather Crossbody Bag Women Shoulder Purse',
+          image: 'https://image.dhgate.com/f3/albu/bw/n/16/6f7d0eaf-4cdf-4c3c-866e-17955a4521af.jpg',
+          platformOrderNo: '324612200100',
+          productCode: '1139200101',
+          skuCode: 'MC-001-BLK',
+          productSpec: '颜色: 黑色 / 尺寸: 均码',
+          planQty: 5,
+          actualQty: '0',
+          unitPrice: '36.00',
+          goodsCost: '',
+          trackingNo: '',
+          abnormalStatus: 'timeout',
+        },
+        {
+          key: 'PO20261220000001-2',
+          title: "Fashion Women's Patent Leather Crossbody Bag",
+          image: 'https://image.dhgate.com/f3/albu/bw/l/22/448e4174-1166-4072-bed1-6bd87d3b41a4.png',
+          platformOrderNo: '324620200101',
+          productCode: '1139200201',
+          skuCode: 'PL-2108-BLK',
+          productSpec: '颜色: 黑色 / 尺寸: 均码',
+          planQty: 3,
+          actualQty: '0',
+          unitPrice: '38.00',
+          goodsCost: '',
+          trackingNo: '',
+          abnormalStatus: 'rejected',
+        },
+        {
+          key: 'PO20261220000001-3',
+          title: 'Designer Women Tassel Handbags Large Shoulder Crossbody Bag',
+          image: 'https://image.dhgate.com/f3/albu/bw/n/16/c4721f75-75d8-4638-bebf-6d82ec6bd5db.jpg',
+          platformOrderNo: '324620200102',
+          productCode: '1139200202',
+          skuCode: 'TS-3306-CMT',
+          productSpec: '颜色: 焦糖色 / 尺寸: 均码',
+          planQty: 2,
+          actualQty: '0',
+          unitPrice: '32.00',
+          goodsCost: '',
+          trackingNo: '',
+          abnormalStatus: 'cancelled',
+        },
+      ],
+    },
+    {
+      id: 'sys-PO20261218000001',
+      orderNo: 'PO20261218000001',
+      method: 'invite',
+      lifecycle: 'failed',
+      channel: '邀约采购',
+      suppliers: ['广州白云区皮具厂'],
+      purchasers: ['周运营'],
+      planQty: 9,
+      actualQty: 0,
+      createdAt: '2026-12-18 09:10:00',
+      purchaseTime: '2026-12-18 09:05:00',
+      shippingFee: '',
+      trackingNo: '',
+      remark: '部分订单被买家取消，部分商品被拒绝或作废',
+      goods: [
+        {
+          key: 'PO20261218000001-1',
+          title: 'Parachute Nylon Messenger Bag Crossbody Shoulder Bag',
+          image: 'https://image.dhgate.com/f3/albu/bw/s/06/986d18d1-9c25-4fbd-ba90-1b9fb3986a35.jpeg',
+          platformOrderNo: '324601180200',
+          productCode: '1139200102',
+          skuCode: 'PN-2201-OLV',
+          productSpec: '颜色: 军绿色 / 尺寸: 中号',
+          planQty: 3,
+          actualQty: '0',
+          unitPrice: '29.00',
+          goodsCost: '',
+          trackingNo: '',
+          abnormalStatus: 'cancelled',
+        },
+        {
+          key: 'PO20261218000001-2',
+          title: 'Designer Shoes DR Parisian Home Luxury Track Dad Shoes',
+          image: 'https://image.dhgate.com/f3/albu/bw/n/15/baf4f832-9339-4d3e-9b7a-724a365354de.jpg',
+          platformOrderNo: '324601180201',
+          productCode: '1139200203',
+          skuCode: 'DR-37-GB',
+          productSpec: '颜色: 灰色 / 尺码: 37',
+          planQty: 4,
+          actualQty: '0',
+          unitPrice: '47.00',
+          goodsCost: '',
+          trackingNo: '',
+          abnormalStatus: 'rejected',
+        },
+        {
+          key: 'PO20261218000001-3',
+          title: 'Quilted Leather Flap Shoulder Bag Vintage Sheepskin Crossbody Purse',
+          image: 'https://image.dhgate.com/f3/albu/bw/s/17/011424b2-7a5c-4856-9532-567402f67afd.jpeg',
+          platformOrderNo: '324601180202',
+          productCode: '1139200204',
+          skuCode: 'QL-1502-BRN',
+          productSpec: '颜色: 棕色 / 尺寸: 小号',
+          planQty: 2,
+          actualQty: '0',
+          unitPrice: '54.00',
+          goodsCost: '',
+          trackingNo: '',
+          abnormalStatus: 'void',
         },
       ],
     },

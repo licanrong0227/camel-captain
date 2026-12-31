@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 3,
+  "kind": "prototype-edit-comments",
+  "resource": {
+    "id": "supplier-end-copy",
+    "targetPath": "prototypes/supplier-end-copy",
+    "filePath": ".axhub/make/comments/7df1d0a8ac04979ed71c64cf9f20445df65ba507d9378ac1eec1e0d70f4389b0.json"
+  },
+  "comments": [],
+  "images": []
+}

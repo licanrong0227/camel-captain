@@ -129,19 +129,26 @@ export function TopBar({ activeMenu = '交易', onNavigate }: { activeMenu?: str
                     <div className="hd-submenu-group" key={`${menu.title}-${group.title}`}>
                       <div className="hd-submenu-title">{group.title}</div>
                       <div className="hd-submenu-grid">
-                        {items.map((item) => (
-                          <div
-                            className="hd-submenu-item"
-                            key={`${group.title}-${item.title}`}
-                            onClick={() => {
-                              setOpenMenu(null);
-                              onNavigate?.(item.title);
-                            }}
-                          >
-                            <NavIcon name={item.icon} />
-                            <span>{item.title}</span>
-                          </div>
-                        ))}
+                        {items.map((item) => {
+                          const menuDisabled = item.title === '出入库管理';
+                          return (
+                            <div
+                              className={`hd-submenu-item${menuDisabled ? ' is-disabled' : ''}`}
+                              key={`${group.title}-${item.title}`}
+                              onClick={
+                                menuDisabled
+                                  ? undefined
+                                  : () => {
+                                      setOpenMenu(null);
+                                      onNavigate?.(item.title);
+                                    }
+                              }
+                            >
+                              <NavIcon name={item.icon} />
+                              <span>{item.title}</span>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   );

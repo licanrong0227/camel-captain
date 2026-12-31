@@ -2,13 +2,29 @@ export type GoodsRefundScope = 'goods' | 'order';
 
 export interface GoodsRefundRecord {
   id: string;
-  scope: GoodsRefundScope;
+  scope?: GoodsRefundScope;
   goodsKey?: string;
   amount: number | string;
   happenedAt: string;
   returnGoods?: boolean;
-  returnQty?: number | string;
+  returnQtyByGoods?: Record<string, number>;
+  returnShippingFee?: number | string;
   source?: string;
+  /** 兼容：按商品多选分摊的临时数据 */
+  goodsKeys?: string[];
+  returnQty?: number | string;
+}
+
+export function goodsRefundAllocatedKeys(refund: GoodsRefundRecord, goodsKeys: string[]): string[] {
+  const valid = new Set(goodsKeys);
+  if (refund.scope === 'goods') {
+    return refund.goodsKey && valid.has(refund.goodsKey) ? [refund.goodsKey] : [];
+  }
+  if (refund.scope === 'order') return [...goodsKeys];
+  if (Array.isArray(refund.goodsKeys)) {
+    return refund.goodsKeys.filter((key) => valid.has(key));
+  }
+  return [...goodsKeys];
 }
 
 export interface GoodsRefundGoodsInput {
@@ -20,6 +36,7 @@ export interface GoodsRefundGoodsSummary {
   sameMonth: number;
   crossMonth: number;
   total: number;
+  returnShippingFee: number;
 }
 
 export interface GoodsRefundAllocationResult {
@@ -27,6 +44,7 @@ export interface GoodsRefundAllocationResult {
   allocations: Record<string, Record<string, number>>;
   sameMonthTotal: number;
   crossMonthTotal: number;
+  returnShippingFeeTotal: number;
 }
 
 export interface GoodsRefundPeriodInfo {
@@ -105,31 +123,34 @@ export function allocateGoodsRefunds(
 ): GoodsRefundAllocationResult {
   const byGoods: Record<string, GoodsRefundGoodsSummary> = {};
   goods.forEach((item) => {
-    byGoods[item.key] = { sameMonth: 0, crossMonth: 0, total: 0 };
+    byGoods[item.key] = { sameMonth: 0, crossMonth: 0, total: 0, returnShippingFee: 0 };
   });
   const allocations: Record<string, Record<string, number>> = {};
   let sameMonthTotal = 0;
   let crossMonthTotal = 0;
+  let returnShippingFeeTotal = 0;
   const purchaseMonth = refundMonthKey(purchaseTime);
 
   refunds.forEach((refund) => {
     const amount = parseGoodsRefundAmount(refund.amount);
     const perGoods: Record<string, number> = {};
     allocations[refund.id] = perGoods;
-    if (amount <= 0 || !goods.length) return;
+    if (!goods.length) return;
 
-    if (refund.scope === 'goods') {
-      if (!refund.goodsKey || !byGoods[refund.goodsKey]) return;
-      perGoods[refund.goodsKey] = amount;
-    } else {
-      const weights = goods.map((item) => Math.max(0, Number(item.goodsCost) || 0));
+    const distribute = (value: number): Record<string, number> => {
+      const result: Record<string, number> = {};
+      if (value <= 0) return result;
+      const targetKeys = new Set(goodsRefundAllocatedKeys(refund, goods.map((item) => item.key)));
+      const targets = goods.filter((item) => targetKeys.has(item.key));
+      if (!targets.length) return result;
+      const weights = targets.map((item) => Math.max(0, Number(item.goodsCost) || 0));
       const weightTotal = weights.reduce((sum, weight) => sum + weight, 0);
-      const shares = goods.map((item, index) => {
-        if (weightTotal > 0) return round2((amount * weights[index]) / weightTotal);
-        return round2(amount / goods.length);
+      const shares = targets.map((item, index) => {
+        if (weightTotal > 0) return round2((value * weights[index]) / weightTotal);
+        return round2(value / targets.length);
       });
       const allocated = round2(shares.reduce((sum, share) => sum + share, 0));
-      const diff = round2(amount - allocated);
+      const diff = round2(value - allocated);
       if (diff !== 0 && shares.length > 0) {
         let maxIndex = 0;
         for (let i = 1; i < shares.length; i += 1) {
@@ -139,39 +160,64 @@ export function allocateGoodsRefunds(
         }
         shares[maxIndex] = round2(shares[maxIndex] + diff);
       }
-      goods.forEach((item, index) => {
-        if (shares[index] > 0) perGoods[item.key] = shares[index];
+      targets.forEach((item, index) => {
+        if (shares[index] > 0) result[item.key] = shares[index];
+      });
+      return result;
+    };
+
+    if (amount > 0) {
+      const amountShares = distribute(amount);
+      Object.assign(perGoods, amountShares);
+      const happenedMonth = refundMonthKey(refund.happenedAt);
+      const crossMonth = Boolean(purchaseMonth && happenedMonth && purchaseMonth !== happenedMonth);
+      Object.entries(amountShares).forEach(([goodsKey, value]) => {
+        const summary = byGoods[goodsKey];
+        if (!summary) return;
+        if (crossMonth) {
+          summary.crossMonth = round2(summary.crossMonth + value);
+          crossMonthTotal = round2(crossMonthTotal + value);
+        } else {
+          summary.sameMonth = round2(summary.sameMonth + value);
+          sameMonthTotal = round2(sameMonthTotal + value);
+        }
+        summary.total = round2(summary.sameMonth + summary.crossMonth);
       });
     }
 
-    const happenedMonth = refundMonthKey(refund.happenedAt);
-    const crossMonth = Boolean(purchaseMonth && happenedMonth && purchaseMonth !== happenedMonth);
-    Object.entries(perGoods).forEach(([goodsKey, value]) => {
-      const summary = byGoods[goodsKey];
-      if (!summary) return;
-      if (crossMonth) {
-        summary.crossMonth = round2(summary.crossMonth + value);
-        crossMonthTotal = round2(crossMonthTotal + value);
-      } else {
-        summary.sameMonth = round2(summary.sameMonth + value);
-        sameMonthTotal = round2(sameMonthTotal + value);
+    if (refund.returnGoods) {
+      const returnFee = parseGoodsRefundAmount(refund.returnShippingFee);
+      if (returnFee > 0) {
+        const feeShares = distribute(returnFee);
+        Object.entries(feeShares).forEach(([goodsKey, value]) => {
+          const summary = byGoods[goodsKey];
+          if (!summary) return;
+          summary.returnShippingFee = round2(summary.returnShippingFee + value);
+          returnShippingFeeTotal = round2(returnShippingFeeTotal + value);
+        });
       }
-      summary.total = round2(summary.sameMonth + summary.crossMonth);
-    });
+    }
   });
 
-  return { byGoods, allocations, sameMonthTotal, crossMonthTotal };
+  return { byGoods, allocations, sameMonthTotal, crossMonthTotal, returnShippingFeeTotal };
 }
 
 export function goodsRefundReturnQtyByGoods(refunds: GoodsRefundRecord[]): Record<string, number> {
   const result: Record<string, number> = {};
-  refunds.forEach((refund) => {
-    if (refund.scope !== 'goods' || !refund.goodsKey || !refund.returnGoods) return;
-    const qty = Number(refund.returnQty);
+  const add = (goodsKey: string, rawQty: unknown) => {
+    const qty = Number(rawQty);
     if (!Number.isFinite(qty) || qty <= 0) return;
     const integerQty = Math.floor(qty);
     if (integerQty <= 0) return;
-    result[refund.goodsKey] = (result[refund.goodsKey] || 0) + integerQty;
+    result[goodsKey] = (result[goodsKey] || 0) + integerQty;
+  };
+  refunds.forEach((refund) => {
+    if (!refund.returnGoods) return;
+    if (refund.returnQtyByGoods) {
+      Object.entries(refund.returnQtyByGoods).forEach(([goodsKey, qty]) => add(goodsKey, qty));
+      return;
+    }
+    if (refund.scope === 'goods' && refund.goodsKey) add(refund.goodsKey, refund.returnQty);
   });
   return result;
 }

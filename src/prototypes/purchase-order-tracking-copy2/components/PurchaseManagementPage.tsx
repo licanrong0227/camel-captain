@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import '../virtual-purchase.css';
 import '../purchase-management.css';
-import { CircleAlert, ChevronDown, ChevronUp, Copy, Download, ImageOff, Plus, Upload } from 'lucide-react';
+import { CircleAlert, ChevronDown, ChevronUp, Copy, Download, ImageOff, Plus, Settings, Upload } from 'lucide-react';
 import { TopBar } from './TopBar';
 import { Select, type SelectOption } from './Select';
 import { DateRange } from './DateRange';
@@ -9,6 +9,7 @@ import { BatchSearchDialog, Btn, Modal, VoidDialog } from './Dialogs';
 import { Checkbox } from './pmUi';
 import ManualCostDialog from './ManualCostDialog';
 import CreatePurchaseOrderDialog from './CreatePurchaseOrderDialog';
+import PurchaseConfigDialog from './PurchaseConfigDialog';
 import { VirtualImportDialog } from './VirtualImportDialog';
 import UnifiedExportDialog from '../../common/UnifiedExportDialog';
 import { VIRTUAL_ORDERS, type VirtualPurchaseRow } from '../data/virtualOrders';
@@ -17,13 +18,24 @@ import {
   PURCHASE_LIFECYCLE_TABS,
   PURCHASE_METHOD_LABELS,
   PURCHASE_METHOD_OPTIONS,
+  TERMINAL_LIFECYCLES,
+  abnormalGoodsBreakdown,
   buildVirtualPurchaseRecords,
   createPurchaseRecords,
+  getAbnormalGoods,
+  hasAbnormalGoods,
+  matchLifecycleTab,
   summarizeList,
   type PurchaseLifecycle,
+  type PurchaseLifecycleTab,
   type PurchaseMethod,
   type PurchaseRecord,
 } from '../data/purchaseManagement';
+import {
+  getPurchaseConfig,
+  savePurchaseConfig,
+  type PurchaseConfig,
+} from '../data/purchaseConfig';
 import {
   createSeedWaybills,
   type Waybill,
@@ -68,6 +80,7 @@ const LIFECYCLE_TONE: Record<PurchaseLifecycle, string> = {
   purchasing: 'orange',
   completed: 'success',
   archived: 'gray',
+  failed: 'danger',
   void: 'danger',
 };
 
@@ -195,11 +208,12 @@ export default function PurchaseManagementPage({
 }) {
   const [records, setRecords] = useState<PurchaseRecord[]>(() => createPurchaseRecords());
   const [waybills, setWaybills] = useState<Waybill[]>(() => createSeedWaybills(createPurchaseRecords()));
-  const [activeTab, setActiveTab] = useState<'' | PurchaseLifecycle>('');
+  const [activeTab, setActiveTab] = useState<PurchaseLifecycleTab>('');
   const [searchType, setSearchType] = useState('orderNo');
   const [keyword, setKeyword] = useState(presetOrderNo || '');
   const [method, setMethod] = useState<'' | PurchaseMethod>('');
   const [createdRange, setCreatedRange] = useState<string[]>([]);
+  const [abnormalOnly, setAbnormalOnly] = useState(false);
   const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
   const [pageIndex, setPageIndex] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -221,6 +235,8 @@ export default function PurchaseManagementPage({
   const [createOpen, setCreateOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [configOpen, setConfigOpen] = useState(false);
+  const [config, setConfig] = useState<PurchaseConfig>(() => getPurchaseConfig());
   const [exportInitialTemplate, setExportInitialTemplate] = useState('');
   const [virtualRows, setVirtualRows] = useState<VirtualPurchaseRow[]>(() => VIRTUAL_ORDERS.map((row) => ({ ...row })));
 
@@ -287,10 +303,11 @@ export default function PurchaseManagementPage({
       records.filter((record) => {
         if (method && record.method !== method) return false;
         if (!inDateRange(record.createdAt, createdRange)) return false;
+        if (abnormalOnly && !hasAbnormalGoods(record)) return false;
         if (!matchRecordSearch(record, searchType, keyword)) return false;
         return true;
       }),
-    [records, method, createdRange, searchType, keyword],
+    [records, method, createdRange, abnormalOnly, searchType, keyword],
   );
 
   const tabCounts = useMemo(() => {
@@ -302,7 +319,9 @@ export default function PurchaseManagementPage({
   }, [nonTabRecords]);
 
   const filteredRecords = useMemo(() => {
-    const list = activeTab ? nonTabRecords.filter((record) => record.lifecycle === activeTab) : nonTabRecords;
+    const list = activeTab
+      ? nonTabRecords.filter((record) => matchLifecycleTab(record, activeTab))
+      : nonTabRecords;
     return [...list].sort((a, b) => {
       const diff = String(a.createdAt || '').localeCompare(String(b.createdAt || ''));
       return sortOrder === 'asc' ? diff : -diff;
@@ -489,6 +508,7 @@ export default function PurchaseManagementPage({
     setKeyword('');
     setMethod('');
     setCreatedRange([]);
+    setAbnormalOnly(false);
     setSortOrder('desc');
     setPageIndex(1);
     resetSelectionState();
@@ -529,6 +549,13 @@ export default function PurchaseManagementPage({
     notify('success', '采购单已确认完成');
   };
 
+  const handleSaveConfig = (next: PurchaseConfig) => {
+    savePurchaseConfig(next);
+    setConfig(next);
+    setConfigOpen(false);
+    notify('success', '保存成功');
+  };
+
   const submitCost = (next: PurchaseRecord, nextWaybills: Waybill[]) => {
     setRecords((prev) => prev.map((record) => (record.id === next.id ? next : record)));
     setWaybills(nextWaybills);
@@ -541,7 +568,9 @@ export default function PurchaseManagementPage({
     () =>
       records.filter(
         (record) =>
-          effectiveSelectedIds.includes(record.id) && isSystemRecord(record) && record.lifecycle !== 'void',
+          effectiveSelectedIds.includes(record.id) &&
+          isSystemRecord(record) &&
+          !TERMINAL_LIFECYCLES.includes(record.lifecycle),
       ),
     [records, effectiveSelectedIds],
   );
@@ -774,6 +803,26 @@ export default function PurchaseManagementPage({
                       />
                     </div>
                     <div className="pt-query-item">
+                      <span
+                        className={`pt-filter-check${abnormalOnly ? ' is-active' : ''}`}
+                        onClick={() => {
+                          setAbnormalOnly((prev) => !prev);
+                          setPageIndex(1);
+                          resetSelectionState();
+                        }}
+                      >
+                        <Checkbox
+                          checked={abnormalOnly}
+                          onChange={() => {
+                            setAbnormalOnly((prev) => !prev);
+                            setPageIndex(1);
+                            resetSelectionState();
+                          }}
+                        />
+                        <span>含异常商品</span>
+                      </span>
+                    </div>
+                    <div className="pt-query-item">
                       <button type="button" className="pt-btn" onClick={resetFilters}>
                         <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
                           <path d="M11.8 6.2A5 5 0 1 1 10 2.6" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
@@ -789,6 +838,9 @@ export default function PurchaseManagementPage({
                     </Btn>
                     <Btn icon={<Download size={14} />} onClick={() => openExportDialog('')}>
                       导出
+                    </Btn>
+                    <Btn icon={<Settings size={14} />} onClick={() => setConfigOpen(true)}>
+                      配置
                     </Btn>
                   </div>
                 </div>
@@ -892,17 +944,20 @@ export default function PurchaseManagementPage({
                         const actual = record.actualQty;
                         const pct = plan > 0 ? Math.round((actual / plan) * 100) : null;
                         const system = isSystemRecord(record);
+                        const abnormalGoods = getAbnormalGoods(record);
+                        const abnormalBreakdown = abnormalGoods.length ? abnormalGoodsBreakdown(record) : '';
                         const voidReason = record.lifecycle === 'void' ? record.voidReason || '' : '';
                         const statusTagTip = voidReason
                           ? `作废原因：${voidReason}`
                           : system && record.lifecycle === 'purchasing'
                             ? '全部入库后自动完成'
-                            : '';
+                            : record.lifecycle === 'failed' && abnormalBreakdown
+                              ? `全部商品异常：${abnormalBreakdown}`
+                              : '';
                         const selected = isRowSelected(record);
                         const excluded = isRowExcluded(record);
-                        const hasActions = system
-                          ? record.lifecycle !== 'void'
-                          : record.lifecycle === 'purchasing' || record.lifecycle === 'completed';
+                        const hasActions =
+                          record.lifecycle === 'purchasing' || record.lifecycle === 'completed';
                         const expanded = expandedRecordId === record.id;
                         return (
                           <React.Fragment key={record.id}>
@@ -978,6 +1033,14 @@ export default function PurchaseManagementPage({
                                     {firstGoods && firstGoods.title ? firstGoods.title : '-'}
                                   </div>
                                   <div className="pm-goods-count">共 {record.goods.length} 个商品</div>
+                                  {abnormalGoods.length ? (
+                                    <div className="pm-goods-abnormal">
+                                      <CircleAlert size={11} aria-hidden="true" />
+                                      <span>
+                                        含异常商品 {abnormalGoods.length} 件（{abnormalBreakdown}）
+                                      </span>
+                                    </div>
+                                  ) : null}
                                 </div>
                               </div>
                             </td>
@@ -1285,6 +1348,10 @@ export default function PurchaseManagementPage({
           onNotify={notify}
           onCopy={copyValue}
           onPreview={setPreviewSrc}
+          onOpenRecord={(nextRecordId, nextWaybills) => {
+            if (nextWaybills) setWaybills(nextWaybills);
+            setCostRecordId(nextRecordId);
+          }}
         />
       ) : null}
 
@@ -1314,9 +1381,17 @@ export default function PurchaseManagementPage({
         onNotify={notify}
       />
 
+      {configOpen ? (
+        <PurchaseConfigDialog
+          config={config}
+          onClose={() => setConfigOpen(false)}
+          onSave={handleSaveConfig}
+        />
+      ) : null}
+
       {previewSrc ? (
-        <div className="pt-img-preview" role="dialog" aria-modal="true" onClick={() => setPreviewSrc(null)}>
-          <img src={previewSrc} alt="商品图片" />
+        <div className="pt-img-preview" onClick={() => setPreviewSrc(null)}>
+          <img src={previewSrc} alt="" referrerPolicy="no-referrer" />
         </div>
       ) : null}
 

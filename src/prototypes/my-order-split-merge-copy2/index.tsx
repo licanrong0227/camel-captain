@@ -6,6 +6,7 @@ import { AnnotationViewer, useProtoDevState, type AnnotationDirectoryRouteNode, 
 import annotationSourceDocument from './annotation-source.json';
 import {
   ArrowDownUp,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -116,6 +117,8 @@ const BATCH_ACTION_KEYS = [
 ] as const;
 
 type BatchActionKey = (typeof BATCH_ACTION_KEYS)[number];
+
+const PURCHASE_METHOD_OPTIONS: OrderPurchaseMethod[] = ['online', 'invite', 'manual'];
 
 const SORT_OPTIONS: { key: SortMode; label: string }[] = [
   { key: 'default', label: '默认排序' },
@@ -320,6 +323,8 @@ export default function MyOrderSplitMergePage() {
   const [jumpText, setJumpText] = useState('');
 
   const [moreOpen, setMoreOpen] = useState(false);
+  const [batchPurchaseOpen, setBatchPurchaseOpen] = useState(false);
+  const [morePurchaseOpen, setMorePurchaseOpen] = useState(false);
 
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimer = useRef<number | null>(null);
@@ -362,7 +367,10 @@ export default function MyOrderSplitMergePage() {
   const purchaseProduct = purchaseTarget
     ? findOrderProduct(orders, purchaseTarget.orderId, purchaseTarget.productIndex)
     : null;
-  const [purchaseDialog, setPurchaseDialog] = useState<{ items: OrderPurchaseItem[] } | null>(null);
+  const [purchaseDialog, setPurchaseDialog] = useState<{
+    items: OrderPurchaseItem[];
+    initialMethod?: OrderPurchaseMethod;
+  } | null>(null);
   const batchActionsRef = useRef<HTMLDivElement>(null);
   const [batchLayout, setBatchLayout] = useState<{ visible: BatchActionKey[]; overflow: BatchActionKey[] }>(() => ({
     visible: [...BATCH_ACTION_KEYS],
@@ -396,7 +404,11 @@ export default function MyOrderSplitMergePage() {
     const onDown = (event: MouseEvent) => {
       const target = event.target as Element;
       if (!target.closest('.filter-sort-wrap')) setSortOpen(false);
-      if (!target.closest('.batch-more-wrap')) setMoreOpen(false);
+      if (!target.closest('.batch-more-wrap')) {
+        setMoreOpen(false);
+        setMorePurchaseOpen(false);
+      }
+      if (!target.closest('.batch-purchase-wrap')) setBatchPurchaseOpen(false);
     };
     document.addEventListener('mousedown', onDown);
     return () => document.removeEventListener('mousedown', onDown);
@@ -800,7 +812,7 @@ export default function MyOrderSplitMergePage() {
     setOrders((prev) => patchOrderTree(prev, orderId, updater));
   }, []);
 
-  const openPurchaseForOrder = (order: Order) => {
+  const openPurchaseForOrder = (order: Order, method: OrderPurchaseMethod = 'online') => {
     const items: OrderPurchaseItem[] = order.products.map((product, productIndex) => ({
       order,
       product,
@@ -810,7 +822,7 @@ export default function MyOrderSplitMergePage() {
       notify('warning', '当前订单商品均已采购完成，无需发起采购');
       return;
     }
-    setPurchaseDialog({ items });
+    setPurchaseDialog({ items, initialMethod: method });
   };
 
   const handleOpenPurchaseFromDetail = (orderId: number) => {
@@ -1123,8 +1135,8 @@ export default function MyOrderSplitMergePage() {
     });
   };
 
-  const handleStartPurchase = (row: OrderRowRef) => {
-    openPurchaseForOrder(row.order);
+  const handleStartPurchase = (row: OrderRowRef, method: OrderPurchaseMethod = 'online') => {
+    openPurchaseForOrder(row.order, method);
   };
 
   const handlePurchaseDialogSubmit = (payload: {
@@ -1134,6 +1146,8 @@ export default function MyOrderSplitMergePage() {
     selections: OrderPurchaseSelection[];
     platform?: PurchaseRecord['platform'];
     paid?: boolean;
+    boundOrders?: Record<string, string>;
+    keepOpen?: boolean;
   }): string | void => {
     const { method, selections } = payload;
     const platform: PurchaseRecord['platform'] =
@@ -1166,8 +1180,13 @@ export default function MyOrderSplitMergePage() {
       let purchaseNo = sharedPurchaseNo;
       if (method === 'online') {
         const key = selection.purchaseKey || `${selection.orderId}-${selection.productIndex}`;
-        if (!onlineOrderNos.has(key)) onlineOrderNos.set(key, nextOnlineOrderNo());
-        platformOrderNo = onlineOrderNos.get(key);
+        const boundOrderNo = payload.boundOrders?.[key];
+        if (boundOrderNo) {
+          platformOrderNo = boundOrderNo;
+        } else {
+          if (!onlineOrderNos.has(key)) onlineOrderNos.set(key, nextOnlineOrderNo());
+          platformOrderNo = onlineOrderNos.get(key);
+        }
         if (!onlinePoNos.has(key)) onlinePoNos.set(key, nextPoNo());
         purchaseNo = onlinePoNos.get(key);
       }
@@ -1200,7 +1219,12 @@ export default function MyOrderSplitMergePage() {
     setDialogRequest(null);
     // 手工采购一次发起只生成一张采购单，由弹窗内成功二级页承接后续导出
     if (method === 'manual') return sharedPurchaseNo;
-    setPurchaseDialog(null);
+    if (!payload.keepOpen) setPurchaseDialog(null);
+    const boundOrderNo = payload.boundOrders ? Object.values(payload.boundOrders)[0] : '';
+    if (boundOrderNo) {
+      notify('success', `绑定成功，已同步平台订单 ${boundOrderNo}`);
+      return;
+    }
     notify(
       'success',
       method === 'online'
@@ -1435,7 +1459,7 @@ export default function MyOrderSplitMergePage() {
     );
   };
 
-  const openPurchaseForRows = (rows: OrderRowRef[]) => {
+  const openPurchaseForRows = (rows: OrderRowRef[], method: OrderPurchaseMethod = 'online') => {
     const expanded = expandRowsForPackage(rows);
     const seen = new Set<string>();
     const items: OrderPurchaseItem[] = [];
@@ -1451,12 +1475,12 @@ export default function MyOrderSplitMergePage() {
       notify('warning', '所选订单商品均已采购完成，无需发起采购');
       return;
     }
-    setPurchaseDialog({ items });
+    setPurchaseDialog({ items, initialMethod: method });
   };
 
-  const handleBatchStartPurchase = (rows: OrderRowRef[]) => {
+  const handleBatchStartPurchase = (rows: OrderRowRef[], method: OrderPurchaseMethod = 'online') => {
     if (rows.length === 0) return;
-    openPurchaseForRows(rows);
+    openPurchaseForRows(rows, method);
   };
 
   const batchActionMap: Record<
@@ -2329,6 +2353,7 @@ export default function MyOrderSplitMergePage() {
                   <button key={key} type="button" className="batch-btn" data-batch-measure={key}>
                     {def.icon}
                     <span>{def.label}</span>
+                    {key === 'purchase' ? <ChevronDown size={12} /> : null}
                   </button>
                 );
               })}
@@ -2339,6 +2364,42 @@ export default function MyOrderSplitMergePage() {
             </div>
             {batchLayout.visible.map((key) => {
               const def = batchActionMap[key];
+              if (key === 'purchase') {
+                return (
+                  <div className="batch-purchase-wrap" key={key}>
+                    <button
+                      type="button"
+                      className="batch-btn"
+                      disabled={batchDisabled}
+                      aria-haspopup="menu"
+                      aria-expanded={batchPurchaseOpen}
+                      onClick={() => setBatchPurchaseOpen((v) => !v)}
+                    >
+                      {def.icon}
+                      <span>{def.label}</span>
+                      <ChevronDown size={12} />
+                    </button>
+                    {batchPurchaseOpen && !batchDisabled ? (
+                      <div className="batch-popover batch-purchase-popover" role="menu">
+                        {PURCHASE_METHOD_OPTIONS.map((value) => (
+                          <button
+                            key={value}
+                            type="button"
+                            role="menuitem"
+                            className="batch-popover-item"
+                            onClick={() => {
+                              setBatchPurchaseOpen(false);
+                              handleBatchStartPurchase(selectedRows, value);
+                            }}
+                          >
+                            {ORDER_PURCHASE_METHOD_LABELS[value]}
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              }
               return (
                 <button
                   key={key}
@@ -2358,7 +2419,10 @@ export default function MyOrderSplitMergePage() {
                   type="button"
                   className="batch-btn batch-btn--more"
                   disabled={batchDisabled}
-                  onClick={() => setMoreOpen((v) => !v)}
+                  onClick={() => {
+                    setMorePurchaseOpen(false);
+                    setMoreOpen((v) => !v);
+                  }}
                 >
                   <span>更多</span>
                   <MoreHorizontal size={14} />
@@ -2367,6 +2431,41 @@ export default function MyOrderSplitMergePage() {
                   <div className="batch-popover batch-more-popover">
                     {batchLayout.overflow.map((key) => {
                       const def = batchActionMap[key];
+                      if (key === 'purchase') {
+                        return (
+                          <React.Fragment key={key}>
+                            <button
+                              type="button"
+                              className="batch-popover-item batch-popover-item--expand"
+                              aria-haspopup="menu"
+                              aria-expanded={morePurchaseOpen}
+                              onClick={() => setMorePurchaseOpen((v) => !v)}
+                            >
+                              <span>{def.label}</span>
+                              <ChevronDown
+                                size={12}
+                                className={`batch-popover-caret${morePurchaseOpen ? ' is-open' : ''}`}
+                              />
+                            </button>
+                            {morePurchaseOpen
+                              ? PURCHASE_METHOD_OPTIONS.map((value) => (
+                                  <button
+                                    key={value}
+                                    type="button"
+                                    className="batch-popover-item batch-popover-item--nested"
+                                    onClick={() => {
+                                      setMorePurchaseOpen(false);
+                                      setMoreOpen(false);
+                                      handleBatchStartPurchase(selectedRows, value);
+                                    }}
+                                  >
+                                    {ORDER_PURCHASE_METHOD_LABELS[value]}
+                                  </button>
+                                ))
+                              : null}
+                          </React.Fragment>
+                        );
+                      }
                       return (
                         <button
                           type="button"
@@ -2627,6 +2726,7 @@ export default function MyOrderSplitMergePage() {
       {purchaseDialog ? (
         <OrderPurchaseDialog
           items={purchaseDialog.items}
+          initialMethod={purchaseDialog.initialMethod}
           onClose={() => {
             setPurchaseDialog(null);
             setDialogRequest(null);

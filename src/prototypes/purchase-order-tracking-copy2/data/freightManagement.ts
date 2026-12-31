@@ -12,7 +12,9 @@ export interface WaybillLine {
   qty: number;
 }
 
-export type WaybillRule = 'ratio' | 'manual';
+export type WaybillRule = 'qty' | 'ratio' | 'manual';
+
+export type WaybillShipMethod = 'express' | 'lalamove' | 'self';
 
 export interface Waybill {
   id: string;
@@ -26,6 +28,39 @@ export interface Waybill {
   rule: WaybillRule;
   manualShares?: Record<string, string>;
   ownerRecordId: string;
+  shipMethod?: WaybillShipMethod;
+  contactName?: string;
+  contactPhone?: string;
+  plateNo?: string;
+  fromSupplier?: boolean;
+}
+
+export const WAYBILL_SHIP_METHOD_LABELS: Record<WaybillShipMethod, string> = {
+  express: '快递',
+  lalamove: '货拉拉',
+  self: '自送',
+};
+
+export function waybillShipMethod(waybill: Waybill): WaybillShipMethod {
+  return waybill.shipMethod === 'lalamove' || waybill.shipMethod === 'self' ? waybill.shipMethod : 'express';
+}
+
+export function waybillDisplayLabel(waybill: Waybill): string {
+  const method = waybillShipMethod(waybill);
+  if (method === 'lalamove') {
+    const info = waybill.plateNo?.trim() || waybill.contactName?.trim() || waybill.contactPhone?.trim();
+    return info ? `货拉拉 · ${info}` : '货拉拉';
+  }
+  if (method === 'self') {
+    const info = waybill.contactName?.trim() || waybill.contactPhone?.trim();
+    return info ? `自送 · ${info}` : '自送';
+  }
+  return waybill.waybillNo?.trim() || '未填写运单号';
+}
+
+export function waybillShareKey(method: WaybillShipMethod, waybillNo: string, contactPhone: string): string {
+  if (method === 'express') return `express|${waybillNo.trim().toLowerCase()}`;
+  return `${method}|${contactPhone.trim()}`;
 }
 
 export interface WaybillAllocationEntry {
@@ -172,11 +207,18 @@ export function allocateWaybill(
     return { waybillId: waybill.id, pool, entries: [], allocatedShare: 0, diff: pool };
   }
 
-  const weightTotal = baseEntries.reduce((sum, entry) => sum + entry.goodsCost, 0);
-  const shares = baseEntries.map((entry) => {
-    if (weightTotal > 0) return round2((pool * entry.goodsCost) / weightTotal);
-    return round2(pool / baseEntries.length);
-  });
+  const shares = (() => {
+    const qtyTotal = baseEntries.reduce((sum, entry) => sum + (entry.qty > 0 ? entry.qty : 0), 0);
+    const costTotal = baseEntries.reduce((sum, entry) => sum + (entry.goodsCost > 0 ? entry.goodsCost : 0), 0);
+    const useCost = waybill.rule === 'ratio' && costTotal > 0;
+    if (!useCost && qtyTotal <= 0) {
+      return baseEntries.map(() => round2(pool / baseEntries.length));
+    }
+    const weightOf = (entry: (typeof baseEntries)[number]) =>
+      useCost ? (entry.goodsCost > 0 ? entry.goodsCost : 0) : entry.qty > 0 ? entry.qty : 0;
+    const weightTotal = useCost ? costTotal : qtyTotal;
+    return baseEntries.map((entry) => round2((pool * weightOf(entry)) / weightTotal));
+  })();
   const allocatedBeforeDiff = round2(shares.reduce((sum, share) => sum + share, 0));
   const diff = round2(pool - allocatedBeforeDiff);
   if (diff !== 0 && shares.length > 0) {
@@ -245,13 +287,13 @@ export function recordFreightSummary(
     const others = waybillTouchRecordIds(waybill).filter((id) => id !== recordId).length;
     if (others > 0) {
       mergedCount += others;
-      mergedNos.push(`${waybill.waybillNo || '未填写运单号'} 与 ${others} 个采购单合并发货`);
+      mergedNos.push(`${waybillDisplayLabel(waybill)} 与 ${others} 个采购单合并发货`);
     }
   });
   const parts: string[] = [];
   if (touched.length) {
-    const nos = touched.map((waybill) => waybill.waybillNo || '未填写运单号').join('、');
-    parts.push(`来自运单 ${nos}`);
+    const nos = touched.map((waybill) => waybillDisplayLabel(waybill)).join('、');
+    parts.push(`来自发货 ${nos}`);
   }
   if (mergedCount > 0) parts.push(`与 ${mergedCount} 个采购单合并发货`);
   return {
@@ -259,7 +301,7 @@ export function recordFreightSummary(
     waybills: touched,
     mergedCount,
     text: parts.join('，'),
-    hasWaybill: touched.length > 0,
+    hasWaybill: touched.some((waybill) => waybillShipMethod(waybill) === 'express'),
   };
 }
 
@@ -387,9 +429,12 @@ export function createSeedWaybills(records: PurchaseRecord[]): Waybill[] {
       supplier: manualRecord.suppliers[0] || '广州箱包工厂',
       shippedAt: '2026-12-18 18:00:00',
       purchaseFee: 12,
-      refunds: [{ id: 'rf-sf-1', amount: 2, happenedAt: '2026-12-22 10:30:00' }],
+      refunds: [
+        { id: 'rf-sf-1', amount: 2, happenedAt: '2026-12-22 10:30:00' },
+        { id: 'rf-sf-2', amount: 2.5, happenedAt: '2027-01-06 09:20:00' },
+      ],
       lines: [{ recordId: manualRecord.id, goodsKey: manualGoodsKey, qty: 7 }],
-      rule: 'ratio',
+      rule: 'qty',
       ownerRecordId: manualRecord.id,
     });
     waybills.push({
@@ -401,7 +446,7 @@ export function createSeedWaybills(records: PurchaseRecord[]): Waybill[] {
       purchaseFee: 6,
       refunds: [],
       lines: [{ recordId: manualRecord.id, goodsKey: manualGoodsKey, qty: 5 }],
-      rule: 'ratio',
+      rule: 'qty',
       ownerRecordId: manualRecord.id,
     });
   }
@@ -429,6 +474,48 @@ export function createSeedWaybills(records: PurchaseRecord[]): Waybill[] {
     });
   }
 
+  const onlineOrder = 'PO20261215000005';
+  const onlineRecord = byOrder(onlineOrder);
+  const onlineGoods = onlineRecord?.goods?.[0];
+  if (onlineRecord && onlineGoods) {
+    waybills.push({
+      id: 'wb-online-1',
+      waybillNo: 'YTO2026121500005',
+      carrier: '圆通速递',
+      supplier: onlineRecord.suppliers[0] || '义乌箱包厂',
+      shippedAt: '2026-12-15 18:30:00',
+      purchaseFee: 12,
+      refunds: [
+        { id: 'rf-online-1', amount: 2, happenedAt: '2026-12-18 09:30:00' },
+        { id: 'rf-online-2', amount: 3.6, happenedAt: '2027-01-08 14:20:00' },
+      ],
+      lines: [{ recordId: onlineRecord.id, goodsKey: onlineGoods.key, qty: goodsEffectiveQty(onlineGoods) }],
+      rule: 'qty',
+      ownerRecordId: onlineRecord.id,
+    });
+  }
+
+  const inviteOrder = 'PO20261224000001';
+  const inviteRecord = byOrder(inviteOrder);
+  if (inviteRecord && inviteRecord.goods.length) {
+    waybills.push({
+      id: 'wb-invite-1',
+      waybillNo: 'YT2026122400001',
+      carrier: '中通快递',
+      supplier: inviteRecord.suppliers[0] || '深圳皮具供应商',
+      shippedAt: '2026-12-24 15:00:00',
+      purchaseFee: 28,
+      refunds: [{ id: 'rf-invite-1', amount: 2.4, happenedAt: '2027-01-07 11:15:00' }],
+      lines: inviteRecord.goods.map((item) => ({
+        recordId: inviteRecord.id,
+        goodsKey: item.key,
+        qty: goodsEffectiveQty(item),
+      })),
+      rule: 'qty',
+      ownerRecordId: inviteRecord.id,
+    });
+  }
+
   const sharedOrderA = 'PO20261221000001';
   const sharedOrderB = 'PO20261221000002';
   const recordA = byOrder(sharedOrderA);
@@ -446,15 +533,75 @@ export function createSeedWaybills(records: PurchaseRecord[]): Waybill[] {
       refunds: [
         { id: 'rf-shared-1', amount: 1, happenedAt: '2026-12-23 11:00:00' },
         { id: 'rf-shared-2', amount: 2, happenedAt: '2026-12-27 15:00:00' },
+        { id: 'rf-shared-3', amount: 4.5, happenedAt: '2027-01-04 10:30:00' },
       ],
       lines: [
         { recordId: recordA.id, goodsKey: goodsA, qty: recordA ? goodsEffectiveQty(recordA.goods[0]) : 1 },
         { recordId: recordB.id, goodsKey: goodsB, qty: recordB ? goodsEffectiveQty(recordB.goods[0]) : 1 },
       ],
-      rule: 'ratio',
+      rule: 'qty',
       ownerRecordId: recordA.id,
     });
   }
+
+  const coveredQty = new Map<string, number>();
+  waybills.forEach((waybill) => {
+    (waybill.lines || []).forEach((line) => {
+      const key = lineKey(line.recordId, line.goodsKey);
+      coveredQty.set(key, (coveredQty.get(key) || 0) + (Number(line.qty) || 0));
+    });
+  });
+  const supplierByShareKey = new Map<string, Waybill>();
+  let supplierSeq = 0;
+  records.forEach((record) => {
+    if (record.lifecycle === 'void') return;
+    (record.supplierShipments || []).forEach((shipment) => {
+      const method: WaybillShipMethod =
+        shipment.shipMethod === 2 ? 'lalamove' : shipment.shipMethod === 3 ? 'self' : 'express';
+      const lines: WaybillLine[] = [];
+      shipment.goodsKeys.forEach((goodsKey) => {
+        const item = record.goods.find((goods) => goods.key === goodsKey);
+        if (!item) return;
+        const qty = goodsEffectiveQty(item);
+        const key = lineKey(record.id, goodsKey);
+        const already = coveredQty.get(key) || 0;
+        const remain = Math.max(0, qty - already);
+        if (remain <= 0) return;
+        lines.push({ recordId: record.id, goodsKey, qty: remain });
+        coveredQty.set(key, already + remain);
+      });
+      if (!lines.length) return;
+      const identity = method === 'express' ? shipment.trackingNo.trim() : shipment.contactPhone.trim();
+      const shareKey = identity
+        ? waybillShareKey(method, shipment.trackingNo, shipment.contactPhone)
+        : `${method}|empty|${record.id}|${shipment.id}`;
+      const existing = supplierByShareKey.get(shareKey);
+      if (existing) {
+        existing.lines = [...existing.lines, ...lines];
+        return;
+      }
+      supplierSeq += 1;
+      const waybill: Waybill = {
+        id: `wb-supplier-${supplierSeq}`,
+        waybillNo: method === 'express' ? shipment.trackingNo.trim() : '',
+        carrier: method === 'express' ? shipment.expressCompany.trim() : '',
+        supplier: record.suppliers[0] || '',
+        shippedAt: shipment.shippedAt,
+        purchaseFee: '',
+        refunds: [],
+        lines,
+        rule: 'qty',
+        ownerRecordId: record.id,
+        shipMethod: method,
+        contactName: shipment.contactName.trim(),
+        contactPhone: shipment.contactPhone.trim(),
+        plateNo: shipment.plateNo.trim(),
+        fromSupplier: true,
+      };
+      supplierByShareKey.set(shareKey, waybill);
+      waybills.push(waybill);
+    });
+  });
 
   return waybills;
 }
@@ -472,6 +619,7 @@ export function buildReportFreightOverrides(
   const recordById = new Map(records.map((record) => [record.id, record]));
 
   waybills.forEach((waybill) => {
+    if (waybillShipMethod(waybill) !== 'express') return;
     const fullAlloc = allocateWaybill(waybill, records);
     const crossRefund = round2(
       (waybill.refunds || [])

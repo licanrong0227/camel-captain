@@ -50,10 +50,13 @@ interface ShipForm {
   contactName: string;
   contactPhone: string;
   plateNo: string;
+  freight: string;
   remark: string;
 }
 
-type ShipErrors = Partial<Record<'shipMethod' | 'expressCompany' | 'trackingNo' | 'contactPhone', string>>;
+type ShipErrors = Partial<
+  Record<'shipMethod' | 'expressCompany' | 'trackingNo' | 'contactPhone' | 'freight', string>
+>;
 
 interface ShipState {
   open: boolean;
@@ -94,6 +97,7 @@ const emptyShipForm = (): ShipForm => ({
   contactName: '',
   contactPhone: '',
   plateNo: '',
+  freight: '',
   remark: '',
 });
 
@@ -144,8 +148,8 @@ const DATE_LABEL: Record<TabValue, string> = {
 };
 
 const TIMEOUT_MS = 48 * 60 * 60 * 1000;
-const SOON_TIMEOUT_HOURS = 6;
-const SOON_TIMEOUT_MS = SOON_TIMEOUT_HOURS * 60 * 60 * 1000;
+const SOON_TIMEOUT_RATIO = 0.2;
+const SOON_TIMEOUT_MS = TIMEOUT_MS * SOON_TIMEOUT_RATIO;
 
 function parseOrderTimestamp(value: string): number {
   return new Date(value.replace(/-/g, '/')).getTime();
@@ -355,6 +359,7 @@ function rejectReasonText(row: PurchaseRow): string {
   if (Number(row.supplyStatus) === 5) return '买家取消订单，运营已作废采购单';
   if (Number(row.supplyStatus) === 4) return '（下单后 48 小时未处理，系统自动标记）';
   if (Number(row.supplyStatus) === 6) return '运营已作废采购单';
+  if (Number(row.supplyStatus) === 7) return '商家已关闭采购';
   return '-';
 }
 
@@ -470,7 +475,7 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
       if (activeTab === 0) return row.supplyStatus === 0;
       if (activeTab === 1) return row.supplyStatus === 1;
       if (activeTab === 2) return row.supplyStatus === 2;
-      return row.supplyStatus === 3 || row.supplyStatus === 4 || row.supplyStatus === 5 || row.supplyStatus === 6;
+      return row.supplyStatus === 3 || row.supplyStatus === 4 || row.supplyStatus === 5 || row.supplyStatus === 6 || row.supplyStatus === 7;
     });
 
     const searchValue = q.searchValue.trim();
@@ -960,6 +965,10 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
     } else if (form.shipMethod === 3) {
       if (!form.contactPhone.trim()) errors.contactPhone = '请输入送货人手机号';
     }
+    if (form.shipMethod === 1 || form.shipMethod === 2) {
+      const freightError = moneyFieldError(form.freight, '运费');
+      if (freightError) errors.freight = freightError;
+    }
     return errors;
   };
 
@@ -974,6 +983,7 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
         contactName: '',
         contactPhone: '',
         plateNo: '',
+        freight: '',
       },
       errors: {},
     }));
@@ -1007,6 +1017,10 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
             contactName: form.shipMethod === 2 || form.shipMethod === 3 ? form.contactName.trim() : '',
             contactPhone: form.shipMethod === 2 || form.shipMethod === 3 ? form.contactPhone.trim() : '',
             plateNo: form.shipMethod === 2 ? form.plateNo.trim() : '',
+            freight:
+              (form.shipMethod === 1 || form.shipMethod === 2) && form.freight.trim() !== ''
+                ? Number(form.freight)
+                : null,
             remark: form.remark.trim() || row.remark,
             shipTime: now,
           };
@@ -1034,6 +1048,10 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
   /* ===================== 修改发货信息 ===================== */
 
   const openEditShipDialog = (row: PurchaseRow) => {
+    if (row.inbound) {
+      showToast('产品已入库，不能修改发货信息', 'warning');
+      return;
+    }
     setEditState({
       open: true,
       rowId: row.id,
@@ -1044,6 +1062,7 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
         contactName: row.contactName || '',
         contactPhone: row.contactPhone || '',
         plateNo: row.plateNo || '',
+        freight: row.freight === null || row.freight === undefined ? '' : String(row.freight),
         remark: row.remark || '',
       },
       errors: {},
@@ -1062,6 +1081,7 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
         contactName: '',
         contactPhone: '',
         plateNo: '',
+        freight: '',
       },
       errors: {},
     }));
@@ -1078,6 +1098,12 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
   const submitEditShip = () => {
     if (!editState.rowId) {
       showToast('缺少采购商品ID', 'error');
+      return;
+    }
+    const targetRow = rows.find((row) => row.id === editState.rowId);
+    if (targetRow?.inbound) {
+      setEditState((prev) => ({ ...prev, open: false }));
+      showToast('产品已入库，不能修改发货信息', 'warning');
       return;
     }
     const errors = validateShipForm(editState.form);
@@ -1099,6 +1125,10 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
                 contactName: form.shipMethod === 2 || form.shipMethod === 3 ? form.contactName.trim() : '',
                 contactPhone: form.shipMethod === 2 || form.shipMethod === 3 ? form.contactPhone.trim() : '',
                 plateNo: form.shipMethod === 2 ? form.plateNo.trim() : '',
+                freight:
+                  (form.shipMethod === 1 || form.shipMethod === 2) && form.freight.trim() !== ''
+                    ? Number(form.freight)
+                    : null,
               }
             : row,
         ),
@@ -1265,6 +1295,14 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
     render: (row) => row.remark || '-',
   };
 
+  const soonAnchorId = rows.find((row) => {
+    if (row.supplyStatus !== 0) return false;
+    const orderedAt = parseOrderTimestamp(row.orderTime || '');
+    if (!Number.isFinite(orderedAt)) return false;
+    const remaining = orderedAt + TIMEOUT_MS - now;
+    return remaining > 0 && remaining <= SOON_TIMEOUT_MS;
+  })?.id;
+
   const tab0Columns: ColumnDef[] = [
     {
       key: 'purchaseQty',
@@ -1300,18 +1338,16 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
           <div className="order-time-cell">
             <div className="order-time-cell__value">{row.orderTime || '-'}</div>
             {remaining === null || remaining <= 0 ? null : (
-              <div className={`order-time-cell__countdown ${isSoon ? 'is-soon' : ''}`}>
+              <div
+                  className={`order-time-cell__countdown ${isSoon ? 'is-soon' : ''}`}
+                  data-annotation-id={isSoon && row.id === soonAnchorId ? 'timeout-soon-rule' : undefined}
+                >
                 <span>剩余 {formatTimeoutRemaining(remaining)}</span>
                 {isSoon ? (
-                  <span
-                    className="timeout-soon-wrap"
-                    data-tip={`确认时间不足${SOON_TIMEOUT_HOURS}小时`}
-                  >
-                    <Tag type="danger" className="timeout-soon-tag">
-                      <AlertCircle size={11} strokeWidth={2.4} />
-                      即将超时
-                    </Tag>
-                  </span>
+                  <Tag type="danger" className="timeout-soon-tag">
+                    <AlertCircle size={11} strokeWidth={2.4} />
+                    即将超时
+                  </Tag>
                 ) : null}
               </div>
             )}
@@ -1379,8 +1415,22 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
       ),
     },
     { key: 'shipInfo', label: '运单/司机信息', width: 200, render: (row) => shipInfoText(row) },
+    {
+      key: 'freight',
+      label: '运费',
+      width: 90,
+      align: 'center',
+      render: (row) => formatMoney(row.freight ?? null),
+    },
     { key: 'shipTime', label: '发货时间', width: 165, render: (row) => row.shipTime || '-' },
-    { key: 'status', label: '状态', width: 100, align: 'center', render: () => <Tag type="success">已发货</Tag> },
+    {
+      key: 'status',
+      label: '状态',
+      width: 100,
+      align: 'center',
+      render: (row) =>
+        row.inbound ? <Tag type="success" effect="plain">已入库</Tag> : <Tag type="success">已发货</Tag>,
+    },
     remarkColumn,
   ];
 
@@ -1396,10 +1446,11 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
         if (Number(row.supplyStatus) === 4) return <Tag type="info" effect="plain">超时未响应</Tag>;
         if (Number(row.supplyStatus) === 5) return <Tag type="danger" effect="dark">买家已取消</Tag>;
         if (Number(row.supplyStatus) === 6) return <Tag type="info" effect="plain">已作废</Tag>;
+        if (Number(row.supplyStatus) === 7) return <Tag type="info" effect="plain">已关闭</Tag>;
         return <Tag type="info" effect="plain">已拒绝/超时</Tag>;
       },
     },
-    { key: 'rejectReason', label: '驳回/作废原因', width: 220, render: (row) => rejectReasonText(row) },
+    { key: 'rejectReason', label: '驳回/作废/关闭原因', width: 220, render: (row) => rejectReasonText(row) },
     { key: 'orderTime', label: '下单时间', width: 165, render: (row) => row.orderTime || '-' },
     { key: 'handleTime', label: '处理时间', width: 165, render: (row) => row.handleTime || '-' },
     remarkColumn,
@@ -1445,7 +1496,7 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
         <Alert
           type="warning"
           className="rejected-tab-alert"
-          message="已拒绝、超时未响应、买家已取消及已作废的采购单集中在此。已拒绝/超时可联系运营重新发布；买家已取消/已作废不可重新邀约。"
+          message="已拒绝、超时未响应、买家已取消、已关闭及已作废的采购单集中在此。已拒绝/超时可联系运营重新发布；买家已取消、商家已关闭及已作废不可重新邀约。"
         />
       ) : null}
 
@@ -1561,7 +1612,7 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
             {isRejectedTab ? (
               <>
                 <div className="se-query-item se-query-item--labeled">
-                  <span className="se-query-label">驳回/作废原因</span>
+                  <span className="se-query-label">驳回/作废/关闭原因</span>
                   <ClearableInput
                     value={filters.rejectReason}
                     onChange={(value) => setFilters((prev) => ({ ...prev, rejectReason: value }))}
@@ -1836,6 +1887,7 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
                                   <button
                                     type="button"
                                     className="se-btn se-btn--primary se-btn--mini"
+                                    disabled={Boolean(row.inbound)}
                                     onClick={(event) => {
                                       event.stopPropagation();
                                       openEditShipDialog(row);
@@ -1844,6 +1896,9 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
                                     <Truck size={12} strokeWidth={2} />
                                     修改发货
                                   </button>
+                                  {row.inbound ? (
+                                    <span className="row-action-hint">产品已入库，不能修改发货信息</span>
+                                  ) : null}
                                 </>
                               )}
                             </div>
@@ -2453,6 +2508,25 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
                 </div>
               </>
             ) : null}
+            {shipState.form.shipMethod === 1 || shipState.form.shipMethod === 2 ? (
+              <div className="se-form-item" data-annotation-id="ship-freight-sync">
+                <label className="se-form-label">运费</label>
+                <div className="se-form-content">
+                  <NumberField
+                    value={shipState.form.freight}
+                    placeholder="选填"
+                    step={0.01}
+                    precision={2}
+                    min={0}
+                    error={shipState.errors.freight}
+                    onChange={(value) => updateShipForm({ freight: sanitizePrice(value) }, 'freight')}
+                  />
+                  {shipState.errors.freight ? (
+                    <div className="se-form-error">{shipState.errors.freight}</div>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
             <div className="se-form-item se-form-item--top">
               <label className="se-form-label">备注</label>
               <div className="se-form-content">
@@ -2637,7 +2711,7 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
           <Alert
             type="warning"
             className="confirm-alert"
-            message="提醒：修改后将同步到运营端「采购跟踪」的发货方式与物流信息，并标记「已修改」。切换发货方式时会清空原运单号。"
+            message="提醒：修改后将同步到运营端「采购跟踪」的发货方式、物流信息与运费，并标记「已修改」。切换发货方式时会清空原运单号。"
           />
           <div className="se-form se-form--dialog">
             <div className="se-form-item">
@@ -2772,6 +2846,25 @@ export default function SupplyListPage({ rows, setRows }: SupplyListPageProps) {
                   </div>
                 </div>
               </>
+            ) : null}
+            {editState.form.shipMethod === 1 ? (
+              <div className="se-form-item" data-annotation-id="edit-ship-freight-sync">
+                <label className="se-form-label">运费</label>
+                <div className="se-form-content">
+                  <NumberField
+                    value={editState.form.freight}
+                    placeholder="选填"
+                    step={0.01}
+                    precision={2}
+                    min={0}
+                    error={editState.errors.freight}
+                    onChange={(value) => updateEditForm({ freight: sanitizePrice(value) }, 'freight')}
+                  />
+                  {editState.errors.freight ? (
+                    <div className="se-form-error">{editState.errors.freight}</div>
+                  ) : null}
+                </div>
+              </div>
             ) : null}
           </div>
         </Modal>

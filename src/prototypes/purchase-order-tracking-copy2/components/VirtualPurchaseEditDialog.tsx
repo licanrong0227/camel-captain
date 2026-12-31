@@ -27,6 +27,7 @@ export function VirtualDateTimePicker({
   error,
   placeholder = '请选择采购时间',
   disabled = false,
+  minDate,
 }: {
   value: string;
   onChange: (next: string) => void;
@@ -34,6 +35,7 @@ export function VirtualDateTimePicker({
   error?: boolean;
   placeholder?: string;
   disabled?: boolean;
+  minDate?: string;
 }) {
   const today = new Date();
   const [open, setOpen] = useState(false);
@@ -77,6 +79,8 @@ export function VirtualDateTimePicker({
 
   const firstDay = new Date(view.y, view.m, 1).getDay();
   const daysInMonth = new Date(view.y, view.m + 1, 0).getDate();
+  const minPicked = parseDateTime(minDate || '')?.picked ?? null;
+  const minDayTime = minPicked ? new Date(minPicked.y, minPicked.m, minPicked.d).getTime() : null;
   const cells: (number | null)[] = [
     ...Array.from({ length: firstDay }, () => null),
     ...Array.from({ length: daysInMonth }, (_, index) => index + 1),
@@ -146,22 +150,27 @@ export function VirtualDateTimePicker({
                 ))}
               </div>
               <div className="vp-dt-grid">
-                {cells.map((day, index) =>
-                  day === null ? (
-                    <span key={`blank-${index}`} className="vp-dt-day is-blank" />
-                  ) : (
+                {cells.map((day, index) => {
+                  if (day === null) return <span key={`blank-${index}`} className="vp-dt-day is-blank" />;
+                  const dayDisabled =
+                    minDayTime !== null && new Date(view.y, view.m, day).getTime() < minDayTime;
+                  return (
                     <button
                       type="button"
                       key={day}
+                      disabled={dayDisabled}
                       className={`vp-dt-day${isToday(day) ? ' is-today' : ''}${
                         picked && picked.y === view.y && picked.m === view.m && picked.d === day ? ' is-selected' : ''
-                      }`}
-                      onClick={() => setPicked({ y: view.y, m: view.m, d: day })}
+                      }${dayDisabled ? ' is-disabled' : ''}`}
+                      onClick={() => {
+                        if (dayDisabled) return;
+                        setPicked({ y: view.y, m: view.m, d: day });
+                      }}
                     >
                       {day}
                     </button>
-                  ),
-                )}
+                  );
+                })}
               </div>
             </div>
             <div className="vp-dt-time">

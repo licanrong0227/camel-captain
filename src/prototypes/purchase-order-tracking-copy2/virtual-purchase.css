@@ -358,6 +358,13 @@
   cursor: default;
 }
 
+.vp-dt-day.is-disabled,
+.vp-dt-day.is-disabled:hover {
+  color: #c0c4cc;
+  background: transparent;
+  cursor: not-allowed;
+}
+
 .vp-dt-day:not(.is-blank):hover {
   color: #ff7d29;
   background: #fff3e8;

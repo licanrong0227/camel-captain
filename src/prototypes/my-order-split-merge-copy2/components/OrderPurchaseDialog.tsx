@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, ExternalLink, X, ZoomIn } from 'lucide-react';
+import { Check, ChevronDown, ExternalLink, HelpCircle, Info, X, ZoomIn } from 'lucide-react';
 import type { Order, OrderPurchaseMethod, OrderPurchaseSelection, Product } from '../data/orders';
 import { ORDER_PURCHASE_METHOD_LABELS, summarizePurchase } from '../data/orders';
 import type { ToastType } from './ui';
@@ -192,6 +192,10 @@ const DAIFA_ADDRESSES = [
 ];
 const DEFAULT_ADDRESS = DAIFA_ADDRESSES[1];
 
+function lookupPlatformOrder(orderNo: string): boolean {
+  return /^[1-9]\d{9,19}$/.test(orderNo);
+}
+
 interface SkuMapping {
   color: string;
   size: string;
@@ -256,6 +260,39 @@ function buildSpecGroups(
     });
   });
   return Array.from(map.values());
+}
+
+function entryKeyOf(entry: { orderId: number; productIndex: number }): string {
+  return `${entry.orderId}-${entry.productIndex}`;
+}
+
+function applyDetachedGroups(groups: SpecGroup[], detachedKeys: Set<string>): SpecGroup[] {
+  if (detachedKeys.size === 0) return groups;
+  const result: SpecGroup[] = [];
+  groups.forEach((group) => {
+    const kept: OrderPurchaseSelection[] = [];
+    const detached: OrderPurchaseSelection[] = [];
+    group.items.forEach((entry) => {
+      if (detachedKeys.has(entryKeyOf(entry))) detached.push(entry);
+      else kept.push(entry);
+    });
+    if (kept.length > 0) {
+      result.push({
+        ...group,
+        items: kept,
+        need: kept.reduce((sum, entry) => sum + entry.qty, 0),
+      });
+    }
+    detached.forEach((entry) => {
+      result.push({
+        ...group,
+        key: `split#${entryKeyOf(entry)}#${group.key}`,
+        items: [entry],
+        need: entry.qty,
+      });
+    });
+  });
+  return result;
 }
 
 function specRowsOf(group: SpecGroup): SpecRow[] {
@@ -464,14 +501,45 @@ function SupplierSelect({
   );
 }
 
+function BindOrderControl({ onOpen }: { onOpen: () => void }) {
+  const [below, setBelow] = useState(false);
+  const wrapRef = useRef<HTMLSpanElement>(null);
+  const place = () => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const rect = wrap.getBoundingClientRect();
+    const scroller = wrap.closest('.mo-po-body');
+    const topBound = scroller ? scroller.getBoundingClientRect().top : 0;
+    setBelow(rect.top - topBound < 64);
+  };
+  return (
+    <span
+      className={`mo-po-bind-wrap${below ? ' is-below' : ''}`}
+      ref={wrapRef}
+      onMouseEnter={place}
+      onFocus={place}
+    >
+      <button type="button" className="mo-po-bind-btn" onClick={onOpen}>
+        绑定采购订单
+        <HelpCircle size={13} className="mo-po-bind-btn-help" />
+      </button>
+      <span className="mo-po-bind-bubble" role="tooltip">
+        如果已在采购平台下过单，可绑定该平台订单号并同步订单信息，不会重复下单
+      </span>
+    </span>
+  );
+}
+
 export function OrderPurchaseDialog({
   items,
+  initialMethod,
   onClose,
   onSubmit,
   onExportManual,
   notify,
 }: {
   items: OrderPurchaseItem[];
+  initialMethod?: OrderPurchaseMethod;
   onClose: () => void;
   onSubmit: (payload: {
     method: OrderPurchaseMethod;
@@ -480,6 +548,8 @@ export function OrderPurchaseDialog({
     selections: OrderPurchaseSelection[];
     platform?: OnlinePlatform;
     paid?: boolean;
+    boundOrders?: Record<string, string>;
+    keepOpen?: boolean;
   }) => string | void;
   onExportManual?: () => void;
   notify: (type: ToastType, text: string) => void;
@@ -490,7 +560,7 @@ export function OrderPurchaseDialog({
     productCount: number;
     supplier: string;
   } | null>(null);
-  const [method, setMethod] = useState<OrderPurchaseMethod>('online');
+  const [method, setMethod] = useState<OrderPurchaseMethod>(initialMethod ?? 'online');
   const [platform, setPlatform] = useState<OnlinePlatform>('1688');
   const [sourceMap, setSourceMap] = useState<Record<string, string>>({});
   const [selected, setSelected] = useState<Record<string, boolean>>(() => {
@@ -523,16 +593,40 @@ export function OrderPurchaseDialog({
     size: string;
     qty: string;
   } | null>(null);
+  const [detachedKeys, setDetachedKeys] = useState<Set<string>>(() => new Set());
+  const [splitDialog, setSplitDialog] = useState<{
+    groupKey: string;
+    selected: Record<string, boolean>;
+  } | null>(null);
+  const [boundEntryKeys, setBoundEntryKeys] = useState<Set<string>>(() => new Set());
+  const [boundOrderNos, setBoundOrderNos] = useState<string[]>([]);
+  const [bindDialog, setBindDialog] = useState<{
+    groupKey: string;
+    account: string;
+    orderNo: string;
+    stage: 'form' | 'confirm';
+    checking: boolean;
+    error: string;
+  } | null>(null);
+  const [orderConfirm, setOrderConfirm] = useState<{
+    paid: boolean;
+    selections: OrderPurchaseSelection[];
+    count: number;
+    qty: number;
+    amount: number;
+  } | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
 
   const rows = useMemo(
     () =>
-      items.map((item) => ({
-        item,
-        key: itemKey(item),
-        summary: summarizePurchase(item.product),
-      })),
-    [items],
+      items
+        .filter((item) => !boundEntryKeys.has(itemKey(item)))
+        .map((item) => ({
+          item,
+          key: itemKey(item),
+          summary: summarizePurchase(item.product),
+        })),
+    [items, boundEntryKeys],
   );
 
   const chosenRows = rows.filter((row) => {
@@ -541,12 +635,21 @@ export function OrderPurchaseDialog({
     return true;
   });
 
-  const specGroups = buildSpecGroups(chosenRows, qtyMap, platform, sourceMap);
+  const specGroups = applyDetachedGroups(buildSpecGroups(chosenRows, qtyMap, platform, sourceMap), detachedKeys);
   const candidateKey = (groupKey: string, itemId: string) => `${groupKey}::${itemId}`;
   const groupViews = specGroups.map((group) => ({ group, rows: specRowsOf(group) }));
+  const bindDialogView = bindDialog
+    ? groupViews.find(({ group }) => group.key === bindDialog.groupKey)
+    : undefined;
   const specDialogView = specDialog
     ? groupViews.find(({ group }) => group.key === specDialog.groupKey)
     : undefined;
+  const splitDialogGroup = splitDialog
+    ? groupViews.find(({ group }) => group.key === splitDialog.groupKey)?.group
+    : undefined;
+  const splitDialogItemKeys = splitDialogGroup ? splitDialogGroup.items.map(entryKeyOf) : [];
+  const splitDialogHasSelection =
+    !!splitDialog && splitDialogItemKeys.some((key) => splitDialog.selected[key]);
   const specDialogRow = specDialogView?.rows.find((row) => row.key === specDialog?.rowKey);
   const specDialogCandidate = specDialogView?.group.candidates[0];
   const specDialogColor = specDialogCandidate?.colors.find(
@@ -593,6 +696,53 @@ export function OrderPurchaseDialog({
 
   const patchSkuMapping = (groupKey: string, rowKey: string, next: SkuMapping) => {
     setSkuMap((prev) => ({ ...prev, [mappingKey(groupKey, rowKey)]: next }));
+    setError('');
+  };
+
+  const openSplitDialog = (groupKey: string) => {
+    setSplitDialog({ groupKey, selected: {} });
+    setError('');
+  };
+
+  const toggleSplitItem = (entryKey: string) => {
+    setSplitDialog((prev) =>
+      prev ? { ...prev, selected: { ...prev.selected, [entryKey]: !prev.selected[entryKey] } } : prev,
+    );
+  };
+
+  const toggleSplitAll = (itemKeys: string[]) => {
+    setSplitDialog((prev) => {
+      if (!prev) return prev;
+      const allChecked = itemKeys.length > 0 && itemKeys.every((key) => prev.selected[key]);
+      const selected: Record<string, boolean> = {};
+      itemKeys.forEach((key) => {
+        selected[key] = !allChecked;
+      });
+      return { ...prev, selected };
+    });
+  };
+
+  const confirmSplit = () => {
+    if (!splitDialog || !splitDialogGroup) return;
+    const detachKeys = splitDialogGroup.items
+      .map(entryKeyOf)
+      .filter((key) => splitDialog.selected[key]);
+    if (detachKeys.length === 0) return;
+    const groupKey = splitDialog.groupKey;
+    setDetachedKeys((prev) => {
+      const next = new Set(prev);
+      detachKeys.forEach((key) => next.add(key));
+      return next;
+    });
+    setSkuMap((prev) => {
+      const prefix = `${groupKey}::`;
+      const next: Record<string, SkuMapping> = {};
+      Object.keys(prev).forEach((key) => {
+        if (!key.startsWith(prefix)) next[key] = prev[key];
+      });
+      return next;
+    });
+    setSplitDialog(null);
     setError('');
   };
 
@@ -733,10 +883,10 @@ export function OrderPurchaseDialog({
     }
   };
 
-  const submitOrder = (paid: boolean) => {
+  const buildOrderSelections = (): OrderPurchaseSelection[] | null => {
     if (specGroups.length === 0) {
       fail('请至少选择一个需要采购的商品');
-      return;
+      return null;
     }
     const selections: OrderPurchaseSelection[] = [];
     for (let gi = 0; gi < specGroups.length; gi += 1) {
@@ -744,7 +894,7 @@ export function OrderPurchaseDialog({
       const candidate = group.candidates[0];
       if (!candidate) {
         fail(`第 ${gi + 1} 个合并采购商品暂无可下单的 ${platform} 商品`);
-        return;
+        return null;
       }
       const key = candidateKey(group.key, candidate.itemId);
       const specRows = specRowsOf(group);
@@ -752,23 +902,23 @@ export function OrderPurchaseDialog({
         const mapping = skuMap[mappingKey(group.key, row.key)];
         if (!mapping?.color || !mapping.size) {
           fail(`第 ${gi + 1} 个合并采购商品「${row.specLabel}」请选择对应的 ${platform} 规格`);
-          return;
+          return null;
         }
         const size = resolveCandidateSize(candidate, mapping);
         if (!size) {
           fail(`第 ${gi + 1} 个合并采购商品「${row.specLabel}」请选择对应的 ${platform} 规格`);
-          return;
+          return null;
         }
         const purchaseQty = mapping.qty;
         if (!Number.isFinite(purchaseQty) || purchaseQty < 1) {
           fail(`第 ${gi + 1} 个合并采购商品「${row.specLabel}」的采购数量须为大于 0 的正整数`);
-          return;
+          return null;
         }
         if (purchaseQty > size.stock) {
           fail(
             `${row.product.itemName} ${mapping.color} ${mapping.size} 下单数量不能超过库存（${size.stock} 件）`,
           );
-          return;
+          return null;
         }
         let itemIndex = 0;
         let itemLeft = row.items[0]?.qty || 0;
@@ -799,13 +949,165 @@ export function OrderPurchaseDialog({
     }
     if (!account) {
       fail('请选择采购账号');
-      return;
+      return null;
     }
     if (!address) {
       fail('请选择收货地址');
+      return null;
+    }
+    return selections;
+  };
+
+  const requestSubmitOrder = (paid: boolean) => {
+    const selections = buildOrderSelections();
+    if (!selections) return;
+    setOrderConfirm({
+      paid,
+      selections,
+      count: specGroups.length,
+      qty: selectedQtyTotal,
+      amount: selectedAmountTotal,
+    });
+    setError('');
+  };
+
+  const confirmOrderSubmit = () => {
+    if (!orderConfirm) return;
+    onSubmit({
+      method: 'online',
+      supplier: '',
+      address,
+      selections: orderConfirm.selections,
+      platform,
+      paid: orderConfirm.paid,
+    });
+    setOrderConfirm(null);
+  };
+
+  const openBindDialog = (groupKey: string) => {
+    setBindDialog({
+      groupKey,
+      account,
+      orderNo: '',
+      stage: 'form',
+      checking: false,
+      error: '',
+    });
+    setError('');
+  };
+
+  const runBindCheck = () => {
+    if (!bindDialog || !bindDialogView) return;
+    if (bindDialog.checking) return;
+    if (!bindDialog.account) {
+      setBindDialog((prev) => (prev ? { ...prev, error: '请选择采购账号' } : prev));
       return;
     }
-    onSubmit({ method: 'online', supplier: '', address, selections, platform, paid });
+    const orderNo = bindDialog.orderNo.trim();
+    if (!orderNo) {
+      setBindDialog((prev) => (prev ? { ...prev, error: '请输入平台订单号' } : prev));
+      return;
+    }
+    if (boundOrderNos.includes(orderNo)) {
+      setBindDialog((prev) => (prev ? { ...prev, error: '该平台订单号已绑定，请勿重复绑定' } : prev));
+      return;
+    }
+    setBindDialog((prev) => (prev ? { ...prev, checking: true, error: '' } : prev));
+    window.setTimeout(() => {
+      setBindDialog((prev) => {
+        if (!prev || prev.stage !== 'form') return prev;
+        if (!lookupPlatformOrder(orderNo)) {
+          return {
+            ...prev,
+            checking: false,
+            error: '未查询到该订单号，请检查采购账号和订单号是否有误',
+          };
+        }
+        return { ...prev, checking: false, stage: 'confirm', error: '' };
+      });
+    }, 400);
+  };
+
+  const confirmBind = () => {
+    if (!bindDialog || bindDialog.stage !== 'confirm' || !bindDialogView) return;
+    const group = bindDialogView.group;
+    const candidate = group.candidates[0];
+    const color = candidate?.colors[0];
+    const specRows = specRowsOf(group);
+    if (!candidate || !color || specRows.length === 0) {
+      setBindDialog((prev) =>
+        prev ? { ...prev, stage: 'form', error: `该商品暂无可同步的 ${platform} 规格信息` } : prev,
+      );
+      return;
+    }
+    const key = candidateKey(group.key, candidate.itemId);
+    const selections: OrderPurchaseSelection[] = [];
+    specRows.forEach((row) => {
+      const sortedSizes = [...color.sizes].sort((a, b) => b.stock - a.stock);
+      const size = sortedSizes.find((item) => item.stock >= row.qty) || sortedSizes[0];
+      if (!size) return;
+      const qty = Math.min(row.qty, size.stock);
+      if (qty <= 0) return;
+      const platformSku = `${color.name} / ${size.name}`;
+      let itemIndex = 0;
+      let itemLeft = row.items[0]?.qty || 0;
+      let left = qty;
+      while (left > 0 && itemIndex < row.items.length) {
+        const isLast = itemIndex === row.items.length - 1;
+        const take = isLast ? left : Math.min(left, itemLeft);
+        const item = row.items[itemIndex];
+        selections.push({
+          orderId: item.orderId,
+          orderNo: item.orderNo,
+          productIndex: item.productIndex,
+          product: item.product,
+          qty: take,
+          unitPrice: size.price,
+          purchaseKey: key,
+          platformSku,
+        });
+        left -= take;
+        itemLeft -= take;
+        if (itemLeft <= 0) {
+          itemIndex += 1;
+          itemLeft = row.items[itemIndex]?.qty || 0;
+        }
+      }
+    });
+    if (selections.length === 0) {
+      setBindDialog((prev) =>
+        prev ? { ...prev, stage: 'form', error: `该商品暂无可同步的 ${platform} 规格信息` } : prev,
+      );
+      return;
+    }
+    const orderNo = bindDialog.orderNo.trim();
+    const entries = group.items.map(entryKeyOf);
+    const remainingGroups = groupViews.filter(({ group: item }) => item.key !== group.key).length;
+    setBoundEntryKeys((prev) => {
+      const next = new Set(prev);
+      entries.forEach((entryKey) => next.add(entryKey));
+      return next;
+    });
+    setBoundOrderNos((prev) => [...prev, orderNo]);
+    setSkuMap((prev) => {
+      const prefix = `${group.key}::`;
+      const next: Record<string, SkuMapping> = {};
+      Object.keys(prev).forEach((mapKey) => {
+        if (!mapKey.startsWith(prefix)) next[mapKey] = prev[mapKey];
+      });
+      return next;
+    });
+    setBindDialog(null);
+    setError('');
+    onSubmit({
+      method: 'online',
+      supplier: '',
+      address,
+      selections,
+      platform,
+      boundOrders: { [key]: orderNo },
+      keepOpen: remainingGroups > 0,
+    });
   };
 
   const syncAddress = () => {
@@ -881,7 +1183,10 @@ export function OrderPurchaseDialog({
                   const stat = groupStats[gi];
                   const isMergedPurchase = new Set(group.items.map((entry) => entry.orderId)).size > 1;
                   return (
-                    <div className="mo-po-group" key={group.key}>
+                    <div
+                      className={`mo-po-group${isMergedPurchase ? ' mo-po-group--merged' : ''}`}
+                      key={group.key}
+                    >
                       <div className="mo-po-group-head">
                         <div className="mo-po-group-heading">
                           <button
@@ -903,8 +1208,26 @@ export function OrderPurchaseDialog({
                             {group.product.itemName}
                           </span>
                         </div>
-                        <span className="mo-po-group-need">计划采购 {group.need} 件</span>
+                        <div className="mo-po-group-head-right">
+                          <span className="mo-po-group-need">计划采购 {group.need} 件</span>
+                          <BindOrderControl onOpen={() => openBindDialog(group.key)} />
+                        </div>
                       </div>
+                      {isMergedPurchase ? (
+                        <div className="mo-po-merge-tip">
+                          <Info size={14} className="mo-po-merge-tip-icon" />
+                          <span className="mo-po-merge-tip-text">
+                            系统按「同一商品 + 同一采购源」将多个订单的商品合并采购；如需分开下单，可解除合并后单独采购。
+                          </span>
+                          <button
+                            type="button"
+                            className="mo-po-merge-split"
+                            onClick={() => openSplitDialog(group.key)}
+                          >
+                            解除合并
+                          </button>
+                        </div>
+                      ) : null}
                       <div className="mo-po-order-list">
                         {group.candidates.map((candidate) => {
                           const range = candidatePriceRange(candidate);
@@ -1104,10 +1427,14 @@ export function OrderPurchaseDialog({
                 <button type="button" className="mo-btn" onClick={onClose}>
                   关闭
                 </button>
-                <button type="button" className="mo-btn" onClick={() => submitOrder(false)}>
+                <button type="button" className="mo-btn" onClick={() => requestSubmitOrder(false)}>
                   仅下单
                 </button>
-                <button type="button" className="mo-btn mo-btn--primary" onClick={() => submitOrder(true)}>
+                <button
+                  type="button"
+                  className="mo-btn mo-btn--primary"
+                  onClick={() => requestSubmitOrder(true)}
+                >
                   下单并支付
                 </button>
               </div>
@@ -1349,6 +1676,107 @@ export function OrderPurchaseDialog({
           </>
         )}
       </div>
+      {splitDialog && splitDialogGroup ? (
+        <div
+          className="mo-overlay mo-overlay--po-spec"
+          onMouseDown={(event) => {
+            event.stopPropagation();
+            setSplitDialog(null);
+          }}
+        >
+          <div
+            className="mo-dialog mo-po-split-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label="解除合并"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <div className="mo-dialog-head">
+              <span className="mo-dialog-title">解除合并</span>
+              <button
+                type="button"
+                className="mo-dialog-close"
+                aria-label="关闭"
+                onClick={() => setSplitDialog(null)}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="mo-dialog-body mo-po-split-body">
+              <div className="mo-po-split-hint">
+                勾选要拆出单独采购的订单商品，勾选全部即全部解除合并。拆出后原组已选的 {platform}{' '}
+                规格与数量将清空，需重新选择。
+              </div>
+              <div
+                className="mo-po-split-all"
+                role="checkbox"
+                aria-checked={
+                  splitDialogItemKeys.length > 0 &&
+                  splitDialogItemKeys.every((key) => splitDialog.selected[key])
+                }
+                onClick={() => toggleSplitAll(splitDialogItemKeys)}
+              >
+                <span
+                  className={`mo-po-check${
+                    splitDialogItemKeys.length > 0 &&
+                    splitDialogItemKeys.every((key) => splitDialog.selected[key])
+                      ? ' is-checked'
+                      : ''
+                  }`}
+                  aria-hidden="true"
+                >
+                  {splitDialogItemKeys.length > 0 &&
+                  splitDialogItemKeys.every((key) => splitDialog.selected[key]) ? (
+                    <Check size={11} strokeWidth={3} />
+                  ) : null}
+                </span>
+                <span>全选（全部解除合并）</span>
+              </div>
+              <div className="mo-po-split-list">
+                {splitDialogGroup.items.map((entry) => {
+                  const key = entryKeyOf(entry);
+                  const checked = !!splitDialog.selected[key];
+                  return (
+                    <div
+                      key={key}
+                      className={`mo-po-split-item${checked ? ' is-checked' : ''}`}
+                      role="checkbox"
+                      aria-checked={checked}
+                      onClick={() => toggleSplitItem(key)}
+                    >
+                      <span className={`mo-po-check${checked ? ' is-checked' : ''}`} aria-hidden="true">
+                        {checked ? <Check size={11} strokeWidth={3} /> : null}
+                      </span>
+                      <div className="mo-po-split-item-main">
+                        <div className="mo-po-split-item-title">订单 {entry.orderNo}</div>
+                        <div className="mo-po-split-item-meta">
+                          {specText(entry.product)} · SKU {entry.product.skuCode || '-'}
+                        </div>
+                      </div>
+                      <span className="mo-po-split-item-qty">计划 {entry.qty} 件</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="mo-dialog-foot">
+              <div className="mo-dialog-actions mo-dialog-actions--right">
+                <button type="button" className="mo-btn" onClick={() => setSplitDialog(null)}>
+                  取消
+                </button>
+                <button
+                  type="button"
+                  className="mo-btn mo-btn--primary"
+                  disabled={!splitDialogHasSelection}
+                  onClick={confirmSplit}
+                >
+                  解除合并
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
       {specDialog && specDialogView && specDialogRow && specDialogCandidate ? (
         <div
           className="mo-overlay mo-overlay--po-spec"
@@ -1534,6 +1962,219 @@ export function OrderPurchaseDialog({
                   onClick={confirmSpecDialog}
                 >
                   确定
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+      {bindDialog && bindDialogView ? (
+        <div
+          className="mo-overlay mo-overlay--po-spec"
+          onMouseDown={(event) => {
+            event.stopPropagation();
+            if (!bindDialog.checking) setBindDialog(null);
+          }}
+        >
+          <div
+            className="mo-dialog mo-po-bind-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label="绑定采购订单"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <div className="mo-dialog-head">
+              <span className="mo-dialog-title">绑定采购订单</span>
+              <button
+                type="button"
+                className="mo-dialog-close"
+                aria-label="关闭"
+                onClick={() => {
+                  if (!bindDialog.checking) setBindDialog(null);
+                }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="mo-dialog-body mo-po-bind-body">
+              <div className="mo-po-bind-group">
+                <button
+                  type="button"
+                  className="mo-po-thumb-btn"
+                  aria-label="查看大图"
+                  onClick={() => setPreviewImg(bindDialogView.group.product.img)}
+                >
+                  <img className="mo-po-thumb" src={bindDialogView.group.product.img} alt="" />
+                </button>
+                <div className="mo-po-bind-group-main">
+                  <div className="mo-po-bind-group-title" title={bindDialogView.group.product.itemName}>
+                    {bindDialogView.group.product.itemName}
+                  </div>
+                  <div className="mo-po-bind-group-meta">
+                    采购平台 {platform} · 计划采购 {bindDialogView.group.need} 件
+                  </div>
+                </div>
+              </div>
+              {bindDialog.stage === 'form' ? (
+                <>
+                  <div className="mo-po-bind-hint">
+                    已在{platform}
+                    下过单？选择采购账号并填写该账号下的平台订单号，系统只绑定订单号并同步订单信息，不再重复下单。
+                  </div>
+                  <div className="mo-po-bind-field">
+                    <div className="mo-po-label">
+                      <em>*</em>采购账号
+                    </div>
+                    <SelectBox
+                      value={bindDialog.account}
+                      options={DAIFA_ACCOUNTS}
+                      width={360}
+                      portal
+                      placeholder="请选择采购账号"
+                      onChange={(value) =>
+                        setBindDialog((prev) => (prev ? { ...prev, account: value, error: '' } : prev))
+                      }
+                    />
+                  </div>
+                  <div className="mo-po-bind-field">
+                    <div className="mo-po-label">
+                      <em>*</em>平台订单号
+                    </div>
+                    <input
+                      className="mo-po-bind-input"
+                      type="text"
+                      value={bindDialog.orderNo}
+                      placeholder={`请输入${platform}订单号`}
+                      disabled={bindDialog.checking}
+                      onChange={(event) =>
+                        setBindDialog((prev) =>
+                          prev ? { ...prev, orderNo: event.target.value, error: '' } : prev,
+                        )
+                      }
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') runBindCheck();
+                      }}
+                    />
+                  </div>
+                  {bindDialog.error ? <div className="mo-po-error">{bindDialog.error}</div> : null}
+                </>
+              ) : (
+                <>
+                  <div className="mo-po-bind-confirm">
+                    <div className="mo-po-bind-confirm-row">
+                      <span className="k">采购账号</span>
+                      <span className="v">{bindDialog.account}</span>
+                    </div>
+                    <div className="mo-po-bind-confirm-row">
+                      <span className="k">平台订单号</span>
+                      <span className="v">{bindDialog.orderNo.trim()}</span>
+                    </div>
+                    <div className="mo-po-bind-confirm-row">
+                      <span className="k">订单商品</span>
+                      <span className="v">
+                        {bindDialogView.group.product.itemName}（计划采购 {bindDialogView.group.need}{' '}
+                        件）
+                      </span>
+                    </div>
+                  </div>
+                  <div className="mo-po-bind-confirm-note">
+                    已在该采购账号下查询到平台订单。确认后将绑定到当前分组并同步订单信息，不再重复下单；绑定后该分组将从当前待采购列表中移除。
+                  </div>
+                  {bindDialog.error ? <div className="mo-po-error">{bindDialog.error}</div> : null}
+                </>
+              )}
+            </div>
+            <div className="mo-dialog-foot">
+              <div className="mo-dialog-actions mo-dialog-actions--right">
+                {bindDialog.stage === 'form' ? (
+                  <>
+                    <button
+                      type="button"
+                      className="mo-btn"
+                      disabled={bindDialog.checking}
+                      onClick={() => setBindDialog(null)}
+                    >
+                      取消
+                    </button>
+                    <button
+                      type="button"
+                      className="mo-btn mo-btn--primary"
+                      disabled={bindDialog.checking}
+                      onClick={runBindCheck}
+                    >
+                      {bindDialog.checking ? '校验中…' : '绑定'}
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="mo-btn"
+                      onClick={() =>
+                        setBindDialog((prev) => (prev ? { ...prev, stage: 'form', error: '' } : prev))
+                      }
+                    >
+                      返回修改
+                    </button>
+                    <button type="button" className="mo-btn mo-btn--primary" onClick={confirmBind}>
+                      确认绑定
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+      {orderConfirm ? (
+        <div
+          className="mo-overlay mo-overlay--po-spec"
+          onMouseDown={(event) => {
+            event.stopPropagation();
+            setOrderConfirm(null);
+          }}
+        >
+          <div
+            className="mo-dialog mo-po-confirm-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label="确认下单"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <div className="mo-dialog-head">
+              <span className="mo-dialog-title">确认下单</span>
+              <button
+                type="button"
+                className="mo-dialog-close"
+                aria-label="关闭"
+                onClick={() => setOrderConfirm(null)}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="mo-dialog-body mo-po-confirm-body">
+              <div className="mo-po-confirm-count">
+                本次共下 <strong>{orderConfirm.count}</strong> 单（生成 {orderConfirm.count}{' '}
+                个平台订单号）
+              </div>
+              <div className="mo-po-confirm-line">
+                共采购 {orderConfirm.qty} 件商品，商品金额合计{' '}
+                <em>¥ {orderConfirm.amount.toFixed(2)}</em>
+              </div>
+              <div className="mo-po-confirm-desc">
+                {orderConfirm.paid ? '确认后将向平台提交下单并完成支付。' : '确认后将向平台提交下单。'}
+              </div>
+              {boundEntryKeys.size > 0 ? (
+                <div className="mo-po-confirm-note">已绑定平台订单的分组不在此次下单范围内。</div>
+              ) : null}
+            </div>
+            <div className="mo-dialog-foot">
+              <div className="mo-dialog-actions mo-dialog-actions--right">
+                <button type="button" className="mo-btn" onClick={() => setOrderConfirm(null)}>
+                  取消
+                </button>
+                <button type="button" className="mo-btn mo-btn--primary" onClick={confirmOrderSubmit}>
+                  {orderConfirm.paid ? '确认下单并支付' : '确认下单'}
                 </button>
               </div>
             </div>

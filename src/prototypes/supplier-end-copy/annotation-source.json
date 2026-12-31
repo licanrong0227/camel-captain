@@ -23,9 +23,63 @@
         "createdAt": 1798164000000,
         "updatedAt": 1798186590743,
         "annotationText": ""
+      },
+      {
+        "id": "timeout-soon-rule",
+        "index": 2,
+        "title": "即将超时标签出现时机",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"timeout-soon-rule\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=timeout-soon-rule",
+          "path": []
+        },
+        "annotationText": "「即将超时」标签在距离超时不足确认时限 20% 时出现（当前确认时限 48 小时，即剩余时间少于 9 小时 36 分），出现时倒计时文字同步变红；标签无悬停提示。",
+        "hasMarkdown": false,
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1798702615920,
+        "updatedAt": 1798702615920
+      },
+      {
+        "id": "ship-freight-sync",
+        "index": 3,
+        "title": "发货运费与商家端字段独立",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"ship-freight-sync\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=ship-freight-sync",
+          "path": []
+        },
+        "annotationText": "运费的字段与商户的字段是独立的，商户未维护过的数据，供应商修改会同步更新，商户维护过之后，两边各自维护。",
+        "hasMarkdown": false,
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1798790000000,
+        "updatedAt": 1798790000000
+      },
+      {
+        "id": "edit-ship-freight-sync",
+        "index": 4,
+        "title": "修改发货运费与商家端字段独立",
+        "locator": {
+          "selectors": [
+            "[data-annotation-id=\"edit-ship-freight-sync\"]"
+          ],
+          "fingerprint": "div|data-annotation-id=edit-ship-freight-sync",
+          "path": []
+        },
+        "annotationText": "运费的字段与商户的字段是独立的，商户未维护过的数据，供应商修改会同步更新，商户维护过之后，两边各自维护。",
+        "hasMarkdown": false,
+        "color": "#F5222D",
+        "images": [],
+        "createdAt": 1798790000000,
+        "updatedAt": 1798790000000
       }
     ],
-    "updatedAt": 1798186590743
+    "updatedAt": 1798790000000
   },
   "markdownMap": {
     "supply-price-fields": "商品单价和总价的字段与商户的字段是独立的，商户未维护过的数据，供应商修改会同步更新，商户维护过之后，两边各自维护。"

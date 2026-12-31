@@ -15,6 +15,7 @@ export interface ReportRow {
   purchaseQty: number;
   purchaseAmount: number;
   goodsRefund: number;
+  returnShippingFee: number;
   shippingFee: number;
   freightAdjust: number;
   supplierName: string;
@@ -141,6 +142,7 @@ function buildSystemRows(): ReportRow[] {
         purchaseQty: quantities[index],
         purchaseAmount: round2(amounts[index] || 0),
         goodsRefund: 0,
+        returnShippingFee: 0,
         shippingFee: round2(fees[index] || 0),
         freightAdjust: 0,
         supplierName: String(po.supplierName ?? '').trim(),
@@ -176,6 +178,7 @@ function buildVirtualRows(): ReportRow[] {
       purchaseQty: Number(row.purchaseQty) || 0,
       purchaseAmount: round2(Number(row.totalAmount) || 0),
       goodsRefund: 0,
+      returnShippingFee: 0,
       shippingFee: round2(Number(row.shippingFee) || 0),
       freightAdjust: 0,
       supplierName: String(row.supplierName ?? '').trim(),
@@ -187,7 +190,7 @@ function buildVirtualRows(): ReportRow[] {
 
 function buildInviteRows(): ReportRow[] {
   const records = createPurchaseRecords().filter(
-    (record) => record.method === 'invite' && record.lifecycle !== 'void',
+    (record) => record.method === 'invite' && ['purchasing', 'completed'].includes(record.lifecycle),
   );
   const result: ReportRow[] = [];
   records.forEach((record) => {
@@ -213,6 +216,7 @@ function buildInviteRows(): ReportRow[] {
         purchaseQty: qty,
         purchaseAmount: round2(goodsCost > 0 ? goodsCost : qty * unitPrice),
         goodsRefund: round2(refunds.byGoods[item.key]?.total || 0),
+        returnShippingFee: round2(refunds.byGoods[item.key]?.returnShippingFee || 0),
         shippingFee: round2(fees[index] || 0),
         freightAdjust: 0,
         supplierName: record.suppliers[0] || '',
@@ -289,6 +293,7 @@ function withAggregationDemoRows(base: ReportRow[]): ReportRow[] {
       purchaseQty: qty,
       purchaseAmount: round2(qty * combo.unitPrice),
       goodsRefund: 0,
+      returnShippingFee: 0,
       shippingFee: EXTRA_FEE_CYCLE[seq % EXTRA_FEE_CYCLE.length],
       freightAdjust: 0,
       supplierName: template.supplierName,

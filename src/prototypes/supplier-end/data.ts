@@ -36,7 +36,7 @@ export interface AddressInfo {
 
 export interface PurchaseRow {
   id: string;
-  supplyStatus: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+  supplyStatus: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
   orderNo: string;
   isBatch: boolean;
   platformOrderNo: string;
@@ -89,7 +89,7 @@ export const STATUS_TABS: Array<{ value: TabValue; label: string }> = [
   { value: 0, label: '待确认采购单' },
   { value: 1, label: '已确认采购单' },
   { value: 2, label: '已发货' },
-  { value: 3, label: '已拒绝/超时/已取消/已作废' },
+  { value: 3, label: '已拒绝/超时/已取消/已关闭/已作废' },
 ];
 
 export const REJECTED_STATUS_OPTIONS = [
@@ -97,6 +97,7 @@ export const REJECTED_STATUS_OPTIONS = [
   { label: '已拒绝', value: 3 },
   { label: '超时未响应', value: 4 },
   { label: '买家已取消', value: 5 },
+  { label: '已关闭', value: 7 },
   { label: '已作废', value: 6 },
 ];
 
@@ -482,6 +483,30 @@ export const INITIAL_ROWS: PurchaseRow[] = [
     orderTime: '2026-12-18 09:16:22',
     handleTime: '2026-12-18 10:42:08',
     rejectReason: '运营核实为重复采购单，已作废',
+  },
+  {
+    id: 'cl1',
+    supplyStatus: 7,
+    orderNo: 'PO20261214000005',
+    isBatch: false,
+    platformOrderNo: '324499018746',
+    product: {
+      title:
+        'Quilted Chain Crossbody Bag Women Fashion Leather Shoulder Bag Cross Border Wholesale Small Square Bag',
+      image: 'product-1.jpg',
+      attrs: [
+        { label: '颜色', value: 'Black' },
+        { label: 'Options', value: 'Standard model' },
+      ],
+      onlineCode: '1141088652',
+    },
+    receiptAddress: ADDRESS_YU,
+    remark: '商家关闭采购',
+    purchaseQty: 2,
+    price: 16.8,
+    orderTime: '2026-12-14 14:20:18',
+    handleTime: '2026-12-15 09:32:10',
+    rejectReason: '',
   },
   {
     id: 'v2',

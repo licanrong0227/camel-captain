@@ -26,10 +26,12 @@ import {
   Truck,
   Undo2,
 } from 'lucide-react';
-import type { OrderBlock, OrderRowRef, Product } from '../data/orders';
-import { cny, isMergedOrder, money, summarizePurchase, sumQty } from '../data/orders';
+import type { OrderBlock, OrderPurchaseMethod, OrderRowRef, Product } from '../data/orders';
+import { cny, isMergedOrder, money, ORDER_PURCHASE_METHOD_LABELS, summarizePurchase, sumQty } from '../data/orders';
 import { topCategory } from '../data/categories';
 import { Copyable, copyText, Flag as CountryFlag } from './ui';
+
+const PURCHASE_METHODS: OrderPurchaseMethod[] = ['online', 'invite', 'manual'];
 
 const TAG_CLASS: Record<string, string> = {
   已支付: 'success',
@@ -69,7 +71,7 @@ interface RowProps {
   onViewPurchase: (orderId: number, productIndex: number) => void;
   onApplyWaybill: (row: OrderRowRef) => void;
   onSpecifyWaybill: (row: OrderRowRef) => void;
-  onStartPurchase: (row: OrderRowRef) => void;
+  onStartPurchase: (row: OrderRowRef, method?: OrderPurchaseMethod) => void;
   onMarkCompleted: (row: OrderRowRef) => void;
   onSubmitToPlatform: (row: OrderRowRef) => void;
   onApplyMoney: (row: OrderRowRef) => void;
@@ -232,7 +234,7 @@ function OrderRowItem({
   onReissue,
   onOutbound,
 }: RowProps) {
-  const [menu, setMenu] = useState<null | 'waybill' | 'back'>(null);
+  const [menu, setMenu] = useState<null | 'waybill' | 'back' | 'purchase'>(null);
   const [refundTip, setRefundTip] = useState<{ top: number; left: number } | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const order = row.order;
@@ -679,17 +681,40 @@ function OrderRowItem({
             </div>
           ) : null}
           {showDaifaPurchase ? (
-            <button
-              type="button"
-              className="row-action"
-              onClick={(event) => {
-                event.stopPropagation();
-                onStartPurchase(row);
-              }}
-            >
-              <ShoppingCart size={14} />
-              <span>发起采购</span>
-            </button>
+            <div className="o-menu-wrap">
+              <button
+                type="button"
+                className="row-action"
+                aria-haspopup="menu"
+                aria-expanded={menu === 'purchase'}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setMenu(menu === 'purchase' ? null : 'purchase');
+                }}
+              >
+                <ShoppingCart size={14} />
+                <span>发起采购</span>
+                <ChevronDown size={13} className="row-action-caret" />
+              </button>
+              {menu === 'purchase' ? (
+                <div className="row-menu" role="menu" onClick={(event) => event.stopPropagation()}>
+                  {PURCHASE_METHODS.map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      role="menuitem"
+                      className="row-menu-item"
+                      onClick={() => {
+                        setMenu(null);
+                        onStartPurchase(row, value);
+                      }}
+                    >
+                      {ORDER_PURCHASE_METHOD_LABELS[value]}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
           ) : null}
           <button
             type="button"
@@ -941,7 +966,7 @@ export function OrderTable({
   onViewPurchase: (orderId: number, productIndex: number) => void;
   onApplyWaybill: (row: OrderRowRef) => void;
   onSpecifyWaybill: (row: OrderRowRef) => void;
-  onStartPurchase: (row: OrderRowRef) => void;
+  onStartPurchase: (row: OrderRowRef, method?: OrderPurchaseMethod) => void;
   onMarkCompleted: (row: OrderRowRef) => void;
   onSubmitToPlatform: (row: OrderRowRef) => void;
   onApplyMoney: (row: OrderRowRef) => void;

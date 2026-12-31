@@ -171,6 +171,15 @@ input {
   transition: background 0.2s, color 0.2s;
 }
 
+.hd-submenu-item.is-disabled {
+  cursor: default;
+}
+
+.hd-submenu-item.is-disabled:hover {
+  background: transparent;
+  color: inherit;
+}
+
 .hd-submenu-item:hover {
   color: var(--hd-primary);
   background: #fff7f0;
@@ -574,6 +583,18 @@ input {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+
+/* 采购单跟踪状态页签较多：收窄左右留白，保证 11 个页签在常见宽度下完整展示 */
+.order-status-tabs.pt-tracking-tabs .tab-item {
+  padding: 0 16px;
+}
+.order-status-tabs.pt-tracking-tabs .tab-item.active {
+  padding: 0 36px 0 32px;
+}
+.order-status-tabs.pt-tracking-tabs .tab-item.active.is-first {
+  padding-left: 18px;
+  padding-right: 36px;
 }
 
 .order-status-tabs .tab-title {
@@ -3938,11 +3959,70 @@ input {
   text-decoration: underline;
 }
 
-.pr-cost-readonly-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px 10px;
+.pr-cost-formula {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-bottom: 12px;
+}
+
+.pr-cost-formula__total {
+  flex: 0 0 126px;
+}
+
+.pr-cost-formula__eq {
+  align-self: center;
+  flex: 0 0 auto;
+  font-size: 14px;
+  color: #606266;
+  padding: 0 1px;
+}
+
+.pr-cost-formula__group {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid #ebeef5;
+  border-radius: 6px;
+  background: #f7f8fa;
+}
+
+.pr-cost-readonly-item.pr-cost-formula__card {
+  flex: 1 1 88px;
+  min-width: 0;
+  padding: 6px 8px;
+  background: #fff;
+}
+
+.pr-cost-formula__card .pr-cost-readonly-item__label {
+  font-size: 11px;
+  gap: 2px;
+}
+
+.pr-cost-formula__card .pr-cost-readonly-item__label .pt-exclaim-tip-icon {
+  margin-left: 0;
+}
+
+.pr-cost-formula__card .pr-cost-readonly-item__value {
+  font-size: 13px;
+}
+
+.pr-cost-formula__op {
+  align-self: center;
+  flex: 0 0 auto;
+  font-size: 14px;
+  color: #606266;
+  padding: 0 1px;
+}
+
+.pr-cost-formula__op.is-deduction,
+.pr-cost-readonly-item__value.is-deduction {
+  color: #f5222d;
 }
 
 .pr-cost-readonly-item {

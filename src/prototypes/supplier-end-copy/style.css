@@ -1670,6 +1670,11 @@
   color: #606266;
 }
 
+.row-action-hint {
+  color: #909399;
+  font-size: 12px;
+}
+
 .se-th-product {
   display: inline-flex;
   align-items: center;
@@ -3321,57 +3326,6 @@
 
 .order-time-cell__countdown .timeout-soon-tag svg {
   flex-shrink: 0;
-}
-
-.timeout-soon-wrap {
-  position: relative;
-  display: inline-flex;
-}
-
-.timeout-soon-wrap::after {
-  content: attr(data-tip);
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 7px);
-  transform: translateX(-50%) translateY(2px);
-  padding: 5px 8px;
-  border-radius: 4px;
-  background: #303133;
-  color: #fff;
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 1.4;
-  white-space: nowrap;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition: opacity 0.15s, transform 0.15s;
-  z-index: 20;
-}
-
-.timeout-soon-wrap::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 2px);
-  transform: translateX(-50%);
-  border: 5px solid transparent;
-  border-top-color: #303133;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition: opacity 0.15s;
-  z-index: 20;
-}
-
-.timeout-soon-wrap:hover::after,
-.timeout-soon-wrap:hover::before {
-  opacity: 1;
-  visibility: visible;
-}
-
-.timeout-soon-wrap:hover::after {
-  transform: translateX(-50%) translateY(0);
 }
 
 /* ===================== 响应式 ===================== */
